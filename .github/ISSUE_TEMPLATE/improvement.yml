@@ -1,0 +1,17 @@
+name: Suggest a change
+description: Suggest a control, a clearer label or a change to the documentation.
+body:
+  - type: textarea
+    id: location
+    attributes:
+      label: Where would this help?
+      description: Include a screen or file name. For translations, include the language and region.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What should change?
+      description: Describe the problem and a way to check that the change helps. Leave out personal or pairing details.
+    validations:
+      required: true

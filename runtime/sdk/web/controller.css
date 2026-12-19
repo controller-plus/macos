@@ -173,7 +173,12 @@ dialog .guide dd{margin:2px 0 0}
 .remote-menu-row[aria-pressed="true"]{background:#203323;color:#b8c6a2}
 .remote-menu-list{scrollbar-color:#203323 #96a584;scrollbar-width:thin;min-height:176px}
 
-.entry-actions{grid-template-columns:1fr 1fr}
+.entry-actions{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)}
+.entry-actions #open-camera{color:#172617;background:linear-gradient(#c5eda6,#8bbb6c);border-color:#5f854b;box-shadow:inset 0 2px #f4ffe7,0 3px #354e2d,0 0 0 3px #a49d98;font:700 clamp(15px,2.5vw,19px)/1 system-ui,sans-serif;letter-spacing:0;text-transform:none}
+.entry-actions #open-camera:active{transform:translateY(2px);box-shadow:inset 0 1px #d4eebc,0 1px #354e2d}
+.entry-actions #enter-code-key{font:650 clamp(14px,2vw,16px)/1 system-ui,sans-serif;letter-spacing:0;text-transform:none}
+.entry-scroll-keys #entry-help{font:800 22px/1 system-ui,sans-serif}
+.entry.entering-code .entry-actions{visibility:hidden}
 .entry-scroll-keys{grid-template-rows:repeat(4,44px);gap:8px}
 .entry-scroll-keys #open-camera,.entry-scroll-keys #entry-remote{font-size:8px;overflow-wrap:anywhere}
 .scan-frame{border:0;border-radius:0;box-shadow:none;background:linear-gradient(#d4f1af,#d4f1af) left top/24px 3px no-repeat,linear-gradient(#d4f1af,#d4f1af) left top/3px 24px no-repeat,linear-gradient(#d4f1af,#d4f1af) right top/24px 3px no-repeat,linear-gradient(#d4f1af,#d4f1af) right top/3px 24px no-repeat,linear-gradient(#d4f1af,#d4f1af) left bottom/24px 3px no-repeat,linear-gradient(#d4f1af,#d4f1af) left bottom/3px 24px no-repeat,linear-gradient(#d4f1af,#d4f1af) right bottom/24px 3px no-repeat,linear-gradient(#d4f1af,#d4f1af) right bottom/3px 24px no-repeat}
@@ -203,6 +208,20 @@ dialog .guide dd{margin:2px 0 0}
 @media(prefers-reduced-motion:reduce){.code-cells:focus-within .code-cell.cursor::after{animation:none}}
 /* JOIN lights up (red, like SCAN) only once all six characters are in. */
 .entry-scroll-keys #code-join:disabled{border-color:#35313b;background:linear-gradient(#66616b,#44404b);box-shadow:inset 0 2px #ffffff38,0 3px #2d2932,0 0 0 3px #a49d98;color:#9d969e}
+
+/* The scanner instructions are read before anyone has learned the LCD menu. */
+#entry-viewport h1 { font:700 clamp(17px,2.7vw,24px)/1.2 system-ui,sans-serif; letter-spacing:-.02em; }
+#entry-viewport p { font:500 clamp(14px,2vw,17px)/1.4 system-ui,sans-serif; letter-spacing:0; }
+#entry-viewport #camera-note { color:#334430; }
+/* The support address: plain readable letters on the glass, selectable, with a small Copy key. */
+.support-contact{margin:0;font:400 10px/1.6 Pixel,monospace;overflow-wrap:anywhere}
+.support-contact .support-address{font:600 14px/1.4 Text,system-ui,sans-serif;color:inherit;text-decoration:underline;text-underline-offset:2px;-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+.support-copy{margin-left:4px;padding:4px 9px;min-height:28px;border:1px solid currentColor;border-radius:6px;background:#0000;color:inherit;font:400 9px/1 Pixel,monospace;vertical-align:middle}
+#panel-contact{flex:none;margin:8px 0 0}
+.entry.scan-prompt #entry-viewport #entry-contact{font-size:10px}
+.entry.camera-on #entry-contact{display:none}
+@media(max-height:360px){#connection-sheet[data-screen="details"] #panel-contact{display:none}}
+
 /* Game-drawn screens: where this phone is connected and a local Disconnect, outside the game's
    content (see showGameOrigin in controller.mjs). Small, inside the safe area, never covering keys. */
 .game-origin { position: absolute; top: env(safe-area-inset-top, 0px); left: max(8px, env(safe-area-inset-left, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); z-index: 3; height: 22px; display: flex; align-items: center; gap: 8px; color: #e6e1d6; font-size: 11px; line-height: 22px; pointer-events: none; }

@@ -1,0 +1,27 @@
+name: Report a problem
+description: Show us how to reproduce a problem with Controller+.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This report is public. For security or privacy issues use the private email in SECURITY.md.
+        Leave out player names, account details, logs, pairing codes, QR images and invitation links.
+  - type: input
+    id: setup
+    attributes:
+      label: Mac model, macOS version and Controller+ version
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      description: Start with the screen you opened. List the buttons you pressed in order.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What did you expect and what happened instead?
+    validations:
+      required: true

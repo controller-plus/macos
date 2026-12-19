@@ -13,6 +13,7 @@ export const OPTION_HELP = {
  'mode-wifi':'Connect the phone app to the same Wi-Fi as this computer, then scan the code shown here.',
  'mode-update':'Update Controller+ on the phone to use this mode.',
  'mode-access':'Allow Controller+ to press keys and move the pointer on this computer.',
+ 'input-mode':'Gamepad: the computer creates a game controller for this phone, and games see its buttons and sticks. Keys and mouse: each button presses a key or clicks, so it works in any game or app, even ones without controller support. Change what each button does on the picture.',
 
  'layout':'Choose which sticks and buttons appear on your phone. Follow the game lets each game choose its controls.',
  'part-left':'What sits under your left thumb: a D-pad, a stick, two to nine buttons, or nothing. Each button then sends what its row in the table says.',
@@ -136,7 +137,7 @@ export const OPTION_HELP = {
  'ask-new':'Ask you before a new phone can control this computer. Phones you have already approved reconnect automatically.',
  'default-profile':'Choose the profile a newly joined phone starts with. Until you choose, new phones start as Gamepad, or as Arrows and Space where this computer cannot create a gamepad.',
  'updates':'Check for a newer version of Controller+ for this computer.',
- 'usage-data':'Sends counts to controller.plus under a random install ID: which studio features, phone types and deck buttons are used, which codes appear and how phones connect. Never names, pairing data, keys, typed text or addresses. Nothing is sent before you have seen this switch, and turning it off stops sending at once.',
+ 'usage-data':'Sends counts to controller.plus under a random install ID. They say which studio features, phone types and deck buttons are used, how many profiles are made and of which kind, which codes appear, how phones connect, and how well the app runs (how long it ran, whether it slowed down and whether it crashed). Never names, pairing data, keys, typed text or addresses, and never what your buttons do. Nothing is sent before you have seen this switch, and turning it off stops sending at once.',
  'connection-details':'See what this computer and each phone are doing, with a short code for each problem and the latest steps. Quote the code when you ask for help.',
  'report-problem':'Write a report with the details already filled in, then email it to hello@controller.plus or copy it. Nothing is sent by itself.',
  'install-update':'Install the downloaded update and restart Controller+.',

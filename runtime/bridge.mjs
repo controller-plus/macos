@@ -871,6 +871,8 @@ export function createCompanion({
           remote: remoteCtl?.status() || { state: "off" },
           joinCode: joinCodeCtl?.status() ?? null,
           phones: rememberedPhones(),
+          // Remembered or forgotten phones that are not on disk yet, as the owner should read it.
+          pairingsProblem: pairings?.problem?.message || null,
           usage: usage.status(),
           codes: computerCodes(backend, watchedRemote()).map(code => codeInfo(code, backend.os)),
         });
@@ -1352,9 +1354,14 @@ export function createCompanion({
     playNow = null;
     broadcast();
   }
+  // Forgetting succeeds only once the pairing file no longer lists the phone; otherwise its key
+  // would work again after a restart. The phone is refused at once either way, and the owner
+  // sees the storage problem (pairingsProblem) with a Try again key until a write succeeds.
   async function forgetPairing(pairing, ended = "pairing_revoked") {
     // Revoking the pairing must not depend on a separate preset-file write succeeding.
     pairings?.remove(pairing);
+    const durable = pairings?.flush?.();
+    durable?.catch(() => {});
     remoteCtl?.revokePairing?.(pairing);
     for (const p of seats.values())
       if (p.pairingId === pairing) {
@@ -1373,8 +1380,14 @@ export function createCompanion({
       }
     broadcast();
     permission();
-    await Promise.all([presets.forget(pairing), decks.forget(pairing), profiles.forget(pairing)]);
+    // Cleanup runs alongside the pairing write; its failure is reported only after that write.
+    const cleanup = (async () => Promise.all([presets.forget(pairing), decks.forget(pairing), profiles.forget(pairing)]))();
+    cleanup.catch(() => {});
+    try { await durable; }
+    catch (error) { broadcast(); throw error; }
+    await cleanup;
   }
+  const pairingsNotSaved = (e) => e?.code === "pairings_not_saved";
   async function assignController(p, choice, switched = false) {
     const ws = p.ws, pairing = p.pairingId, ownedTrackpad = trackpadOwner === p;
     release(p);
@@ -1773,8 +1786,8 @@ export function createCompanion({
     // A phone waiting for the owner can only leave.
     if (!p.approved && f.event !== "unpair") return;
     if (f.event === "unpair") {
-      if (p.pairingId) forgetPairing(p.pairingId).catch(() => {
-        backend.presetError = "Phone forgotten, but its saved preset choice could not be removed.";
+      if (p.pairingId) forgetPairing(p.pairingId).catch((e) => {
+        if (!pairingsNotSaved(e)) backend.presetError = "Phone forgotten, but its saved preset choice could not be removed.";
         broadcast();
       });
       else send(p.ws, { type: "unpaired" });
@@ -2565,8 +2578,15 @@ export function createCompanion({
                   // The phone gets its credential even if a saved choice could not be written.
                   await Promise.all([decks.assign(issued.id, choice), presets.grantLayout(issued.id), rememberStudio(p,issued.id)])
                     .catch(() => { backend.presetError = "This phone's choices could not be saved."; });
-                  await pairings.flush();
-                  if (p.approved && p.pairingId === issued.id && pairings.key(issued.id))
+                  // The phone keeps its key only once it is on disk: a key the next start would
+                  // refuse is never handed out. The phone stays in this session either way.
+                  const remembered = await pairings.flush().then(() => true, () => false);
+                  if (!remembered && pairings.key(issued.id)) {
+                    pairings.remove(issued.id);
+                    pairings.flush().catch(() => {});
+                    if (p.pairingId === issued.id) p.pairingId = null;
+                    await Promise.all([presets.forget(issued.id), decks.forget(issued.id), profiles.forget(issued.id)]).catch(() => {});
+                  } else if (p.approved && p.pairingId === issued.id && pairings.key(issued.id))
                     send(p.ws, { type: "paired", pairing: issued, computer: computerInfo(), keyPin: keyPin() });
                 } else p.ws.close(1012, "Let in");
               }
@@ -2658,14 +2678,20 @@ export function createCompanion({
           } else if (body.action === "forget" && typeof body.pairing === "string") {
             if (pairings?.key(body.pairing)) connectionLog.add("J3", "You forgot a remembered phone. It needs to scan this computer's code to pair again.");
             try { await forgetPairing(body.pairing); }
-            catch {
+            catch (e) {
+              if (pairingsNotSaved(e))
+                return json(res, 500, { error: "pairings_not_saved", short: "Not forgotten for good: this phone could connect again after Controller+ restarts.", message: "This phone is blocked until Controller+ quits, but it is still saved and would connect again after a restart. " + e.message });
               return json(res, 500, { error: "preset_cleanup_failed", message: "Phone forgotten, but its saved preset choice could not be removed." });
             }
+          } else if (body.action === "save-pairings") {
+            // Try again: write the remembered phones as they are now.
+            try { await pairings?.flush?.(); }
+            catch (e) { broadcast(); return json(res, 500, { error: "pairings_not_saved", short: "Still not saved.", message: e.message }); }
           } else if (body.action === "remove" && p) {
             // Revoke admission before closing the seat, even if preset cleanup fails.
             if (p.pairingId) {
               try { await forgetPairing(p.pairingId, "removed"); }
-              catch { backend.presetError = "Phone removed, but its saved preset choice could not be removed."; }
+              catch (e) { if (!pairingsNotSaved(e)) backend.presetError = "Phone removed, but its saved preset choice could not be removed."; }
             }
             connectionLog.add("J2", playerNumber(p) ? `You removed Player ${playerNumber(p)}.` : "You removed a phone.", playerNumber(p));
             watchState.forget(p.id);
@@ -2948,6 +2974,9 @@ export function createCompanion({
                 name: f.remember.name || p.name,
                 platform: f.remember.platform,
               });
+              // This welcome carries the key at once (older phones expect it here). If the
+              // file cannot be written, the owner sees why and the store keeps retrying.
+              pairings.flush?.().catch(() => broadcast());
               const previousChoice = controllerChoice(p);
               p.pairingId = issued.id;
               decks.assign(issued.id, previousChoice).catch(() => { backend.deckError = "This phone's controller choice could not be saved."; broadcast(); });

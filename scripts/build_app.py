@@ -5,14 +5,15 @@ import subprocess,plistlib,shutil,sys,os
 root=Path(__file__).resolve().parents[1]
 target=sys.argv[1] if len(sys.argv)>1 else 'darwin-arm64'
 arch='arm64' if target.endswith('arm64') else 'x86_64'
-core=root/'dist'/target/'controller-plus'
+dist=Path(sys.argv[2]).resolve() if len(sys.argv)>2 else root/'dist'/target
+core=dist/'controller-plus'
 if not core.exists():raise SystemExit('Build the standalone core first with scripts/build.py.')
-app=root/'dist'/target/'Controller+.app';mac=app/'Contents/MacOS';resources=app/'Contents/Resources';mac.mkdir(parents=True,exist_ok=True);resources.mkdir(parents=True,exist_ok=True)
+app=dist/'Controller+.app';mac=app/'Contents/MacOS';resources=app/'Contents/Resources';mac.mkdir(parents=True,exist_ok=True);resources.mkdir(parents=True,exist_ok=True)
 # One executable: the app window, and with --input-helper the input helper (see InputHelper.swift).
 subprocess.run(['xcrun','swiftc','-parse-as-library','-swift-version','6','-D','APP_BUNDLE','-target',arch+'-apple-macos15.0','-O',str(root/'Sources/DesktopApp.swift'),str(root/'Sources/InputHelper.swift'),'-o',str(mac/'controller-plus')],check=True)
 (mac/'controller-input-helper').unlink(missing_ok=True)
 shutil.copy2(core,resources/'controller-plus-core')
-shutil.copy2(root/'dist'/target/'build.json',resources/'build.json')
+shutil.copy2(dist/'build.json',resources/'build.json')
 # The peer-link addon sits next to the core and is signed with the app, so the hardened runtime's
 # library validation accepts it (see runtime/main.mjs).
 peer=root/'build'/'peer'/target/'peer.node'
@@ -22,6 +23,9 @@ if peer.exists():shutil.copy2(peer,resources/'peer.node')
 bundle_id=os.environ.get('CONTROLLER_PLUS_MAC_BUNDLE_ID','desktop.controller.plus')
 info={'CFBundleIdentifier':bundle_id,'CFBundleName':'Controller+','CFBundleDisplayName':'Controller+','CFBundleExecutable':'controller-plus','CFBundlePackageType':'APPL','CFBundleShortVersionString':json.loads((resources/'build.json').read_text())['version'],'CFBundleVersion':json.loads((resources/'build.json').read_text())['version'],'LSMinimumSystemVersion':'15.0','NSHighResolutionCapable':True,'NSLocalNetworkUsageDescription':'Connect phones to this computer using the pairing QR.','NSAppTransportSecurity':{'NSAllowsLocalNetworking':True}}
 icon=root/'Resources/AppIcon.icns'
+if os.environ.get('CONTROLLER_PLUS_MAC_PREVIEW') == '1':
+ info['ControllerPlusLocalPreview'] = True
+ info['CFBundleDisplayName'] = 'Controller+ Preview'
 if icon.exists():shutil.copy2(icon,resources/'AppIcon.icns');info['CFBundleIconFile']='AppIcon'
 (app/'Contents/Info.plist').write_bytes(plistlib.dumps(info))
 # Virtual gamepads need com.apple.developer.hid.virtual.device, which macOS only honours for code signed

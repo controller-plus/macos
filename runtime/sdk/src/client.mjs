@@ -98,6 +98,7 @@ export class Session {
     this.inputPath = "socket";
     this.jsonSeq = 0;
     this.pendingPings = new Map();
+    this.slowPingReplies = 0;
     this.nextPing = 0;
     this.readoutCommands = new ReadoutQueue((playerId, patch) => this.#sendJSON({ type: "command", command: "instruments", payload: { playerId, patch } }));
     this.statusUpdates = new RetryQueue(kind => {
@@ -422,6 +423,9 @@ export class Session {
     if (start === undefined) return;
     if ((this.inputPath === "peer") !== key.startsWith("p")) { this.pendingPings.delete(key); return; }
     const sample = performance.now() - start;
+    // A single late pong during the first render still has a measured time, but cannot
+    // establish sustained delay. Count only replies received on the active route.
+    this.slowPingReplies = sample > 150 ? Math.min(2, this.slowPingReplies + 1) : 0;
     this.pendingPings.delete(key);
     this.updateConnection({
       state: "connected",
@@ -435,6 +439,7 @@ export class Session {
     return PACING[route] || PACING.p2p;
   }
   #startPings() {
+    this.slowPingReplies = 0;
     clearInterval(this.pingTimer);
     this.ping();
     const pacing = this.pacingFor();

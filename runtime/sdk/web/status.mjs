@@ -109,6 +109,25 @@ export function createStatusUI({ getContext, getPicture, onStatus, onPress = () 
   const details = new ConnectionDetails(), $ = id => document.getElementById(id);
   const email = supportAddress(globalThis.controllerPlusOptions?.supportEmail ?? document.querySelector('meta[name="controller-plus-support"]')?.content);
   let current = null, notice = null, network = null, host = null, message = null, messageTimer = 0, motion = null, lastDraw, remote = false, mode = "details", approval = "";
+  // The same address as words to read, select or copy, and a plain mailto link with nothing filled
+  // in. A page without an address (a game that supplied none, or set it empty) shows nothing here.
+  for (const box of document.querySelectorAll("[data-support-contact]")) {
+    box.hidden = !email;
+    if (!email) { box.replaceChildren(); continue; }
+    const link = document.createElement("a"), copy = document.createElement("button");
+    link.className = "support-address";
+    link.href = "mailto:" + email.split("@").map(encodeURIComponent).join("@");
+    link.textContent = email;
+    link.onclick = event => { if (navigator.webdriver) event.preventDefault(); };
+    copy.type = "button"; copy.className = "support-copy"; copy.textContent = "Copy";
+    copy.setAttribute("aria-label", "Copy the address " + email);
+    copy.onclick = async () => {
+      try { await navigator.clipboard.writeText(email); copy.textContent = "Copied"; }
+      catch { getSelection().selectAllChildren(link); copy.textContent = "Selected"; }
+      setTimeout(() => { copy.textContent = "Copy"; }, 2000);
+    };
+    box.replaceChildren(box.dataset.supportContact + " ", link, " ", copy);
+  }
   let displayedCode = "", keepStatusScroll = false;
   const refusals = new Set();
   let messagePages = null, messageStarted = 0, messageDuration = 3500, messageReadInPanel = false;
@@ -242,6 +261,7 @@ export function createStatusUI({ getContext, getPicture, onStatus, onPress = () 
     $("report-problem").hidden = !email || mode === "report";
     $("copy-report").hidden = !email || !["details", "report"].includes(mode);
     $("send-report").hidden = !email || mode !== "report";
+    $("panel-contact").hidden = !email || !["details", "help", "report"].includes(mode);
     $("save-picture").hidden = mode !== "report" || !getPicture || !document.querySelector("#remote:not([hidden]),#pad:not([hidden]),#surface:not([hidden])");
     $("desktop-downloads").hidden = mode !== "help";
     if (mode === "details") {
@@ -256,7 +276,7 @@ export function createStatusUI({ getContext, getPicture, onStatus, onPress = () 
       $("help-screen").textContent = "MOTION BLOCKED\n\nOpen your browser's settings for this site and allow Motion or Motion & Orientation access. Some browsers put this in Site settings or Motion & Orientation Access.\n\nReturn to this controller, then press RETRY. If your browser requires a reload after changing permission, reload this page and tap MOTION.\n\nThis page cannot open the browser's permission settings for you. Drag on the glass to aim while motion is off.";
       $("copy-note").textContent = "Return here after allowing this site's motion permission.";
     } else if (mode === "help") {
-      $("help-screen").textContent = "SCAN A GAME QR\n\nUse the Scan a game QR key and allow camera access. If the camera cannot open, use your phone's camera, or press ENTER CODE and type the 6 characters under the QR on your computer. If access was denied, allow Camera in browser settings.\n\nPLAY ON YOUR COMPUTER\n\n1. Install Controller+ on your computer.\n2. Open it and scan its QR code with your phone.\n3. Keep both on the same Wi-Fi for local play.\n\nGames with Controller+ built in can show their own QR code. They do not need the desktop app.\n\nMOTION & TOUCH\n\nDrag on the glass to aim. Use the buttons to play. Motion needs a supported browser, a secure page and permission. CENTER sets forward and keeps tilt visible. VIEW cycles PHONE 3D, TURN SPEED °/s and ACCELERATION g. °/s means degrees turned in one second. g means acceleration compared with gravity; resting phone reads about zero.\n\nCONTACT\n\n" + (email ? "Report a problem to " + email + ". You can read and edit the report before sending it." : "This game has not supplied a support address. Ask the game maker for help.");
+      $("help-screen").textContent = "SCAN A GAME QR\n\nTap Scan QR code and allow camera access. If the camera cannot open, use your phone's camera, or press ENTER CODE and type the 6 characters under the QR on your computer. If access was denied, allow Camera in browser settings.\n\nPLAY ON YOUR COMPUTER\n\n1. Install Controller+ on your computer.\n2. Open it and scan its QR code with your phone.\n3. Keep both on the same Wi-Fi for local play.\n\nGames with Controller+ built in can show their own QR code. They do not need the desktop app.\n\nMOTION & TOUCH\n\nDrag on the glass to aim. Use the buttons to play. Motion needs a supported browser, a secure page and permission. CENTER sets forward and keeps tilt visible. VIEW cycles PHONE 3D, TURN SPEED °/s and ACCELERATION g. °/s means degrees turned in one second. g means acceleration compared with gravity; resting phone reads about zero.\n\nCONTACT\n\n" + (email ? "Report a problem to " + email + ". You can read and edit the report before sending it." : "This game has not supplied a support address. Ask the game maker for help.");
       $("copy-note").textContent = "Downloads opens controller.plus in a new tab.";
     } else {
       if (!$("report-preview").value) $("report-preview").value = report();

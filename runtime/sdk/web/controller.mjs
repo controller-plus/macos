@@ -111,6 +111,8 @@ let session = null,
   hostPresent = null,
   viewKey = "",
   cameraStream = null,
+  cameraRequest = 0,
+  cameraPending = false,
   scanFrame = null,
   tilt = false,
   tiltBase = null,
@@ -306,11 +308,11 @@ const entryScroll = bindLCDScroll($("entry-viewport"), $("entry-up"), $("entry-d
 function entryStatus(value) {
   keepEntryScroll = ["N3","N4","N6"].includes(value?.code) && value.code === entryStatusCode;
   entryStatusCode = value?.code || "";
-  $("entry-title").textContent = value ? "Connection" : "Scan a game QR";
+  $("entry-title").textContent = value ? "Connection" : "Connect your phone";
   $("entry-code").textContent = value?.code || "";
   $("entry-code").hidden = !value?.code;
-  $("join-message").textContent = value?.text || "POINT THE CAMERA AT THE CODE ON YOUR COMPUTER OR GAME";
-  $("camera-note").textContent = value?.action || "Your phone's camera can also open a game QR. No camera? Press ENTER CODE.";
+  $("join-message").textContent = value?.text || "Open Controller+ on your computer or start a supported game. Its QR code appears on that screen.";
+  $("camera-note").textContent = value?.action || "You can also type the six characters below the QR code.";
   if (!keepEntryScroll) entryScroll.reset();
 }
 function showWaitingStatus() { statusUI.show(waitingStatus.fromNotice ? null : waitingStatus.code, waitingStatus.extra); }
@@ -325,7 +327,7 @@ const statusUI = createStatusUI({
 $("open-details").onclick = () => statusUI.open();
 $("settings-guide").onclick = () => statusUI.open("settings");
 $("contact-help").onclick = () => statusUI.open("help");
-$("entry-help").onclick = () => statusUI.report();
+$("entry-help").onclick = () => statusUI.open(statusUI.supportEmail ? "report" : "help");
 window.addEventListener("offline",()=>{neutralize();if(!terminalCode)statusUI.show("N1");});
 window.addEventListener("online",()=>{
   if(terminalCode)return;
@@ -844,6 +846,7 @@ async function editName() {
 $("change-name").addEventListener("click",editName);
 async function join(value, pairingMethod = "link", resumeRetried = false) {
   let attemptSession;
+  if (cameraStream || cameraPending) stopCamera();
   // Any join (a link opened in this tab, say) shows its progress on the scan screen.
   if (enteringCode()) leaveCode();
   computerPeer = false;
@@ -939,7 +942,7 @@ async function join(value, pairingMethod = "link", resumeRetried = false) {
       if (!terminalCode) {
         if (!navigator.onLine) statusUI.show("N1");
         else if (info.state === "reconnecting") statusUI.show("N3",`Attempt ${attempt} · ${connectionStep.toLowerCase()} · trying ${routeLabel.toLowerCase()}.`);
-        else if (info.state === "degraded" || info.state === "connected" && info.roundTripMs > 150) statusUI.show("N4",`Ping ${info.pingLabel}.`);
+        else if (info.state === "degraded" || info.state === "connected" && info.roundTripMs > 150 && currentSession.slowPingReplies >= 2) statusUI.show("N4",`Ping ${info.pingLabel}.`);
         else if (info.state === "moved") {terminalCode="J6";statusUI.show("J6");}
         else if (info.state === "connected" && waitingForController) showWaitingStatus();
         else if (info.state === "connected") statusUI.show(null);
@@ -1109,14 +1112,17 @@ function showWelcome() {
   statusUI.setMessage("Welcome back, " + playerName(session?.name || $("player-name").value));
 }
 function stopCamera() {
+  ++cameraRequest;
+  cameraPending = false;
   cancelAnimationFrame(scanFrame);
   cameraStream?.getTracks().forEach((t) => t.stop());
   cameraStream = null;
+  $("camera").srcObject = null;
   $("camera-area").hidden = true;
-  $("open-camera").textContent = "SCAN";
+  $("open-camera").textContent = "Scan QR code";
 }
 async function scan() {
-  if (cameraStream) {
+  if (cameraPending || cameraStream) {
     stopCamera();
     return;
   }
@@ -1128,22 +1134,32 @@ async function scan() {
       "Use your phone’s normal camera to open the game QR. No camera? Press ENTER CODE.";
     return;
   }
+  const request = ++cameraRequest;
+  cameraPending = true;
+  $("open-camera").textContent = "Cancel";
   try {
-    cameraStream = await navigator.mediaDevices.getUserMedia({
+    const stream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: { ideal: "environment" } },
       audio: false,
     });
+    if (request !== cameraRequest) {
+      stream.getTracks().forEach((track) => track.stop());
+      return;
+    }
+    cameraPending = false;
+    cameraStream = stream;
     if (["S1", "S4"].includes(statusUI.current?.code)) statusUI.show(null);
     $("camera-area").hidden = false;
-    $("open-camera").textContent = "STOP";
+    $("open-camera").textContent = "Stop camera";
     const video = $("camera");
     video.srcObject = cameraStream;
     await video.play();
+    if (request !== cameraRequest) return;
     const canvas = $("scan-canvas"),
       ctx = canvas.getContext("2d", { willReadFrequently: true });
     let lastScan = 0;
     async function frame(time) {
-      if (!cameraStream) return;
+      if (request !== cameraRequest) return;
       if (time - lastScan < 100) {
         scanFrame = requestAnimationFrame(frame);
         return;
@@ -1180,6 +1196,7 @@ async function scan() {
     }
     scanFrame = requestAnimationFrame(frame);
   } catch (error) {
+    if (request !== cameraRequest) return;
     stopCamera();
     statusUI.show(error.name==="NotAllowedError"||error.name==="SecurityError"?"S1":"S4");
     $("camera-note").textContent =
@@ -1250,6 +1267,7 @@ $("code-entry").addEventListener("submit", async (event) => {
   await joinLink(found.link, "code");
 });
 $("entry-remote").onclick = () => {
+  stopCamera();
   setControlMode("remote");
   $("entry").hidden = true;
   if (!session) {
@@ -1554,7 +1572,10 @@ window.addEventListener("pagehide", () => {
   stopCamera();
 });
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) neutralize();
+  if (document.hidden) {
+    neutralize();
+    stopCamera();
+  }
 });
 let physicalActive = false;
 setInterval(() => {
@@ -1844,7 +1865,7 @@ function consoleSettings() {
     row.section=section;groups[section].push(row);
   }
   if(!groups.LOOK.length)groups.LOOK.push({title:"LCD",value:"Olive",section:"LOOK",help:"Connection and game messages appear on this screen.",activate:()=>statusUI.setMessage("Connection and game messages appear on the LCD.")});
-  groups.CONNECTION.push({title:"Report a problem",section:"CONNECTION",help:"Get help with your connection.",activate:()=>statusUI.report()});
+  groups.CONNECTION.push({title:"Report a problem",section:"CONNECTION",help:"Get help with your connection.",activate:()=>statusUI.open(statusUI.supportEmail ? "report" : "help")});
   groups.ABOUT.unshift({title:"Version",value:SDK_VERSION,section:"ABOUT",help:"The browser controller version.",activate:()=>statusUI.setMessage("Controller+ "+SDK_VERSION)});
   groups.ABOUT.push({title:"Get Pro",section:"ABOUT",help:"See finishes and effects in the Controller+ app.",activate:()=>{track("pro_open",{source:mixMessage?"mix":"menu"});statusUI.open("help");}});
   return Object.values(groups).flat();

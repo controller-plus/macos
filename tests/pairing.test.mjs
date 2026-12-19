@@ -190,7 +190,10 @@ test('a failed preset cleanup cannot block phone-side unpair', async t => {
   const unpaired = unpairedMessage(phone.ws);
   phone.ws.send(JSON.stringify({ v: 1, type: 'event', event: 'unpair', payload: {} }));
   await unpaired;
+  // Forgetting reports cleanup only after the pairing file is written too.
   await presets.flush();
+  await c.pairings.flush();
+  await tick();
   assert.equal(c.pairings.verify(pairing.id, pairing.secret), null);
   assert.equal(c.app.seats.get(phone.first.playerId).pairingId, null);
   assert.match(c.app.getBackend().presetError, /^Phone forgotten/);

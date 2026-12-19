@@ -25,6 +25,8 @@ import {helpButton} from './help.mjs';
 import {permissionGuide} from './permission.mjs';
 import {confirmDelete} from './confirm.mjs';
 import {mountConnectionDetails} from './connection-details.mjs';
+import {mountContact} from './contact.mjs';
+import {inputModeOf,profileFor,computerCheck,noPadLine} from './input-mode.mjs';
 const $=id=>document.getElementById(id);
 const el=(tag,props={},...children)=>{const n=Object.assign(document.createElement(tag),props);n.append(...children.filter(v=>v!=null));return n;};
 const button=(text,fn,cls='btn light small')=>el('button',{type:'button',className:cls,textContent:text,onclick:fn});
@@ -47,7 +49,7 @@ const colorOf=p=>modeColors[modeOf(p)];
 const tag=p=>p.remembered?'—':String(p.id).toUpperCase();
 const route=p=>p.connected?({local:'On this Wi-Fi',lan:'On this Wi-Fi · indirect',p2p:'Peer to peer',turn:'Through a nearby server',relay:'Through our server'}[p.route]||'On this Wi-Fi'):'Not here now';
 const ping=p=>p.pingMs==null?'':(p.pingMs<1?'<1':Math.round(p.pingMs))+' ms';
-const subtitle=p=>p.remembered?['Not here now',seen(p.lastSeen)].join(' · '):['Player '+p.id.replace('p',''),route(p),ping(p)].filter(Boolean).join(' · ');
+const subtitle=p=>p.remembered?['Not here now',seen(p.lastSeen)].join(' · '):['Player '+p.id.replace('p',''),route(p),p.connected?ping(p):''].filter(Boolean).join(' · ');
 const profilesFor=mode=>catalog().filter(q=>q.mode===mode).sort((a,b)=>Number(!!b.builtin)-Number(!!a.builtin));
 const profileOf=(p,mode=modeOf(p))=>catalog().find(q=>q.id===(p.studioProfileId||p.profileId)&&q.mode===mode)||catalog().find(q=>q.id===(p.profile?.presetId)&&q.mode===mode)||profilesFor(mode)[0];
 // Profiles that switch by game: the games linked to profiles and the game in front (bridge.mjs).
@@ -75,7 +77,8 @@ function allPhones(){
 }
 async function request(url,body,method){
  let response;try{response=await fetch(url,{method:method || (body?'POST':'GET'),headers:{Authorization:'Bearer '+owner,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});}catch{throw Error('Could not reach Controller+. Try again in a moment.');}
- if(!response.ok){const e=await response.json().catch(()=>({}));throw Object.assign(Error(e.message||({secure_phone_required:'Open the Controller+ app on this Wi-Fi.',phone_disconnected:'Reconnect this phone, then try again.'}[e.error])||'That change could not be saved. Try again.'),{status:response.status});}return response;
+ // A storage problem's reason is in the note above the error line, so that line stays short.
+ if(!response.ok){const e=await response.json().catch(()=>({}));throw Object.assign(Error((e.error==='pairings_not_saved'&&e.short)||e.message||({secure_phone_required:'Open the Controller+ app on this Wi-Fi.',phone_disconnected:'Reconnect this phone, then try again.'}[e.error])||'That change could not be saved. Try again.'),{status:response.status});}return response;
 }
 let roomRevision=-1,catalogRevision=-1,stageTimer=null,stageOverdue=false;
 function acceptRoom(room){if(!room?.players)return false;const revision=room.revision??0;if(revision<roomRevision)return false;roomRevision=revision;rows=room.players;return true;}
@@ -91,7 +94,7 @@ document.addEventListener('keydown',e=>{if(e.key!=='Escape'||e.defaultPrevented|
 const cards=new Map(),absentDivider=el('div',{className:'absent-divider',textContent:'Not here now'}),freeSeat=el('div',{className:'free-seat'},el('span',{className:'avatar',textContent:'+'}),el('span',{},el('b',{textContent:'Free seat'}),el('small',{textContent:'Scan the code to join'})));
 function phonePicture(p){const mode=modeOf(p);return el('span',{className:'pc-art role-'+mode},el('span',{className:'role-art'}));}
 function phoneCard(p){let card=cards.get(p.id);if(!card){card=button('',()=>{const now=allPhones().find(q=>q.id===p.id);if(now?.approved===false)joinPrompt.open(now.id);selectPhone(p.id);},'phone-card');card.dataset.phone=p.id;card.append(el('span',{className:'avatar'}),el('span',{className:'pc-text'},el('strong'),el('small'),el('small',{className:'phone-route'})),phonePicture(p));cards.set(p.id,card);}
- card.className='phone-card'+(p.id===selected?' selected':'')+(p.approved===false&&p.connected?' waiting':'')+(!p.connected?' absent':'')+((gameFlash.get(p.id)?.until||0)>Date.now()?' switched':'');card.style.setProperty('--c',colorOf(p));card.setAttribute('aria-pressed',String(p.id===selected));card.children[0].textContent=tag(p);card.children[1].children[0].textContent=p.name;card.children[1].children[1].textContent=p.approved===false?'Wants to join':modeName(modeOf(p))+' · '+(profileOf(p)?.name||'');card.children[1].children[2].textContent=p.connected?route(p)+(ping(p)?' · '+ping(p):''):seen(p.lastSeen);card.lastChild.className='phone-delay';card.lastChild.textContent=p.connected?ping(p):'';return card;}
+ card.className='phone-card'+(p.id===selected?' selected':'')+(p.approved===false&&p.connected?' waiting':'')+(!p.connected?' absent':'')+((gameFlash.get(p.id)?.until||0)>Date.now()?' switched':'');card.style.setProperty('--c',colorOf(p));card.setAttribute('aria-pressed',String(p.id===selected));card.children[0].textContent=tag(p);card.children[1].children[0].textContent=p.name;card.children[1].children[1].textContent=p.approved===false?'Wants to join':modeName(modeOf(p))+' · '+(profileOf(p)?.name||'');card.children[1].children[2].textContent=p.connected?route(p):seen(p.lastSeen);card.lastChild.className='phone-delay';card.lastChild.textContent=p.connected?ping(p):'';return card;}
 function seen(at){if(!at)return'Reconnecting';const days=Math.floor((Date.now()-at)/86400000);return days<1?'Last here today':days===1?'Last here yesterday':'Last here '+days+' days ago';}
 function renderPhones(){const phones=allPhones(),nodes=[];let divider=false;
  for(const p of phones){if(!p.connected&&!divider){nodes.push(absentDivider);divider=true;}nodes.push(phoneCard(p));}
@@ -100,13 +103,25 @@ function renderPhones(){const phones=allPhones(),nodes=[];let divider=false;
  for(const id of cards.keys())if(!phones.some(p=>p.id===id))cards.delete(id);
  $('seat-count').textContent=rows.filter(p=>p.connected).length+' / 8';
 }
-function status(){$('storage-warning').textContent=(studio.warnings||[]).join(' ');const problemRow=rows.find(p=>(p.connected||!p.pairingId&&p.id===selected)&&p.inputProblem),problem=problemRow?.inputProblem,waiting=rows.find(p=>p.approved===false&&p.connected),stopped=['stopped','unavailable'].includes(backend.phase),starting=backend.phase==='starting';
+function status(){$('storage-warning').textContent=(studio.warnings||[]).join(' ');const problemRow=rows.find(p=>(p.connected||!p.pairingId&&p.id===selected)&&p.inputProblem),problem=problemRow?.inputProblem,stopped=['stopped','unavailable'].includes(backend.phase),starting=backend.phase==='starting';
  // The code that goes with the line: the phone's own, or the computer's when its input stopped.
- const code=problem?problemRow.status?.find(c=>c.level!=='info')||problemRow.status?.[0]:waiting?waiting.status?.[0]:stopped?computerCodes.find(c=>c.code==='D3'):null;
+ const code=problem?problemRow.status?.find(c=>c.level!=='info')||problemRow.status?.[0]:stopped?computerCodes.find(c=>c.code==='D3'):null;
  // The phone's hint for a gamepad this computer cannot make points at the computer ("Choose keys there"); here it says where.
- $('backend-code').hidden=!code;$('backend-code').textContent=code?.code||'';$('backend-code').className='code-chip '+(code?.level||'');$('status-details').hidden=!problem&&!waiting&&!stopped;
- const text=problem?.text || (waiting?waiting.name+' wants to join':stopped?'Computer input stopped. Reopen Controller+.':starting?'Starting computer input…':'Ready');$('backend-name').textContent=text;$('backend-status').textContent=problem?.code==='gamepad'?'Use Arrows and Space, or choose keys for its buttons on its page.':problem?.hint || (waiting?'Check its code, then let it in.':'');$('lamp').classList.toggle('ready',!problem&&!waiting&&!stopped&&!starting);$('backend-help').dataset.help=OPTION_HELP.status;
+ $('backend-code').hidden=!code;$('backend-code').textContent=code?.code||'';$('backend-code').className='code-chip '+(code?.level||'');$('status-details').hidden=!problem&&!stopped;
+ const check=!problem&&document.body.classList.contains('first-open')?computerCheck(backend):null,needs=check&&['access','driver'].includes(check.code);
+ const text=problem?.text || (stopped?'Computer input stopped. Reopen Controller+.':starting?'Starting computer input…':needs?(check.code==='access'?'Needs Accessibility access':'Needs the gamepad driver'):'Ready');$('backend-name').textContent=text;$('backend-status').textContent=problem?.code==='gamepad'?'Use Arrows and Space, or choose keys for its buttons on its page.':problem?.hint || '';$('lamp').classList.toggle('ready',!problem&&!stopped&&!starting&&!needs);$('backend-help').dataset.help=OPTION_HELP.status;
  $('install-driver').hidden=backend.os!=='Windows'||backend.vigemBus!=='missing';$('install-driver').disabled=['installing','restart-required'].includes(backend.driverInstall);
+ renderFront();
+}
+// The pairing card: Connect your phone while no phone is paired (the page's one focus), Add a phone
+// in the rail after. Before the first phone it also says what this computer cannot do yet, with the
+// one thing to do about it.
+function renderFront(){const first=document.body.classList.contains('first-open');$('add-title').textContent=first?'Connect your phone':'Add a phone';
+ const check=first?computerCheck(backend):null,host=$('computer-check'),key=JSON.stringify([check,backend.driverInstall]);if(host.dataset.key===key)return;host.dataset.key=key;
+ host.hidden=!check;host.className='computer-check'+(check?' '+check.code:'');
+ const busy=check?.code==='driver'&&['installing','restart-required'].includes(backend.driverInstall);
+ const fix=check?.label?button(busy?(backend.driverInstall==='installing'?'Installing…':'Restart to finish'):check.label,safely(()=>action({action:check.code==='driver'?'install-xbox-driver':'accessibility-open'})),'btn small'):null;if(fix)fix.disabled=busy;
+ host.replaceChildren(...(check?[el('i',{ariaHidden:'true'}),el('p',{textContent:check.text}),fix,check.help?helpButton(check.help):null]:[]).filter(Boolean));
 }
 const showQR=()=>largeCode.open();
 function availability(p,mode){
@@ -120,10 +135,26 @@ function availability(p,mode){
  if(!backend.systemEnabled)return{text:backend.os==='macOS'?'Needs macOS access':'Needs input access',help:'mode-access',label:backend.os==='macOS'?'Allow access':'Use Controller',action:backend.os==='macOS'?()=>action({action:'accessibility-open'}):null};
  return null;
 }
+// What games get from a Controller, at the top of its page: a gamepad or keys and the mouse. Each key
+// loads the profile this phone used last of that kind (else the first starter of it); the Profiles
+// list beside the page holds every profile of both kinds.
+const lastOfKind=new Map();
+function inputModeRow(p,profile){
+ if(!profile?.sticks)return null;
+ const now=inputModeOf(profile,backend),who=p.pairingId||p.id;lastOfKind.set(who+':'+now.kind,profile.id);
+ const keys=el('div',{className:'input-keys',role:'radiogroup',ariaLabel:'What games get'});
+ for(const [kind,title] of [['pad','Gamepad'],['keys','Keys and mouse']]){
+  const on=now.kind===kind,b=button(title,on?null:safely(()=>{const q=profileFor(kind,profilesFor('gamepad'),lastOfKind.get(who+':'+kind));return q&&selectProfile(p,'gamepad',q.id);}),'input-key'+(on?' on':''));
+  b.setAttribute('role','radio');b.setAttribute('aria-checked',String(on));b.dataset.focusKey='input:'+kind;b.dataset.input=kind;
+  // No gamepad can be made here: Gamepad stays lit only for a profile that already uses one, and says why.
+  if(kind==='pad'&&!on&&!now.ready){b.disabled=true;b.title=noPadLine(backend);}
+  keys.append(b);}
+ return el('div',{className:'input-mode'+(now.kind==='pad'&&!now.ready?' no-pad':'')},el('span',{className:'input-mode-label',textContent:'Computer input'}),keys,el('p',{className:'input-mode-line',textContent:now.line}),helpButton('input-mode'));
+}
 function selectProfile(p,mode,id){return action({action:'studio-select',...identity(p),mode,id});}
 const identity=p=>p.remembered?{pairing:p.pairingId}:{playerId:p.id};
-// What this phone is: four picture tiles, one chosen.
-function modeBar(p){const bar=el('div',{className:'mode-bar roles',role:'radiogroup','ariaLabel':'What this phone is'});
+// Phone controls: four picture tiles, one chosen.
+function modeBar(p){const bar=el('div',{className:'mode-bar roles',role:'radiogroup','ariaLabel':'Phone controls'});
  for(const [mode,title]of MODES){const unavailable=availability(p,mode),wrap=el('div',{className:'mode-slot'}),chosen=modeOf(p)===mode;
  const b=button('',safely(()=>{const q=profilesFor(mode).find(q=>q.id===p.lastProfiles?.[mode])||profilesFor(mode)[0];return selectProfile(p,mode,q.id);}),'mode-tile role role-'+mode+(chosen?' on':''));b.dataset.mode=mode;b.dataset.focusKey='mode:'+mode;b.setAttribute('role','radio');b.setAttribute('aria-checked',String(chosen));b.disabled=!!unavailable;b.style.setProperty('--mode',modeColors[mode]);b.append(el('span',{className:'role-art'}),el('span',{className:'mode-copy'},el('b',{textContent:title}),el('small',{textContent:unavailable?.text||({gamepad:'Gamepad buttons, keys and the mouse',trackpad:'Move the pointer',keyboard:'Type on this computer',deck:'Your shortcuts, one tap'})[mode]})));wrap.append(b);
  if(unavailable){const fix=button(unavailable.label,safely(unavailable.action||(()=>selectProfile(p,'gamepad',profilesFor('gamepad')[0].id))),'mode-fix');fix.setAttribute('aria-label',unavailable.label+' for '+title);wrap.append(el('div',{className:'mode-help'},fix,helpButton(unavailable.help)));}else {const help=helpButton('mode');help.setAttribute('aria-label','Help: '+title);wrap.append(el('div',{className:'mode-choice-help'},help));}bar.append(wrap);}
@@ -161,9 +192,15 @@ function firstMinute(p,hero,strip,normal){
  }
  // The offer sits under the phone's name, seen without scrolling, and hides nothing: every control stays usable.
  if(p.firstMinuteDismissed||p.inputProblem||document.querySelector('.play-offer'))return;
- const offer=el('div',{className:'play-offer'},el('div',{},el('h3',{textContent:'Take it for a spin.'}),el('p',{textContent:'A quick race. Just steer and boost.'})),el('div',{className:'play-offer-actions'},button('Play now',safely(()=>action({action:'play-now-open',playerId:p.id})),'btn primary play-open'),button('Set up for my own games',()=>dismissFirstMinute(p),'quiet-key setup-own')));
+ const offer=el('div',{className:'play-offer'},el('div',{},el('h3',{textContent:'Take it for a spin.'}),el('p',{textContent:'A quick race. Just steer and boost.'})),el('div',{className:'play-offer-actions'},button('Test with a race',safely(()=>action({action:'play-now-open',playerId:p.id})),'btn primary play-open'),button('Set up for my own games',()=>dismissFirstMinute(p),'quiet-key setup-own')));
  document.querySelector('.page-what')?.before(offer);
 }
+// Remembered phones this computer could not save: what went wrong, until a write succeeds.
+function showPairingsProblem(message){
+ const box=$('pairings-problem');box.hidden=!message;document.body.classList.toggle('pairings-problem-on',!!message);
+ $('pairings-problem-text').textContent=message?'Remembered phones are not saved. '+message:'';
+}
+$('pairings-retry').onclick=()=>action({action:'save-pairings'}).then(()=>showPairingsProblem(null)).catch(()=>{});
 function showGame(){
  $('play-now').hidden=!playNow;
  if(!playNow){gameView?.destroy();gameView=null;return;}
@@ -215,10 +252,10 @@ function renderStage(){
  const header=el('header',{className:'stage-head'},el('div',{className:'stage-title'},el('h1',{textContent:p.name}),el('p',{id:'stage-connection'},el('span',{textContent:subtitle(p)}),el('span',{id:'stage-codes',className:'stage-codes'}))));
  if(p.connected&&p.approved&&p.firstMinuteDismissed&&p.firstPressAt!=null)header.append(button('Play now',safely(()=>action({action:'play-now-open',playerId:p.id})),'btn light small play-again'));
  header.append(remove);
- // 2. What this phone is.
- const what=el('section',{className:'page-section page-what'},el('h2',{className:'page-label',textContent:'What this phone is'}),modeBar(p));
+ // 2. Phone controls.
+ const what=el('section',{className:'page-section page-what'},el('h2',{className:'page-label',textContent:'Phone controls'}),modeBar(p));
  // 3. The live picture, with a tag on every control.
- const hero=el('section',{className:'hero'}),strip=el('div',{className:'hero-strip'},el('span',{className:'lcdbar',textContent:lcdText()}),el('span',{className:'hero-hint',textContent:mode==='deck'?'Click a key to change it. Drag keys to move them.':mode==='gamepad'?'Click any button on the picture to change what it does.':'Use your phone to try the controls.'}));
+ const hero=el('section',{className:'hero'}),strip=el('div',{className:'hero-strip'},el('span',{className:'lcdbar',textContent:lcdText()}),el('span',{className:'hero-hint',textContent:mode==='deck'?'Click a key to change it. Drag keys to move them.':mode==='gamepad'?'Press buttons on your phone to test them. Click one here to change what it does.':'Use your phone to try the controls.'}));
  const art=el('div',{className:'hero-controller'});hero.append(strip,art);
  // The picture stays in view while the rest of the page scrolls under it.
  const picture=el('div',{className:'page-picture'},hero);
@@ -245,7 +282,8 @@ function renderStage(){
  if(mode==='gamepad'&&!p.remembered){const now=gameNow({p,games,request,profileName:padName,useOwn:()=>selectProfile(p,'gamepad',p.ownProfileId)});if(now)notices.append(now);}
  const chooser=mode==='gamepad'&&p.pro===true&&chooserOpen(p.id)?gameChooser({p,profile,games,request,link:linkGame,unlink:unlinkGame,profileName:padName,redraw}):null;
  // A deck's keys come first under its picture; its finish follows.
- const page=el('div',{className:'page'},header,notices,what,picture,chooser,...(mode==='deck'?[editor,look]:[look,editor]),settings);
+ const inputRow=mode==='gamepad'?inputModeRow(p,profile):null;
+ const page=el('div',{className:'page'},header,notices,inputRow,what,picture,chooser,...(mode==='deck'?[editor,look]:[look,editor]),settings);
  stage.replaceChildren(page,side);
  renderCodes(p);
  if(!profile)return;
@@ -313,7 +351,7 @@ function renderCodes(p){const host=$('stage-codes');if(!host)return;const codes=
 // same switch. Nothing is sent before one of them has been on screen (usage.mjs).
 function renderUsage(){
  for(const id of ['usage-data','usage-notice-switch']){const sw=$(id);const on=usage.available&&usage.enabled;sw.classList.toggle('on',on);sw.setAttribute('aria-checked',String(on));sw.disabled=!usage.available;}
- $('usage-note').textContent=!usage.available?'This copy of Controller+ sends no usage data.':usage.error||(usage.enabled?'Counts which features are used and which codes appear, so we can fix what fails. Never names, pairing data or what you type.':'Off. Nothing about how you use Controller+ is sent.');
+ $('usage-note').textContent=!usage.available?'This copy of Controller+ sends no usage data.':usage.error||(usage.enabled?'Counts which features are used, how many profiles are made, which codes appear and how well the app runs, so we can fix what fails. Never names, pairing data or what you type, and never what your buttons do.':'Off. Nothing about how you use Controller+ is sent.');
  $('usage-id').textContent=usage.available&&usage.install?'Install ID for data requests: '+usage.install:'';
  const notice=$('usage-notice'),show=usage.available&&!usage.error&&(!usage.shown||!notice.hidden)&&!usageNoticeDone;notice.hidden=!show;
  if(show&&!usage.shown)requestAnimationFrame(()=>{if(!notice.hidden&&notice.checkVisibility?.()!==false)seenUsage();});
@@ -338,13 +376,17 @@ $('phone-link').addEventListener('click',()=>track('feature_use',{area:'phones',
 // codes, and in the large view, which mirrors this LCD); SCAN THE QR while controller.plus cannot keep it,
 // since a phone could never find it. Without the typed-code service: the room code, as before.
 async function showCode(){$('room-code').textContent=joinCode?joinCode.code||'SCAN THE QR':away?'ANYWHERE':room;
+ // Typing the code is the way in for a phone whose camera cannot scan: said only while there is a code to type.
+ $('code-hint').hidden=!joinCode?.code;$('reach-line').textContent=away?'This code works from any network.':'Your phone needs to be on the same Wi-Fi as this computer.';
  const key=away?awayLink:localLink;if(key===qrKey)return;qrKey=key;$('away').textContent=away?'Show the Wi-Fi code':'Phone on another network?';try{const svg=await(await request('/api/qr'+(away?'?away=1':''))).text(),blob=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));$('qr').dataset.squares=svg.match(/viewBox="0 0 (\d+) /)?.[1]||'';$('qr').src=blob;if(qrBlob)URL.revokeObjectURL(qrBlob);qrBlob=blob;}catch(e){$('error').textContent=e.message;}}
+// hello@controller.plus works before the studio connects, so it is wired first.
+mountContact();
 for(const label of ['A','B','X','Y','L','R','L2','R2','SEL','START','L3','R3','↑','↓','←','→'])$('buttons').append(el('span',{textContent:label}));
 if(!owner||!room)$('error').textContent='Open this page from the Controller+ desktop app.';
 else {const stop=mountUpdates({request});window.addEventListener('pagehide',stop,{once:true});const support=mountConnectionDetails({request,count:action=>track('feature_use',{area:'support',action})});window.addEventListener('pagehide',()=>support.stop(),{once:true});const session=new Session({endpoint:location.origin.replace(/^http/,'ws')+'/ws',room,token:owner,role:'host'});
  session.on('state',f=>{if(!acceptRoom(f.room))return;playNow=f.playNow||null;render();});
  session.on('play-now',f=>{playNow=f.game;if(!gameView)renderStage();else gameView.update(playNow);});
- session.on('desktop-status',f=>{backend=f.backend;accept(f);remembered=f.phones||[];if(f.usage){usage=f.usage;renderUsage();}computerCodes=f.codes||[];const ask=$('ask-new');ask.classList.toggle('on',f.askNewPhones);ask.setAttribute('aria-checked',String(f.askNewPhones));localLink=f.joinURL;joinCode=f.joinCode||null;awayLink=f.remote?.state==='ready'?f.remote.joinURL:null;$('away-wrap').hidden=!awayLink;$('phone-link').href=f.joinURL;$('reach').textContent=awayLink?'Phones can connect from other networks.':'Phones on this Wi-Fi can connect.';showCode();render();});
+ session.on('desktop-status',f=>{backend=f.backend;accept(f);remembered=f.phones||[];showPairingsProblem(f.pairingsProblem);if(f.usage){usage=f.usage;renderUsage();}computerCodes=f.codes||[];const ask=$('ask-new');ask.classList.toggle('on',f.askNewPhones);ask.setAttribute('aria-checked',String(f.askNewPhones));localLink=f.joinURL;joinCode=f.joinCode||null;awayLink=f.remote?.state==='ready'?f.remote.joinURL:null;$('away-wrap').hidden=!awayLink;$('phone-link').href=f.joinURL;$('reach').textContent=awayLink?'Phones can connect from other networks.':'Phones on this Wi-Fi can connect.';showCode();render();});
  session.on('input-monitor',f=>{if(f.player!==selected)return;stageMap?.monitor(f);$('left-dot').style.transform='translate('+f.axes[0]*15+'px,'+f.axes[1]*15+'px)';$('right-dot').style.transform='translate('+f.axes[2]*15+'px,'+f.axes[3]*15+'px)';[...$('buttons').children].forEach((b,i)=>b.classList.toggle('on',f.buttons[i]>.5));});
  session.on('surface-monitor',f=>{if(f.player!==selected)return;stageMap?.monitor(f);if(stageView){
    const host=document.querySelector('.surface-hero'),matches={Backspace:'backspace',Enter:'enter',Tab:'tab',Escape:'esc',ArrowLeft:'arrow-left',ArrowRight:'arrow-right',ArrowUp:'arrow-up',ArrowDown:'arrow-down'},key=matches[f.key]||f.key,target=stageView.targets().find(t=>t.id===key||t.label?.toLowerCase()===key?.toLowerCase())||stageView.targets().find(t=>t.kind==='trackpad');

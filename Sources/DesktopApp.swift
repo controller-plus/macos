@@ -83,6 +83,12 @@ import WebKit
         // This executable doubles as the input helper (--input-helper), so the virtual-gamepad
         // entitlement granted to the bundle applies to it.
         var environment = ProcessInfo.processInfo.environment
+        if Bundle.main.object(forInfoDictionaryKey: "ControllerPlusLocalPreview") as? Bool == true,
+           let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
+            environment["CONTROLLER_PLUS_STATE_DIR"] = environment["CONTROLLER_PLUS_STATE_DIR"]
+                ?? support.appendingPathComponent("Controller+ Preview").path
+            environment["CONTROLLER_PLUS_PORT"] = environment["CONTROLLER_PLUS_PORT"] ?? "0"
+        }
         if let executable = Bundle.main.executableURL { environment["CONTROLLER_PLUS_INPUT_HELPER"] = executable.path; environment["CONTROLLER_PLUS_INPUT_HELPER_ARGS"] = "--input-helper" }
         environment["CONTROLLER_PLUS_APP_PID"] = String(ProcessInfo.processInfo.processIdentifier)
         process.environment = environment

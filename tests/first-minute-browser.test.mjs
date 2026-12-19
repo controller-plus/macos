@@ -22,7 +22,7 @@ test('first minute: live transitions, dismissal, offline racing, Escape and resp
         if(document.documentElement.scrollWidth>innerWidth)issues.push('horizontal overflow');
         // What must be in the window: the welcome, the picture (it stays in view), the offer, the race.
         // The rest of a phone's page scrolls, so it only has to fit the window's width.
-        const inside=['.pairing-panel','.welcome-headline','.welcome-steps','.empty-controller','.hero','.play-offer','.play-head','.play-screen','.play-foot','.control-hit kbd'];
+        const inside=['.pairing-panel','#add-title','#add-step','#qr-open','.empty-controller','.hero','.play-offer','.play-head','.play-screen','.play-foot','.control-hit kbd'];
         for(const selector of [...inside,'.mode-bar','.stage-head','.profile-side']){
           for(const e of document.querySelectorAll(selector)){
             if(!e.checkVisibility())continue;
@@ -46,7 +46,7 @@ test('first minute: live transitions, dismissal, offline racing, Escape and resp
       });issues.push(...await page.evaluate(labelAudit));audits.push({file,issues});
     }
     await page.waitForSelector('.empty-controller canvas');await shot('first-open');
-    assert.equal(await page.$eval('.welcome-headline',e=>e.textContent),'Your phone is the controller.');
+    assert.equal(await page.$eval('#add-title',e=>e.textContent),'Connect your phone');
     const p=await c.phone({name:'Alex’s phone',remember:'first-minute-'+width});
     await page.waitForFunction(()=>document.querySelector('.lcdbar')?.textContent==='PRESS ANY BUTTON ON YOUR PHONE');
     await shot('press-any-button');
