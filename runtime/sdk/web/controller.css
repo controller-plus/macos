@@ -1,0 +1,217 @@
+@font-face{font-family:Rodeo;src:url('../assets/bricolage-800.ttf')}@font-face{font-family:Text;src:url('../assets/dm-sans-400.ttf')}*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#17171d;color:#e9e5d9;font:15px/1.5 Text,system-ui,sans-serif}button,input,select{font:inherit}button{cursor:pointer}a{color:inherit}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #efd278;outline-offset:3px}.top{display:flex;align-items:center;justify-content:space-between;padding:12px max(17px,env(safe-area-inset-right));background:#23212b;position:relative;z-index:5;gap:10px}.brand{font:800 24px Rodeo,sans-serif;letter-spacing:-.06em;text-decoration:none}.brand span{color:#f0a057}.top>div{display:flex;align-items:center;gap:10px}.top button{color:#e0d9e7;border:1px solid #686172;border-radius:8px;width:34px;height:32px;background:linear-gradient(#4d4659,#302b3a);box-shadow:inset 0 1px #ffffff25,0 2px #0a090e}.connection{font-size:10px;color:#9baf9b}.connection.offline{color:#e3ae7a}#play{min-height:calc(100svh - 90px);position:relative;display:grid;place-items:center;padding:10px}.status-line{font:10px monospace;text-align:center;padding:8px;color:#8eaa92;min-height:28px}.entry{position:fixed;inset:0;z-index:10;background:#17171df7;overflow:auto;padding:25px 16px;display:grid;place-items:center}.entry[hidden],.pad[hidden],.private-view[hidden],[hidden]{display:none!important}.entry-shell{width:100%;max-width:390px;padding:27px;background:linear-gradient(#d7dbd1,#b9c0b0);border:3px solid #edf0e7;border-bottom-color:#7e8874;border-right-color:#8c957f;border-radius:25px;color:#2c382a;box-shadow:0 16px 45px #0007}.entry-shell h1{font:800 34px/1.1 Rodeo,sans-serif;margin:23px 0 13px;letter-spacing:-.04em}.entry-shell p{font-size:13px;color:#52604b}.entry-shell label,dialog label{display:block;font-size:12px;margin:17px 0 9px}.entry-shell input,dialog select{width:100%;background:#e9eddf;border:1px solid #879679;border-radius:7px;padding:12px;color:#34452a;box-shadow:inset 0 2px 4px #46503620;margin-top:5px}.hardware{display:block;width:100%;border:1px solid #7a876d;border-radius:8px;background:linear-gradient(#d6ddca,#a4b397);box-shadow:inset 0 1px #fff8,0 3px #6f7d63;color:#2e3e25;padding:12px 15px;font-size:13px;font-weight:700;margin-top:15px}.hardware.primary{background:linear-gradient(#5c7150,#3d5432);color:#f2f4e5;border-color:#34472c;box-shadow:inset 0 1px #a3b394,0 3px #263820}.note{font-size:11px!important;line-height:1.5}.message{font-size:12px;min-height:20px}.message.error{color:#9e3124}#camera-area{position:relative;aspect-ratio:1;background:#101a16;border-radius:12px;margin-top:20px;overflow:hidden}#camera{width:100%;height:100%;object-fit:cover}.scan-frame{position:absolute;inset:18%;border:3px solid #d4f1af;border-radius:15px;box-shadow:0 0 0 100px #0003;pointer-events:none}dialog{max-width:390px;width:calc(100% - 32px);border:4px solid #b9b4c0;border-top-color:#eee9f4;border-left-color:#e3dce9;border-radius:22px;background:linear-gradient(#d1cbd7,#a6a0af);color:#332b3b;padding:25px;box-shadow:0 20px 80px #0008}dialog::backdrop{background:#000b}dialog h2{font:800 26px Rodeo,sans-serif;margin:0}dialog select{background:#ece5f1;color:#493a56;border-color:#9c8ba8}.check{display:flex;gap:9px;align-items:center}.quiet{display:block;border:0;background:none;text-decoration:underline;margin:20px auto 0;color:#5d3d4b;font-size:12px}.private-view{width:min(100%,680px);padding:22px;background:linear-gradient(#5a526b,#383143);border:4px solid #8f83a0;border-bottom-color:#25202e;border-radius:24px;box-shadow:0 15px 40px #0005}.private-view h1{font:800 27px Rodeo,sans-serif;letter-spacing:-.03em;margin:0 0 15px}.lcd{padding:23px;background:#151b20;color:#d4e8b2;border:5px solid #252d33;border-radius:14px;box-shadow:inset 0 0 25px #0008;font-family:monospace}.lcd h2{font:700 31px monospace;margin:12px 0}.lcd p{font-size:13px;line-height:1.6}.role-hidden .secret-text{filter:blur(11px);user-select:none}.view-choices{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:17px}.view-button{border:1px solid #76876d;border-radius:9px;padding:14px;background:linear-gradient(#bbc7aa,#91a17e);color:#283621;box-shadow:0 3px #4f6041,inset 0 1px #e6e9cf;font:600 13px Text,sans-serif;min-height:48px}.view-button:active,.view-button.selected{transform:translateY(2px);box-shadow:0 1px #4f6041;background:#d2c581}.view-button:disabled{opacity:.55}.view-button.wide{width:100%;margin-top:15px}.draw-canvas{width:100%;aspect-ratio:1.5;background:#f4ead5;border:5px solid #3d3544;border-radius:12px;touch-action:none;display:block}.draw-tools{display:flex;gap:9px;align-items:center;margin:12px 0}.color-button{width:30px;height:30px;border-radius:50%;border:2px solid #d7cfe0}.guess-form{display:flex;gap:10px;margin-top:17px}.guess-form input{min-width:0;flex:1;background:#e0e7cf;border:1px solid #7b896e;border-radius:7px;padding:12px;color:#24361c}.keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:15px}.dials{display:flex;gap:9px;margin:18px 0}.dial{flex:1;background:#0c1516;color:#d5eeb7;border:2px solid #495b4c;border-radius:8px;padding:12px 0;font:30px monospace;text-align:center}.dial.selected{border-color:#f0cc6e}.glyph-row{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}.glyph{background:#10231a;color:#c8f7a6;border:1px solid #4d6657;padding:9px 12px;border-radius:5px;font:700 14px Pixel,ui-monospace,monospace;letter-spacing:.04em;text-shadow:0 0 6px #7dff9e55}.private-status{font-size:11px;color:#b4d09a;margin-top:12px}.rotate-hint{font-size:14px;text-align:center;color:#d0c5db;max-width:260px;position:absolute;bottom:25px;left:50%;transform:translateX(-50%)}@keyframes sweep{from{background-position:0 150%}to{background-position:0 -150%}}@keyframes shine{0%,20%{background-position:150% 0}80%,100%{background-position:-130% 0}}@keyframes glow{50%{box-shadow:inset 0 0 28px #ba72f1aa}}@media(orientation:landscape) and (max-height:600px){.top{position:absolute;top:0;left:0;right:0;background:transparent;padding:7px 18px;pointer-events:none}.top .brand{font-size:15px;opacity:.6}.top>div{pointer-events:auto}.top .connection{display:none}#play{height:100svh;min-height:0;padding:0}.pad{width:min(100vw,calc(100svh*2.15));max-width:none;border-radius:0}.status-line{position:fixed;bottom:3px;left:40%;right:40%;font-size:8px;padding:0;z-index:8;background:#161b16aa;border-radius:4px}.private-view{height:100svh;overflow:auto;width:min(800px,100%);padding:16px}.top:has(+ #play .private-view:not([hidden])){position:relative;background:#23212b}}@media(orientation:portrait){.pad{width:100%;}.private-view{margin:15px 0}.rotate-hint{display:block}#play{align-items:start;padding-top:60px}.entry{padding-top:35px}}@media(prefers-reduced-motion:reduce){.fx,.hit:after,.stick span{animation:none!important;transition:none!important}}
+
+.trackpad{height:240px;display:grid;place-items:center;color:#a9b4a0;background:radial-gradient(ellipse at 45% 20%,#3e4c43,#1b2622);border:3px solid #151e1b;border-radius:19px;box-shadow:inset 0 5px 16px #0006;touch-action:none;user-select:none;font:12px monospace}.trackpad:active{border-color:#9cba88}
+
+/* Private screens as the same gray handheld as the Classic pad: plastic body,
+   dot-matrix LCD in a dark bezel, chunky press buttons. */
+.private-view{background:linear-gradient(160deg,#dedad1,#c2bdb2 55%,#aca79c);border:0;border-radius:22px 22px 64px 22px;box-shadow:inset 0 2px #fffc,inset 0 -6px 12px #0003,0 18px 40px #000a;color:#2f2d36;padding:20px 20px 28px}
+.private-view h1{color:#3a3842;font-size:22px;letter-spacing:-.02em;text-shadow:0 1px #fff9;margin:2px 4px 14px}
+.private-view .lcd{position:relative;background:#a9b98c;color:#1f2a19;border:0;border-radius:10px;padding:20px 18px;margin:0;box-shadow:0 0 0 12px #3d3b48,0 0 0 14px #2a2833,inset 0 2px 10px #0006;background-image:radial-gradient(#0000 55%,#00000014 56%);background-size:4px 4px;font-family:ui-monospace,Menlo,monospace}
+.private-view .lcd::before{content:"";position:absolute;left:-8px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:#e2483b;box-shadow:0 0 6px #ff6a50}
+.private-view .lcd h2{color:#1b2615;font:800 30px/1.1 ui-monospace,Menlo,monospace;letter-spacing:.02em;margin:8px 0}
+.private-view .lcd small{color:#3d4a31;font:700 11px ui-monospace,Menlo,monospace;letter-spacing:.12em}
+.private-view .lcd p{color:#24301d;font-size:14px;margin:6px 0 0}
+.private-view > p{color:#4a4753;font-size:14px;margin:22px 4px 0}
+.private-view .lcd + *{margin-top:26px}
+.private-view .view-choices{gap:12px;margin-top:22px}
+.private-view .view-button{border:0;border-radius:14px;min-height:54px;font:700 15px Text,system-ui,sans-serif;color:#f7eef5;background:linear-gradient(#a3305f,#7d2047);box-shadow:inset 0 2px #ffffff40,0 5px #4a1028,0 7px 10px #0004}
+.private-view .view-button:active,.private-view .view-button.selected{transform:translateY(4px);box-shadow:inset 0 2px #ffffff30,0 1px #4a1028}
+.private-view .view-button.wide{background:linear-gradient(#5d6f55,#435339);box-shadow:inset 0 2px #ffffff35,0 5px #26321f,0 7px 10px #0004;letter-spacing:.06em;text-transform:uppercase;font-size:13px}
+.private-view .view-button:disabled{opacity:.45}
+.private-view .private-status{color:#3f5a33;font-weight:600;font-size:13px}
+/* Landscape gamepad: the skin already shows the name, so the header buttons sit at the
+   top center between the shoulder buttons instead of on top of them. */
+@media(orientation:landscape) and (max-height:600px){
+  .top:not(:has(+ #play .private-view:not([hidden]))){justify-content:center}
+  .top:not(:has(+ #play .private-view:not([hidden]))) .brand{display:none}
+  .top:not(:has(+ #play .private-view:not([hidden]))) button{width:30px;height:26px;opacity:.85}
+}
+/* Entry screen as the same gray handheld as the private screens and the website. */
+@font-face{font-family:Pixel;src:url('/sdk/assets/Silkscreen-Bold.ttf');font-weight:700}
+.entry-shell{background:linear-gradient(160deg,#dedad1,#c2bdb2 55%,#aca79c);border:0;border-radius:22px 22px 64px 22px;color:#2f2d36;box-shadow:inset 0 2px #fffc,inset 0 -6px 12px #0003,0 18px 40px #000a}
+.entry-shell h1{color:#2f2d36;text-shadow:0 1px #fff9}
+.entry-shell p{color:#4a4753}
+.entry-shell .brand span{color:#d33a3a}
+.entry-shell input{background:#f2f0ea;border:0;border-radius:10px;color:#2f2d36;box-shadow:inset 0 2px 5px #0002}
+.hardware{border:0;border-radius:14px;min-height:50px;font-size:15px;background:linear-gradient(#ebe8df,#d7d3c8);color:#2f2d36;box-shadow:inset 0 1px #fff,0 4px #b3aea2}
+.hardware.primary{background:linear-gradient(#d33a3a,#b82e31);color:#fff;box-shadow:inset 0 1px #ffffff40,0 4px #9e2328}
+.hardware:active{transform:translateY(3px);box-shadow:inset 0 1px #fff,0 1px #b3aea2}
+/* A controller, not a document: no text selection, long-press menus, image drags, tap
+   flashes, double-tap zoom or pull-to-refresh anywhere except the text fields. */
+html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
+*, *::before, *::after { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+img, svg, canvas, video { -webkit-user-drag: none; user-drag: none; }
+button, a, select, label { touch-action: manipulation; }
+#play, .pad, .pad * { touch-action: none; }
+.private-view { touch-action: pan-y; }
+.entry-about{display:block;margin-top:18px;text-align:center;font-size:13px;color:#4a4753}
+/* LCD status sized by the pad itself and styled like the printed screen; messages and hints
+   scroll through it instead of covering the controller. */
+/* The old bottom status bar stays only for screen readers. */
+.status-line { position: absolute !important; top: 0 !important; left: -9999px !important; width: 1px; height: 1px; overflow: hidden; }
+/* Header buttons: one small pill at the top center, clear of the logo. */
+@media (orientation: landscape) and (max-height: 600px) {
+  .top { padding-top: max(3px, env(safe-area-inset-top)); }
+  .top:not(:has(+ #play .private-view:not([hidden]))) > div { gap: 0; padding: 2px; border-radius: 999px; background: #1b1a20d9; box-shadow: 0 1px 0 #ffffff1f, 0 2px 8px #0007; }
+  .top:not(:has(+ #play .private-view:not([hidden]))) button { width: 30px; height: 20px; border: 0; border-radius: 999px; background: transparent; box-shadow: none; font-size: 12px; line-height: 1; color: #e6e1d6; opacity: 1; padding: 0; }
+  .top:not(:has(+ #play .private-view:not([hidden]))) button:active { background: #ffffff22; }
+}
+/* Short landscape screens (phone browsers with toolbars): compact private screens. */
+@media (orientation: landscape) and (max-height: 430px) {
+  .private-view { padding: 10px 14px 14px; margin: 6px 0; border-radius: 18px 18px 40px 18px; }
+  .private-view h1 { font-size: 17px; margin: 0 4px 8px; }
+  .private-view .lcd { padding: 10px 14px; box-shadow: 0 0 0 8px #3d3b48, 0 0 0 10px #2a2833, inset 0 2px 10px #0006; }
+  .private-view .lcd h2 { font-size: 20px; margin: 2px 0; }
+  .private-view .lcd p { font-size: 12px; margin: 2px 0 0; }
+  .private-view .lcd + * { margin-top: 16px; }
+  .private-view .view-choices { margin-top: 12px; gap: 8px; }
+  .private-view .view-button { min-height: 42px; }
+  .private-view > p { margin: 12px 4px 0; font-size: 12px; }
+}
+.private-view .lcd h2 { font-family: Pixel, ui-monospace, monospace; letter-spacing: .04em; }
+.top:has(+ #play .private-view:not([hidden])) button { width:44px; height:44px; }
+/* Keep the legacy private screen inside the viewport, with votes beside the role on short phones. */
+#turn:has(> #play .private-view:not([hidden])) { height:100dvh; display:flex; flex-direction:column; }
+#turn:has(> #play .private-view:not([hidden])) #play { flex:1; min-height:0; height:auto; padding:12px; overflow:hidden; }
+#turn .private-view:not([hidden]) { max-height:100%; overflow:auto; margin:0; }
+@media (orientation:landscape) and (max-height:430px) {
+  #turn:has(> #play .private-view:not([hidden])) .top { padding:4px 18px; flex:none; }
+  .legacy-secret-role { display:grid; grid-template-columns:1fr 1fr; gap:12px 24px; align-content:start; height:auto; }
+  .legacy-secret-role h1 { grid-column:1 / -1; margin:0; }
+  .legacy-secret-role .lcd { grid-column:1; grid-row:2; }
+  .legacy-secret-role .view-button.wide { grid-column:1; grid-row:3; margin:0; min-height:44px; }
+  .legacy-secret-role > p { grid-column:1; grid-row:4; margin:0; }
+  .legacy-secret-role:has(> .private-status) > p:not(.private-status) { display:none; }
+  .legacy-secret-role .view-choices { grid-column:2; grid-row:2 / 5; align-self:stretch; margin:0; }
+  .private-view .view-button { min-height:44px; }
+}
+/* Turned gamepad (see applyTurn in controller.mjs): the header and play area rotate together and
+   swap width and height so the landscape controller fills a portrait screen. */
+#turn { position: relative; }
+html[data-turn="90"] body, html[data-turn="-90"] body { overflow: hidden; height: 100dvh; }
+html[data-turn="90"] #turn, html[data-turn="-90"] #turn { position: fixed; top: 0; left: 0; width: 100dvh; height: 100vw; transform-origin: 0 0; }
+html[data-turn="90"] #turn { transform: translateX(100vw) rotate(90deg); }
+html[data-turn="-90"] #turn { transform: translateY(100dvh) rotate(-90deg); }
+html[data-turn="90"] #turn .top, html[data-turn="-90"] #turn .top { position: absolute; top: 0; left: 0; right: 0; background: transparent; padding: 3px 18px; pointer-events: none; justify-content: center; }
+html[data-turn="90"] #turn .top .brand, html[data-turn="-90"] #turn .top .brand, html[data-turn] #turn .top .connection { display: none; }
+html[data-turn="90"] #turn .top > div, html[data-turn="-90"] #turn .top > div { pointer-events: auto; gap: 0; padding: 2px; border-radius: 999px; background: #1b1a20d9; box-shadow: 0 1px 0 #ffffff1f, 0 2px 8px #0007; }
+html[data-turn="90"] #turn .top button, html[data-turn="-90"] #turn .top button { width: 30px; height: 20px; border: 0; border-radius: 999px; background: transparent; box-shadow: none; font-size: 12px; color: #e6e1d6; padding: 0; }
+html[data-turn="90"] #play, html[data-turn="-90"] #play { height: 100vw; min-height: 0; padding: 0; display: grid; place-items: center; }
+html[data-turn="90"] .pad, html[data-turn="-90"] .pad { width: min(100dvh, calc(100vw * 2.15)); max-width: none; border-radius: 0; }
+#flip-button { display: none; }
+html[data-turn="90"] #flip-button, html[data-turn="-90"] #flip-button { display: inline-block; }
+
+/* Wheel and flight modes: a full-bleed drawn surface on pure black. */
+.surface { position: absolute; inset: 0; display: block; width: 100%; height: 100%; background: #000; touch-action: none; user-select: none; -webkit-user-select: none; z-index: 1; }
+.mode-button, html[data-turn] #turn .top .mode-button, .top .mode-button { width: auto; min-width: 70px; font: 700 10px Pixel, ui-monospace, monospace; letter-spacing: .06em; text-transform: uppercase; border-radius: 999px; padding: 0 10px; }
+.mode-button.suggest { color: #1a0612; background: #ffd166; box-shadow: 0 0 16px #ffd16688; animation: mode-pulse 1.4s ease-in-out infinite; }
+@keyframes mode-pulse { 50% { box-shadow: 0 0 4px #ffd16633; } }
+@media (prefers-reduced-motion: reduce) { .mode-button.suggest { animation: none; } }
+
+/* On mobile data (see applyNetwork): a small orange signal mark before the connection line. */
+.cellular #pad-status small::before,.cellular .connection::before{content:"\2582\2584\2586 ";letter-spacing:-.1em;color:#ff8a3d;font-size:.9em}
+/* Disconnect, setting hints and the settings guide in the options dialog. */
+.hardware.danger{background:linear-gradient(#d33a3a,#b82e31);color:#fff;box-shadow:inset 0 1px #ffffff40,0 4px #9e2328;margin-top:14px}
+dialog .hint{margin:-4px 0 0;font-size:11px;line-height:1.4;color:#5a4f63}
+dialog .guide{margin-top:18px;font-size:12px;line-height:1.45}
+dialog .guide summary{cursor:pointer;font-weight:700}
+dialog .guide dt{font-weight:700;margin-top:9px}
+dialog .guide dd{margin:2px 0 0}
+
+#name-prompt { max-height: calc(100dvh - 32px); overflow: auto; background: linear-gradient(160deg,#dedad1,#c2bdb2 55%,#aca79c); border-color: #dedad1; color: #2f2d36; }
+#name-prompt h2 { font-size: clamp(21px,6vw,26px); line-height: 1.2; overflow-wrap: anywhere; }
+#join-name { width: 100%; min-width: 0; border: 0; border-radius: 10px; padding: 12px; background: #f2f0ea; color: #2f2d36; }
+.name-actions { display: flex; gap: 12px; }
+.name-actions button { flex: 1; min-width: 0; }
+
+/* Pairing is another handheld: instructions on glass, recessed fields and rubber keys. */
+.entry { inset:0;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:#000;overflow:hidden; }
+.entry-shell { width:min(680px,100%);max-width:none;height:min(820px,100%);min-height:0;padding:20px 22px;display:grid;grid-template-columns:minmax(0,1fr) 44px;grid-template-rows:16px minmax(0,1fr) auto auto 10px;gap:16px 12px;border:2px solid #aaa39d;border-top-color:#f7f3ea;border-left-color:#e9e4db;border-radius:30px 30px 64px 30px;background:linear-gradient(145deg,#e0dcd3,#c4beb4 60%,#aaa39c);box-shadow:inset 1px 2px 1px #fff9,inset -2px -4px 6px #736e6c88; }
+.entry-mark { grid-column:1 / -1;font:400 9px/16px Pixel,monospace;color:#68616a;text-shadow:0 1px #fff8; }
+.entry-mark span { float:right; }
+.entry-glass { min-width:0;min-height:0;display:flex;flex-direction:column;border:8px solid #45424b;border-radius:14px;padding:10px;background:repeating-linear-gradient(0deg,#0000 0 2px,#3a4b2514 2px 3px),linear-gradient(135deg,#b7c49b,#a0af83);box-shadow:inset 0 3px 8px #25341a55,0 2px #eee9df,0 -2px #89838a;color:#2a3820; }
+#entry-viewport { flex:1;min-height:0;overflow-wrap:anywhere;font:400 11px/1.65 Pixel,monospace; }
+.entry-shell h1 { margin:0 0 10px;padding:0 0 8px;border-bottom:1px solid #3e502c66;font:400 12px/1.5 Pixel,monospace;letter-spacing:0;color:inherit;text-shadow:none; }
+.entry-shell p { margin:8px 0 0;font:inherit;color:inherit;white-space:pre-line; }
+#entry-code { display:block;width:max-content;margin-bottom:7px;padding:1px 5px;background:#35442a;color:#c9d7ac; }
+.entry-scroll-keys { display:grid;grid-template-rows:44px 44px;gap:14px;align-content:center; }
+.entry-scroll-keys .console-key { padding:0;border-radius:13px;font-size:14px; }
+.entry-actions { grid-column:1 / -1;display:grid;grid-template-columns:1fr minmax(60px,.7fr) 1fr;gap:12px; }
+.entry-actions .console-key { min-height:52px;font-size:10px;padding:6px; }
+#join-form { grid-column:1 / -1;display:grid;gap:14px;margin:0;min-width:0; }
+.entry-fields { display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px;border:5px solid #45424b;border-radius:12px;background:linear-gradient(135deg,#b7c49b,#a0af83);box-shadow:inset 0 2px 5px #26301e55,0 2px #eee9df; }
+.entry-shell label { margin:0;min-width:0;color:#2a3820;font:400 9px/1.4 Pixel,monospace; }
+.entry-shell input { display:block;width:100%;min-width:0;min-height:44px;margin:6px 0 0;padding:8px;border:1px solid #617149;border-radius:4px;color:#25351b;background:#c3d0a7;box-shadow:inset 0 2px 4px #26301e44;font:400 11px/1.4 Pixel,monospace; }
+.entry-shell input::placeholder { color:#4e603c;opacity:1;font-size:9px; }
+.entry-grip { grid-column:1 / -1;justify-self:center;width:38%;border-radius:10px;background:repeating-linear-gradient(0deg,#77716b33 0 1px,#f2eae355 1px 2px,transparent 2px 5px); }
+#camera-area { flex:1;min-height:64px;aspect-ratio:auto;border:2px solid #46553a;border-radius:6px;margin:8px 0 0; }
+#camera { position:absolute;inset:0; }
+.entry-about { grid-column:1 / -1;margin:0;font:400 9px/1.5 Pixel,monospace; }
+@media(max-width:360px) { .entry-shell { padding:16px;gap:12px 10px; } .entry-fields { padding:7px; } .entry-actions .console-key { font-size:9px; } }
+@media(orientation:landscape) {
+  .entry-shell { width:min(1020px,100%);height:100%;padding:14px 18px;grid-template-columns:minmax(0,1fr) 44px minmax(170px,.72fr);grid-template-rows:16px minmax(0,1fr) 48px;gap:12px 14px;border-radius:26px 26px 52px 26px; }
+  .entry-glass { grid-column:1;grid-row:2; }
+  .entry-scroll-keys { grid-column:2;grid-row:2; }
+  .entry-actions { grid-column:1 / 3;grid-row:3;gap:14px; }
+  .entry-actions .console-key { min-height:44px;font-size:9px; }
+  #join-form { grid-column:3;grid-row:2 / 4;align-content:center;gap:12px; }
+  .entry-fields { grid-template-columns:1fr;gap:8px;padding:8px; }
+  .entry-shell input { margin-top:3px;padding:6px; }
+  .entry-grip { display:none; }
+}
+
+#name-prompt { border:2px solid #aaa39d;border-top-color:#f7f3ea;border-left-color:#e9e4db;border-radius:26px 26px 48px 26px;padding:18px;box-shadow:inset 0 2px #fff9,inset 0 -4px 7px #736e6c66,0 18px 50px #0008; }
+.name-lcd { border:7px solid #45424b;border-radius:12px;padding:13px;background:repeating-linear-gradient(0deg,#0000 0 2px,#3a4b2514 2px 3px),linear-gradient(135deg,#b7c49b,#a0af83);box-shadow:inset 0 3px 7px #25341a55,0 2px #eee9df;color:#2a3820; }
+#name-prompt h2 { margin:0;font:400 12px/1.6 Pixel,monospace; }
+#name-prompt label { margin:12px 0 6px;font:400 9px/1.4 Pixel,monospace; }
+#join-name { min-height:44px;padding:8px;border:1px solid #617149;border-radius:4px;background:#c3d0a7;color:#25351b;box-shadow:inset 0 2px 4px #26301e44;font:400 12px/1.4 Pixel,monospace; }
+.name-actions { margin-top:18px;gap:18px; }
+
+.menu-spoken{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.menu-section{font:12px Pixel,monospace;border-bottom:1px solid #20332366;padding:4px 8px;color:#203323}
+.remote-menu-row[aria-pressed="true"]{background:#203323;color:#b8c6a2}
+.remote-menu-list{scrollbar-color:#203323 #96a584;scrollbar-width:thin;min-height:176px}
+
+.entry-actions{grid-template-columns:1fr 1fr}
+.entry-scroll-keys{grid-template-rows:repeat(4,44px);gap:8px}
+.entry-scroll-keys #open-camera,.entry-scroll-keys #entry-remote{font-size:8px;overflow-wrap:anywhere}
+.scan-frame{border:0;border-radius:0;box-shadow:none;background:linear-gradient(#d4f1af,#d4f1af) left top/24px 3px no-repeat,linear-gradient(#d4f1af,#d4f1af) left top/3px 24px no-repeat,linear-gradient(#d4f1af,#d4f1af) right top/24px 3px no-repeat,linear-gradient(#d4f1af,#d4f1af) right top/3px 24px no-repeat,linear-gradient(#d4f1af,#d4f1af) left bottom/24px 3px no-repeat,linear-gradient(#d4f1af,#d4f1af) left bottom/3px 24px no-repeat,linear-gradient(#d4f1af,#d4f1af) right bottom/24px 3px no-repeat,linear-gradient(#d4f1af,#d4f1af) right bottom/3px 24px no-repeat}
+
+.look-dialog{max-width:min(420px,90vw);border:1px solid #827b95;border-radius:18px;background:#211d2c;color:#f4efff;padding:24px;box-shadow:0 12px 60px #000a}
+.look-dialog::backdrop{background:#0009}.look-dialog form{display:grid;gap:14px}.look-dialog h2{font-size:18px;margin:0 0 4px}.look-dialog label{display:flex;align-items:center;justify-content:space-between;gap:12px}.look-dialog input:not([type=color]),.look-dialog select{width:100%;padding:12px}.look-dialog input[type=color]{width:60px;height:36px;border:0;padding:2px}.look-dialog button{padding:12px;border-radius:10px}.mix-notice{position:absolute;bottom:8px;left:12%;right:12%;text-align:center;background:#18151fee;color:#fff2d4;border-radius:8px;font:12px/1.4 system-ui;z-index:10;pointer-events:none}.mix-notice:empty{display:none}
+
+.look-dialog{max-height:90dvh;overflow:auto}.look-swatches{display:flex;gap:6px;overflow:auto;padding:4px}.look-swatches button{flex:0 0 44px;height:44px;border:2px solid #ffffff55;padding:0}.look-swatches button[aria-pressed=true]{outline:2px solid #f9cf60;outline-offset:1px}
+
+/* ENTER CODE: the scan screen's LCD takes six character cells, and JOIN and BACK take the places of
+   SCAN and REMOTE beside it, where the phone's keyboard does not cover them. */
+.entry-fields{grid-template-columns:1fr}
+.code-entry,#code-join,#code-back{display:none}
+.entry.entering-code #entry-viewport,.entry.entering-code #camera-area,.entry.entering-code #open-camera,.entry.entering-code #entry-remote{display:none!important}
+.entry.entering-code .code-entry{display:flex;flex-direction:column;flex:1;min-height:0;margin:0;overflow:hidden;font:400 11px/1.65 Pixel,monospace}
+.entry.entering-code #code-join,.entry.entering-code #code-back{display:grid}
+.entry-scroll-keys #code-join,.entry-scroll-keys #code-back{font-size:8px}
+.entry-shell .code-cells{position:relative;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;width:100%;max-width:340px;margin:4px 0 0;container-type:inline-size}
+.code-cell{display:grid;place-items:center;aspect-ratio:4/5;border:2px solid #3e502c80;border-radius:6px;background:#c3d0a766;box-shadow:inset 0 2px 4px #26301e33;color:#1f2c16;font:400 20px/1 Pixel,monospace;font-size:min(30px,calc((100cqi - 30px) / 6 * .62))}
+.code-cell.filled{border-color:#2a3820;background:#c3d0a7}
+.code-cells:focus-within .code-cell.cursor{border-color:#2a3820}
+.code-cells:focus-within .code-cell.cursor::after{content:"";width:50%;height:3px;align-self:end;margin-bottom:20%;background:#2a3820;animation:code-cursor 1s steps(1) infinite}
+@keyframes code-cursor{50%{opacity:0}}
+.entry-shell .code-cells input{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;padding:0;border:0;border-radius:0;opacity:0;background:transparent;box-shadow:none;color:transparent;caret-color:transparent;font-size:16px}
+.entry-shell #code-message{margin:12px 0 0;min-height:3.3em}
+.entry-shell #code-message.error{width:fit-content;max-width:100%;padding:2px 6px;background:#35442a;color:#c9d7ac}
+@media(prefers-reduced-motion:reduce){.code-cells:focus-within .code-cell.cursor::after{animation:none}}
+/* JOIN lights up (red, like SCAN) only once all six characters are in. */
+.entry-scroll-keys #code-join:disabled{border-color:#35313b;background:linear-gradient(#66616b,#44404b);box-shadow:inset 0 2px #ffffff38,0 3px #2d2932,0 0 0 3px #a49d98;color:#9d969e}
+/* Game-drawn screens: where this phone is connected and a local Disconnect, outside the game's
+   content (see showGameOrigin in controller.mjs). Small, inside the safe area, never covering keys. */
+.game-origin { position: absolute; top: env(safe-area-inset-top, 0px); left: max(8px, env(safe-area-inset-left, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); z-index: 3; height: 22px; display: flex; align-items: center; gap: 8px; color: #e6e1d6; font-size: 11px; line-height: 22px; pointer-events: none; }
+.game-origin[hidden] { display: none; }
+.game-origin span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.game-origin button { pointer-events: auto; flex: none; min-height: 22px; padding: 0 10px; border: 0; border-radius: 999px; background: #1b1a20d9; color: #e6e1d6; font-size: 11px; box-shadow: 0 1px 0 #ffffff1f, 0 2px 8px #0007; }
+.game-origin button::before { content: ""; position: absolute; inset: -11px 0; }
+.game-origin button { position: relative; }
+#play:has(> .game-origin:not([hidden])) > .drawn { top: calc(env(safe-area-inset-top, 0px) + 22px); }
+#settings-consent { max-height: calc(100dvh - 32px); overflow: auto; background: linear-gradient(160deg,#dedad1,#c2bdb2 55%,#aca79c); border: 2px solid #aaa39d; border-top-color: #f7f3ea; border-left-color: #e9e4db; border-radius: 26px 26px 48px 26px; padding: 18px; color: #2f2d36; box-shadow: inset 0 2px #fff9, inset 0 -4px 7px #736e6c66, 0 18px 50px #0008; }
+#settings-consent h2 { font-size: clamp(18px,5vw,22px); line-height: 1.2; overflow-wrap: anywhere; }
+#consent-origin { font-weight: 700; overflow-wrap: anywhere; }

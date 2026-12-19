@@ -1,0 +1,3 @@
+title = "Universal Controller secret checks"
+[extend]
+useDefault = true

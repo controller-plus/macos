@@ -1,0 +1,354 @@
+import {setTelemetryTransport,track} from "../sdk/web/telemetry.mjs";
+import {mixTheme,lookFromRows} from "../sdk/web/look-mix.mjs";
+import './studio-help.mjs';
+import {OPTION_HELP} from './option-help.mjs';
+import {createEditQueue,applyChanges} from './edit-queue.mjs';
+import {mountUpdates} from './updates.mjs';
+import {Session} from '../sdk/src/index.mjs';
+import {BUILT_INS,padReady,usesPad,noGamepadText} from './preset-model.mjs';
+import {MODES} from './profile-model.mjs';
+import {createControllerHero} from './controller-hero.mjs';
+import {createControlEditor} from './control-editor.mjs';
+import {pageSettings} from './page-settings.mjs';
+import {createDeckStudio} from './deck-studio.mjs';
+import {createLookStudio} from './look-studio.mjs';
+import {profileSide} from './profile-side.mjs';
+import {gameCard,gameChooser,gameNow,gameIcon,chooserOpen} from './game-follow.mjs';
+import {previewTheme} from './look-themes.mjs';
+import {mountLookPreview} from './look-preview.mjs';
+import {mountPlayNow} from './play-now.mjs';
+
+import {createJoinPrompt} from './join-prompt.mjs';
+import {mountLargeCode} from './qr-large.mjs';
+import {helpButton} from './help.mjs';
+
+import {permissionGuide} from './permission.mjs';
+import {confirmDelete} from './confirm.mjs';
+import {mountConnectionDetails} from './connection-details.mjs';
+const $=id=>document.getElementById(id);
+const el=(tag,props={},...children)=>{const n=Object.assign(document.createElement(tag),props);n.append(...children.filter(v=>v!=null));return n;};
+const button=(text,fn,cls='btn light small')=>el('button',{type:'button',className:cls,textContent:text,onclick:fn});
+setTelemetryTransport(body=>request('/api/events',body));
+const params=new URLSearchParams(location.hash.slice(1));let owner=params.get('token'),room=params.get('room');
+if(owner&&room){sessionStorage.setItem('tap-desktop',JSON.stringify({owner,room}));history.replaceState(null,'',location.pathname);}else try{({owner,room}=JSON.parse(sessionStorage.getItem('tap-desktop')||'{}'));}catch{}
+let usage={available:false,enabled:false,shown:true},computerCodes=[],usageNoticeDone=false;
+let rows=[],remembered=[],presets=BUILT_INS,studio={profiles:[],defaults:{mode:'gamepad',id:'gamepad'}},decks=[],backend={},selected='',stageKey='',stageMap,stageView,stageEditor,localLink='',awayLink='',away=false,qrKey='',qrBlob,joinCode=null;
+// Which control each phone's editor shows, and how far its page is scrolled: both outlive a redraw.
+const chosenControl=new Map(),pageScroll=new Map(),shownProblem=new Map();
+let playNow=null,gameView,emptyPreview,firstMinuteTimer;
+const celebrated=new Set();
+const modeName=mode=>MODES.find(([id])=>id===mode)?.[1]||'Controller';
+// A phone is a Controller (gamepad buttons, keys and the mouse together), a Trackpad, a Keyboard or a Button deck.
+const modeOf=p=>p.mode==='keys'?'gamepad':p.mode||p.controller?.kind||'gamepad';
+const catalog=()=>[...studio.profiles.filter(q=>['trackpad','keyboard'].includes(q.mode)),...presets.map(q=>({...q,mode:'gamepad',builtin:q.id===q.base})),...decks.map(q=>({...q,mode:'deck',base:q.base||q.id,builtin:['home','media','browser','meetings','desktop','streaming','steam'].includes(q.id)}))];
+const settingOf=(p,id)=>p.settings?.find(s=>s.id===id);
+const modeColors={gamepad:'#ff5a5f',trackpad:'#35d3ee',keyboard:'#4cd47a',deck:'#a78bfa'};
+const colorOf=p=>modeColors[modeOf(p)];
+const tag=p=>p.remembered?'—':String(p.id).toUpperCase();
+const route=p=>p.connected?({local:'On this Wi-Fi',lan:'On this Wi-Fi · indirect',p2p:'Peer to peer',turn:'Through a nearby server',relay:'Through our server'}[p.route]||'On this Wi-Fi'):'Not here now';
+const ping=p=>p.pingMs==null?'':(p.pingMs<1?'<1':Math.round(p.pingMs))+' ms';
+const subtitle=p=>p.remembered?['Not here now',seen(p.lastSeen)].join(' · '):['Player '+p.id.replace('p',''),route(p),ping(p)].filter(Boolean).join(' · ');
+const profilesFor=mode=>catalog().filter(q=>q.mode===mode).sort((a,b)=>Number(!!b.builtin)-Number(!!a.builtin));
+const profileOf=(p,mode=modeOf(p))=>catalog().find(q=>q.id===(p.studioProfileId||p.profileId)&&q.mode===mode)||catalog().find(q=>q.id===(p.profile?.presetId)&&q.mode===mode)||profilesFor(mode)[0];
+// Profiles that switch by game: the games linked to profiles and the game in front (bridge.mjs).
+const gamesNow=()=>studio.games||{links:[],front:null,supported:true};
+const padName=id=>catalog().find(q=>q.mode==='gamepad'&&q.id===id)?.name||'its own profile';
+// A phone that switched to a game's profile, or back, says so for a moment: on its card in the
+// rail and on the LCD over its picture.
+const gameSeen=new Map(),gameFlash=new Map();
+function noteGameSwitches(){
+ for(const p of rows){const key=p.game?p.game.profileId+'\n'+p.game.name:'';
+  if(gameSeen.has(p.id)&&gameSeen.get(p.id)!==key&&p.connected)gameFlash.set(p.id,{text:(p.game?p.game.name+' in front · '+padName(p.game.profileId):'Back to '+padName(p.ownProfileId)).toUpperCase(),until:Date.now()+3000});
+  gameSeen.set(p.id,key);}
+}
+// Where this computer cannot create a gamepad: the sentence, a short form, and the way out.
+function padOff(p){
+ if(padReady(backend)||backend.phase==='starting')return null;
+ const keys=()=>selectProfile(p,'gamepad','arrows');
+ return {text:noGamepadText(backend.os),short:backend.os==='Windows'?'Needs the driver':backend.os==='macOS'?'No gamepad on this Mac yet':'Needs input access',help:backend.os==='macOS'?'mode-mac':backend.os==='Windows'?'mode-windows':'mode-linux',
+  fix:[...(backend.os==='Windows'&&backend.vigemBus==='missing'?[{label:'Install driver',action:safely(()=>action({action:'install-xbox-driver'}))}]:[]),{label:'Use Arrows and Space',action:safely(keys)}]};
+}
+function allPhones(){
+ const live=rows.filter(p=>p.connected),disconnected=rows.filter(p=>!p.connected&&!remembered.some(q=>q.id===p.pairingId));
+ const absent=remembered.filter(p=>!live.some(q=>q.pairingId===p.id)).map(p=>({...p,id:'remembered:'+p.id,pairingId:p.id,remembered:true,connected:false,approved:true,studioProfileId:p.profileId,settings:null}));
+ return [...live.filter(p=>p.approved===false),...live.filter(p=>p.approved!==false),...disconnected,...absent];
+}
+async function request(url,body,method){
+ let response;try{response=await fetch(url,{method:method || (body?'POST':'GET'),headers:{Authorization:'Bearer '+owner,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});}catch{throw Error('Could not reach Controller+. Try again in a moment.');}
+ if(!response.ok){const e=await response.json().catch(()=>({}));throw Object.assign(Error(e.message||({secure_phone_required:'Open the Controller+ app on this Wi-Fi.',phone_disconnected:'Reconnect this phone, then try again.'}[e.error])||'That change could not be saved. Try again.'),{status:response.status});}return response;
+}
+let roomRevision=-1,catalogRevision=-1,stageTimer=null,stageOverdue=false;
+function acceptRoom(room){if(!room?.players)return false;const revision=room.revision??0;if(revision<roomRevision)return false;roomRevision=revision;rows=room.players;return true;}
+function accept(data){if(data.room)acceptRoom(data.room);const revision=data.revision??data.room?.revision;if(revision!=null&&revision<catalogRevision)return;if(revision!=null)catalogRevision=revision;if(data.studio)studio=data.studio;if(data.presets)presets=data.presets.presets;if(data.decks)decks=data.decks;}
+const enqueueEdit=createEditQueue();
+function action(body){return enqueueEdit(()=>sendAction(typeof body==='function'?body():body));}
+async function sendAction(body){try{const data=await(await request('/api/action',body)).json();accept(data);$('error').textContent='';render();return data;}catch(e){$('error').textContent=e.message;throw e;}}
+const safely=fn=>()=>Promise.resolve().then(fn).catch(()=>{});
+function clearMonitor(){for(const id of ['left-dot','right-dot'])$(id).style.transform='translate(0px,0px)';for(const b of $('buttons').children)b.classList.remove('on');const canvas=$('surface-test');canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height);}
+function selectPhone(id){if(id!==selected)clearMonitor();selected=id;stageKey='';render();}
+// Escape closes the control editor (unless a field is listening for a key or a note is open).
+document.addEventListener('keydown',e=>{if(e.key!=='Escape'||e.defaultPrevented||document.querySelector('dialog[open]'))return;const id=$('stage-phone').dataset.phone;if(id&&(chosenControl.get(id)??-1)>=0&&document.querySelector('.page-editor')){chosenControl.set(id,-1);stageKey='';renderStage();document.querySelector('.editor-hint')?.scrollIntoView({block:'nearest'});}});
+const cards=new Map(),absentDivider=el('div',{className:'absent-divider',textContent:'Not here now'}),freeSeat=el('div',{className:'free-seat'},el('span',{className:'avatar',textContent:'+'}),el('span',{},el('b',{textContent:'Free seat'}),el('small',{textContent:'Scan the code to join'})));
+function phonePicture(p){const mode=modeOf(p);return el('span',{className:'pc-art role-'+mode},el('span',{className:'role-art'}));}
+function phoneCard(p){let card=cards.get(p.id);if(!card){card=button('',()=>{const now=allPhones().find(q=>q.id===p.id);if(now?.approved===false)joinPrompt.open(now.id);selectPhone(p.id);},'phone-card');card.dataset.phone=p.id;card.append(el('span',{className:'avatar'}),el('span',{className:'pc-text'},el('strong'),el('small'),el('small',{className:'phone-route'})),phonePicture(p));cards.set(p.id,card);}
+ card.className='phone-card'+(p.id===selected?' selected':'')+(p.approved===false&&p.connected?' waiting':'')+(!p.connected?' absent':'')+((gameFlash.get(p.id)?.until||0)>Date.now()?' switched':'');card.style.setProperty('--c',colorOf(p));card.setAttribute('aria-pressed',String(p.id===selected));card.children[0].textContent=tag(p);card.children[1].children[0].textContent=p.name;card.children[1].children[1].textContent=p.approved===false?'Wants to join':modeName(modeOf(p))+' · '+(profileOf(p)?.name||'');card.children[1].children[2].textContent=p.connected?route(p)+(ping(p)?' · '+ping(p):''):seen(p.lastSeen);card.lastChild.className='phone-delay';card.lastChild.textContent=p.connected?ping(p):'';return card;}
+function seen(at){if(!at)return'Reconnecting';const days=Math.floor((Date.now()-at)/86400000);return days<1?'Last here today':days===1?'Last here yesterday':'Last here '+days+' days ago';}
+function renderPhones(){const phones=allPhones(),nodes=[];let divider=false;
+ for(const p of phones){if(!p.connected&&!divider){nodes.push(absentDivider);divider=true;}nodes.push(phoneCard(p));}
+ if(phones.filter(p=>p.connected).length<8)nodes.push(freeSeat);
+ const host=$('players');if(nodes.some((n,i)=>n!==host.children[i])||nodes.length!==host.children.length){const focused=document.activeElement?.dataset.phone;host.replaceChildren(...nodes);if(focused)cards.get(focused)?.focus({preventScroll:true});}
+ for(const id of cards.keys())if(!phones.some(p=>p.id===id))cards.delete(id);
+ $('seat-count').textContent=rows.filter(p=>p.connected).length+' / 8';
+}
+function status(){$('storage-warning').textContent=(studio.warnings||[]).join(' ');const problemRow=rows.find(p=>(p.connected||!p.pairingId&&p.id===selected)&&p.inputProblem),problem=problemRow?.inputProblem,waiting=rows.find(p=>p.approved===false&&p.connected),stopped=['stopped','unavailable'].includes(backend.phase),starting=backend.phase==='starting';
+ // The code that goes with the line: the phone's own, or the computer's when its input stopped.
+ const code=problem?problemRow.status?.find(c=>c.level!=='info')||problemRow.status?.[0]:waiting?waiting.status?.[0]:stopped?computerCodes.find(c=>c.code==='D3'):null;
+ // The phone's hint for a gamepad this computer cannot make points at the computer ("Choose keys there"); here it says where.
+ $('backend-code').hidden=!code;$('backend-code').textContent=code?.code||'';$('backend-code').className='code-chip '+(code?.level||'');$('status-details').hidden=!problem&&!waiting&&!stopped;
+ const text=problem?.text || (waiting?waiting.name+' wants to join':stopped?'Computer input stopped. Reopen Controller+.':starting?'Starting computer input…':'Ready');$('backend-name').textContent=text;$('backend-status').textContent=problem?.code==='gamepad'?'Use Arrows and Space, or choose keys for its buttons on its page.':problem?.hint || (waiting?'Check its code, then let it in.':'');$('lamp').classList.toggle('ready',!problem&&!waiting&&!stopped&&!starting);$('backend-help').dataset.help=OPTION_HELP.status;
+ $('install-driver').hidden=backend.os!=='Windows'||backend.vigemBus!=='missing';$('install-driver').disabled=['installing','restart-required'].includes(backend.driverInstall);
+}
+const showQR=()=>largeCode.open();
+function availability(p,mode){
+ // Show QR opens the join code large: the rail's code is small while a phone's page is open.
+ if(p.remembered)return ['trackpad','keyboard','deck'].includes(mode)&&modeOf(p)!==mode?{text:'Needs this phone here',help:'mode-reconnect',label:'Show QR',action:showQR}:null;
+ // A controller always works: where no gamepad can be made, its keys and mouse still do.
+ if(mode==='gamepad')return null;
+ if(!p.inApp)return{text:'Needs the app',help:'mode-app',label:'Show QR',action:showQR};
+ if(!p.secure||p.remote)return{text:'Needs the same Wi-Fi',help:'mode-wifi',label:'Show QR',action:showQR};
+ if(p.drawsScreens===false)return{text:'Update the phone app',help:'mode-update',label:'Show QR',action:showQR};
+ if(!backend.systemEnabled)return{text:backend.os==='macOS'?'Needs macOS access':'Needs input access',help:'mode-access',label:backend.os==='macOS'?'Allow access':'Use Controller',action:backend.os==='macOS'?()=>action({action:'accessibility-open'}):null};
+ return null;
+}
+function selectProfile(p,mode,id){return action({action:'studio-select',...identity(p),mode,id});}
+const identity=p=>p.remembered?{pairing:p.pairingId}:{playerId:p.id};
+// What this phone is: four picture tiles, one chosen.
+function modeBar(p){const bar=el('div',{className:'mode-bar roles',role:'radiogroup','ariaLabel':'What this phone is'});
+ for(const [mode,title]of MODES){const unavailable=availability(p,mode),wrap=el('div',{className:'mode-slot'}),chosen=modeOf(p)===mode;
+ const b=button('',safely(()=>{const q=profilesFor(mode).find(q=>q.id===p.lastProfiles?.[mode])||profilesFor(mode)[0];return selectProfile(p,mode,q.id);}),'mode-tile role role-'+mode+(chosen?' on':''));b.dataset.mode=mode;b.dataset.focusKey='mode:'+mode;b.setAttribute('role','radio');b.setAttribute('aria-checked',String(chosen));b.disabled=!!unavailable;b.style.setProperty('--mode',modeColors[mode]);b.append(el('span',{className:'role-art'}),el('span',{className:'mode-copy'},el('b',{textContent:title}),el('small',{textContent:unavailable?.text||({gamepad:'Gamepad buttons, keys and the mouse',trackpad:'Move the pointer',keyboard:'Type on this computer',deck:'Your shortcuts, one tap'})[mode]})));wrap.append(b);
+ if(unavailable){const fix=button(unavailable.label,safely(unavailable.action||(()=>selectProfile(p,'gamepad',profilesFor('gamepad')[0].id))),'mode-fix');fix.setAttribute('aria-label',unavailable.label+' for '+title);wrap.append(el('div',{className:'mode-help'},fix,helpButton(unavailable.help)));}else {const help=helpButton('mode');help.setAttribute('aria-label','Help: '+title);wrap.append(el('div',{className:'mode-choice-help'},help));}bar.append(wrap);}
+ return bar;
+}
+const sharedReviewed=new Set(),sharedPending=new Map();
+function usersOf(profile,p){return allPhones().filter(q=>q.id!==p.id && modeOf(q)===profile.mode && profileOf(q)?.id===profile.id).map(q=>q.name);}
+async function beforeEdit(profile,p){const users=usersOf(profile,p);if(!users.length||profile.builtin||sharedReviewed.has(profile.id))return true;if(sharedPending.has(profile.id))return sharedPending.get(profile.id);const host=document.querySelector('.inspector');const pending=new Promise(resolve=>{const note=el('div',{className:'shared-edit-notice',role:'status'},el('span',{textContent:'Also on '+users.join(', ')+'. Apply this change to their phones too?'}));const done=ok=>{if(ok)sharedReviewed.add(profile.id);note.remove();resolve(ok);};note.append(button('Edit for everyone',()=>done(true),'btn primary'),button('Cancel',()=>done(false)));host.append(note);note.scrollIntoView({block:'nearest'});});sharedPending.set(profile.id,pending);try{return await pending;}finally{sharedPending.delete(profile.id);}}
+let stopLook,surfaceMonitorTimer;
+function offer(p,message,source){const line=document.querySelector('.pro-offer');if(!line)return;line.replaceChildren(el('span',{textContent:message||'Get Pro in the phone app.'}));line.hidden=false;if(p.canOpenPro)line.append(button('Open Pro on '+p.name,safely(()=>action({action:'open-pro',playerId:p.id,...(source?{source}:{})}))));}
+function dismissFirstMinute(p){
+ if(p.firstMinuteDismissed)return;
+ p.firstMinuteDismissed=true;
+ document.querySelector('.play-offer')?.remove();
+ action({action:'first-minute-dismiss',playerId:p.id}).catch(()=>{});
+}
+function syncFirstMinuteDismissal(p){
+ if(!p.firstMinuteDismissed)return;
+ document.querySelector('.play-offer')?.remove();
+ const header=document.querySelector('.stage-head');
+ if(header&&p.connected&&p.approved&&p.firstPressAt!=null&&!header.querySelector('.play-again'))
+  header.insertBefore(button('Play now',safely(()=>action({action:'play-now-open',playerId:p.id})),'btn light small play-again'),header.lastChild);
+}
+function firstMinute(p,hero,strip,normal){
+ hero.dataset.firstPress=String(p.firstPressAt??'');
+ clearTimeout(firstMinuteTimer);
+ if(!p.connected||!p.approved)return;
+ const lcd=strip.querySelector('.lcdbar');lcd.setAttribute('role','status');lcd.setAttribute('aria-live','polite');lcd.textContent=normal;
+ if(p.firstPressAt==null){lcd.textContent='PRESS ANY BUTTON ON YOUR PHONE';return;}
+ const remaining=p.firstPressAt+2000-Date.now(),stamp=p.id+':'+p.firstPressAt;
+ if(remaining>0){
+  lcd.textContent='IT WORKS. PLAYER '+p.id.replace('p','')+' IS READY.';
+  if(!celebrated.has(stamp)){hero.classList.add('first-press');celebrated.add(stamp);}
+  firstMinuteTimer=setTimeout(()=>{if(lcd.isConnected)lcd.textContent=normal;hero.classList.remove('first-press');},remaining);
+ }
+ // The offer sits under the phone's name, seen without scrolling, and hides nothing: every control stays usable.
+ if(p.firstMinuteDismissed||p.inputProblem||document.querySelector('.play-offer'))return;
+ const offer=el('div',{className:'play-offer'},el('div',{},el('h3',{textContent:'Take it for a spin.'}),el('p',{textContent:'A quick race. Just steer and boost.'})),el('div',{className:'play-offer-actions'},button('Play now',safely(()=>action({action:'play-now-open',playerId:p.id})),'btn primary play-open'),button('Set up for my own games',()=>dismissFirstMinute(p),'quiet-key setup-own')));
+ document.querySelector('.page-what')?.before(offer);
+}
+function showGame(){
+ $('play-now').hidden=!playNow;
+ if(!playNow){gameView?.destroy();gameView=null;return;}
+ $('stage-empty').hidden=true;$('stage-phone').hidden=true;
+ teardown();stageKey='';
+ emptyPreview?.();emptyPreview=null;
+ gameView??=mountPlayNow($('play-now'),{close:safely(()=>action({action:'play-now-close'})),restart:safely(()=>action({action:'play-now-restart',playerId:rows.find(p=>p.connected&&p.approved)?.id}))});
+ gameView.update(playNow);
+}
+function teardown(){stageMap?.destroy();stageView?.destroy?.();stageEditor?.destroy();stopLook?.();stageMap=stageView=stageEditor=stopLook=null;}
+// The part of the page that scrolls: the page itself, or the whole stage when the rail sits under it.
+const scroller=()=>{const page=document.querySelector('#stage-phone .page');return page&&getComputedStyle(page).overflowY!=='visible'?page:$('stage-phone');};
+// Bring a section up under the picture (which stays in view) when it is not already in view.
+function reveal(section){
+ const page=scroller(),picture=document.querySelector('.page-picture');if(!section||!page||!picture)return;
+ const view=page.getBoundingClientRect(),box=section.getBoundingClientRect(),under=Math.max(view.top,picture.getBoundingClientRect().bottom);
+ if(box.top>=under-1&&box.bottom<=view.bottom+1)return;
+ const top=box.top-view.top+page.scrollTop-picture.offsetHeight-10;
+ page.scrollTo({top:Math.max(0,top),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+}
+function renderStage(){
+ if(playNow){showGame();return;}showGame();
+ const p=allPhones().find(q=>q.id===selected);$('stage-empty').hidden=!!p;$('stage-phone').hidden=!p;$('input-test').hidden=true;
+ if(!p){teardown();stageKey='';emptyPreview??=mountLookPreview(document.querySelector('.empty-controller'),{finish:'classic',layout:'classic',interactive:false,effects:false,name:'PLAYER 1',route:'READY TO PLAY'});return;}
+ emptyPreview?.();emptyPreview=null;
+ if(p.studioProfileId&&!catalog().some(q=>q.id===p.studioProfileId&&q.mode===modeOf(p)))return;
+ const mode=modeOf(p),profile=profileOf(p),lcdText=()=>modeName(mode).toUpperCase()+' · '+(profile?.name||'').toUpperCase();
+ // The delay and the codes (which follow it: N4) update in place; they never rebuild the page.
+ const {pingMs,firstMinuteDismissed,firstPressAt,status:codes,...steady}=p,key=JSON.stringify([steady,backend,studio,presets,decks]);if(key===stageKey){
+  if($('stage-connection'))$('stage-connection').firstChild.textContent=subtitle(p);
+  renderCodes(p);
+  const hero=document.querySelector('.hero');
+  if(hero&&hero.dataset.firstPress!==String(p.firstPressAt??''))firstMinute(p,hero,hero.querySelector('.hero-strip'),lcdText());
+  stageOverdue=false;syncFirstMinuteDismissal(p);return;
+ }
+ // The phones (state) and the profiles they use (desktop-status) come as two frames of one revision.
+ // A page drawn between them would show the profile as it was before the change for a moment, and
+ // drop the keyboard's place in it. The profiles follow at once: the page waits for them, a quarter
+ // of a second at most.
+ if(stageKey&&catalogRevision<roomRevision&&!stageOverdue){stageTimer??=setTimeout(()=>{stageTimer=null;stageOverdue=true;renderStage();},250);return;}
+ clearTimeout(stageTimer);stageTimer=null;stageOverdue=false;stageKey=key;
+ const stage=$('stage-phone'),active=document.activeElement,focused=active?.dataset.focusKey,selection=typeof active?.selectionStart==='number'?[active.selectionStart,active.selectionEnd,active.selectionDirection]:null;
+ // The page keeps its place when a phone report or a save redraws it.
+ if(stage.dataset.phone)pageScroll.set(stage.dataset.phone,scroller()?.scrollTop||0);
+ teardown();
+ stage.style.setProperty('--mode',colorOf(p));document.querySelector('.studio').style.setProperty('--mode',colorOf(p));stage.dataset.mode=mode;stage.dataset.phone=p.id;
+ // 1. The phone's name line and Remove.
+ const remove=button(p.remembered?'Forget':'Remove',safely(()=>action(p.remembered?{action:'forget',pairing:p.pairingId}:{action:'remove',playerId:p.id})),'btn light small danger');
+ const header=el('header',{className:'stage-head'},el('div',{className:'stage-title'},el('h1',{textContent:p.name}),el('p',{id:'stage-connection'},el('span',{textContent:subtitle(p)}),el('span',{id:'stage-codes',className:'stage-codes'}))));
+ if(p.connected&&p.approved&&p.firstMinuteDismissed&&p.firstPressAt!=null)header.append(button('Play now',safely(()=>action({action:'play-now-open',playerId:p.id})),'btn light small play-again'));
+ header.append(remove);
+ // 2. What this phone is.
+ const what=el('section',{className:'page-section page-what'},el('h2',{className:'page-label',textContent:'What this phone is'}),modeBar(p));
+ // 3. The live picture, with a tag on every control.
+ const hero=el('section',{className:'hero'}),strip=el('div',{className:'hero-strip'},el('span',{className:'lcdbar',textContent:lcdText()}),el('span',{className:'hero-hint',textContent:mode==='deck'?'Click a key to change it. Drag keys to move them.':mode==='gamepad'?'Click any button on the picture to change what it does.':'Use your phone to try the controls.'}));
+ const art=el('div',{className:'hero-controller'});hero.append(strip,art);
+ // The picture stays in view while the rest of the page scrolls under it.
+ const picture=el('div',{className:'page-picture'},hero);
+ // 4. Look, right under the picture.
+ const lookRow=el('div',{className:'look-row'}),pro=el('div',{className:'pro-offer',hidden:true,role:'status'}),look=el('section',{className:'page-section page-look'},el('h2',{className:'page-label',textContent:'Look'}),lookRow,pro);look.setAttribute('aria-label','Look');
+ // 5. The control editor.
+ const inspect=el('div',{className:'inspector-content'}),editor=el('section',{className:'inspector page-editor',ariaLabel:'Selected control'},inspect);
+ // Anything that stops this phone working (access to allow, a gamepad this computer cannot make,
+ // a phone waiting to join) sits under its name, where it is seen without scrolling.
+ const notices=el('div',{className:'stage-notices'});
+ // 6. Settings, as picture tiles.
+ const settingsHost=el('div',{className:'settings-fields'}),settings=el('section',{className:'page-section page-settings'},el('h2',{className:'page-label',textContent:'Settings'}),settingsHost);settings.setAttribute('aria-label','Settings');
+ // 7. The right rail: Profiles and Give to.
+ const off=mode==='gamepad'?padOff(p):null;
+ // Profiles that switch by game: the loaded controller profile's games (rail), the chooser
+ // under the picture, and the line under the phone's name while a game's profile is in use.
+ const games=gamesNow(),current=()=>profileOf(allPhones().find(q=>q.id===p.id)||p,mode);
+ const linkGame=body=>action(()=>({action:'studio-game-link',...identity(p),mode:'gamepad',id:current().id,...body})),unlinkGame=l=>action({action:'studio-game-unlink',...identity(p),mode:'gamepad',id:l.profile,link:l.id});
+ const redraw=({reveal:show=false}={})=>{stageKey='';renderStage();if(show)requestAnimationFrame(()=>reveal(document.querySelector('.page-games')));};
+ const gameTools=mode==='gamepad'?{card:()=>gameCard({p,profile,games,request,link:linkGame,unlink:unlinkGame,openPro:p.canOpenPro?()=>action({action:'open-pro',playerId:p.id}):null,profileName:padName,redraw}),icons:q=>{const own=games.links.filter(l=>l.profile===q.id);if(!own.length)return null;const row=el('span',{className:'cartridge-games'});row.setAttribute('aria-label','Used for '+own.map(l=>l.name).join(', '));for(const l of own.slice(0,4))row.append(gameIcon(request,l,16));if(own.length>4)row.append(el('small',{textContent:'+'+(own.length-4)}));return row;}}:null;
+ const side=profileSide({p,mode,profile,profiles:profilesFor(mode),phones:allPhones().map(q=>({...q,profileId:profileOf(q)?.id})),action,identity:identity(p),modeName:modeName(mode),tag,os:backend.os,padOff:off,currentProfile:current,offer:text=>offer(p,text),selectProfile:id=>selectProfile(p,mode,id),games:gameTools});
+ if(p.approved===false)notices.append(el('div',{className:'row-note waiting'},el('b',{textContent:p.name+' wants to join'}),button('Review phone',()=>joinPrompt.open(p.id))));
+ if(p.remembered)notices.append(el('span',{textContent:'These choices will be here when '+p.name+' returns.'}));else notices.append(...permissionGuide(p,backend,{el,action:body=>action(body).catch(()=>{}),request,fix:off?.fix,help:off?helpButton(off.help):null}));
+ if(mode==='gamepad'&&!p.remembered){const now=gameNow({p,games,request,profileName:padName,useOwn:()=>selectProfile(p,'gamepad',p.ownProfileId)});if(now)notices.append(now);}
+ const chooser=mode==='gamepad'&&p.pro===true&&chooserOpen(p.id)?gameChooser({p,profile,games,request,link:linkGame,unlink:unlinkGame,profileName:padName,redraw}):null;
+ // A deck's keys come first under its picture; its finish follows.
+ const page=el('div',{className:'page'},header,notices,what,picture,chooser,...(mode==='deck'?[editor,look]:[look,editor]),settings);
+ stage.replaceChildren(page,side);
+ renderCodes(p);
+ if(!profile)return;
+ let savedId=profile.id;
+ const save=(edit,before)=>enqueueEdit(async()=>{
+  let latest=catalog().find(q=>q.id===savedId&&q.mode===mode);if(!latest)throw Error('This profile was removed. Choose another profile.');
+  if(!await beforeEdit(latest,p))return;
+  latest=catalog().find(q=>q.id===savedId&&q.mode===mode);if(!latest)throw Error('This profile was removed. Choose another profile.');
+  let data=structuredClone(['gamepad','deck'].includes(mode)?latest:latest.config);
+  if(typeof edit==='function')edit(data);else data=before?applyChanges(before,edit,data):{...data,...edit};
+  if(mode==='gamepad'||mode==='deck'){delete data.mode;delete data.builtin;}
+  const result=await sendAction({action:'studio-edit',...identity(p),mode,id:savedId,...(mode==='gamepad'?{preset:data}:mode==='deck'?{deck:data}:{config:data})});savedId=result.id;return result;
+ });
+ const upload=async(url,file)=>{const r=await fetch(url,{method:'POST',headers:{Authorization:'Bearer '+owner,'Content-Type':file.type||'application/octet-stream','X-Filename':file.name.replace(/[^\x20-\x7e]|[\\/]/g,'_')},body:file});if(!r.ok)throw Error('The file could not be added.');return r.json();};
+ // Selecting a control lights it on the picture and opens its editor under the picture.
+ const selectControl=(i,show=true)=>{
+  chosenControl.set(p.id,i);stageMap?.select?.(i);mountEditor();
+  if(i>=0&&p.approved&&!p.remembered)dismissFirstMinute(p);
+  if(show&&i>=0)requestAnimationFrame(()=>reveal(editor));
+ };
+ function mountEditor(){
+  stageEditor?.destroy();stageEditor=null;
+  if(mode==='deck')editor.addEventListener('deck-reveal',e=>reveal(e.detail||editor));
+  if(mode==='gamepad')stageEditor=createControlEditor({host:inspect,phone:p,profile,backend,selected:chosenControl.get(p.id)??-1,select:selectControl,save,fix:off?.fix});
+ }
+ const mount=(overrides={})=>{
+  stageMap?.destroy();stageView?.destroy?.();stageMap=stageView=null;art.replaceChildren();
+  if(mode==='gamepad')stageMap=createControllerHero({host:art,phone:p,profile,backend,selected:chosenControl.get(p.id)??-1,onSelect:i=>selectControl(i),overrides});
+  else if(mode==='deck')stageMap=createDeckStudio({host:art,inspector:inspect,phone:p,deck:decks.find(q=>q.id===profile.id),save,os:backend.os,openPro:p.canOpenPro?()=>action({action:'open-pro',playerId:p.id}):null,turnPage:pageId=>p.remembered?Promise.resolve():action(()=>({action:'studio-page',...identity(p),mode:'deck',id:savedId,pageId})),request,upload,offer:text=>offer(p,text),beforeEdit:()=>beforeEdit(profile,p),animation:overrides.effects??(settingOf(p,'effects')?.value!=='off'),mixLook:overrides.look||(p.settings?.some(r=>r.id==='look-body')?lookFromRows(p.settings):null),finish:overrides.finish||settingOf(p,'finish')?.value||'classic',colour:overrides.colour||settingOf(p,'controller-color')?.value,lcdColour:overrides.lcdColour||settingOf(p,'lcd-color')?.value});
+  else {
+   const surfaceHost=el('div',{className:'surface-hero'});art.append(surfaceHost);
+   import('../sdk/web/surface.mjs').then(async({createSurfaceView})=>{const [m,{PAD_THEMES}]=await Promise.all([import('./deck-surface.mjs'),import('../sdk/web/gamepad-paint.mjs')]);if(!surfaceHost.isConnected)return;const skin=overrides.finish||settingOf(p,'finish')?.value||'classic',previous=PAD_THEMES[skin];PAD_THEMES[skin]=previewTheme(skin,overrides.colour||settingOf(p,'controller-color')?.value,overrides.lcdColour||settingOf(p,'lcd-color')?.value);stageView=createSurfaceView({element:surfaceHost,skin,animation:!!(overrides.look||p.settings?.some(r=>r.id==='look-body'))&&(overrides.effects??(settingOf(p,'effects')?.value!=='off')),theme:overrides.look?mixTheme(overrides.look):p.settings?.some(r=>r.id==='look-body')?mixTheme(lookFromRows(p.settings)):null,insets:()=>({left:0,right:0,bottom:0}),onEvent(){}});if(previous)PAD_THEMES[skin]=previous;else delete PAD_THEMES[skin];stageView.show(mode==='trackpad'?m.trackpadSurface({quick:true}):m.keyboardSurface({quick:true,live:true,language:profile.config.language}));});
+  }
+ };
+ mount();mountEditor();
+ if(mode==='trackpad'||mode==='keyboard'){
+  inspect.replaceChildren(el('div',{className:'inspect-title'},el('div',{},el('h3',{textContent:mode==='trackpad'?'Pointer speed':'Keyboard language'}),el('p',{textContent:mode==='trackpad'?'Uses this computer’s tracking curve and scroll direction.':'Each key types on this computer as you press it.'}))));
+  if(mode==='trackpad'){const speed=el('input',{type:'range',min:.25,max:3,step:.25,value:profile.config.speed,ariaLabel:'Pointer speed'}),out=el('output',{textContent:profile.config.speed+'×'});speed.oninput=()=>out.textContent=speed.value+'×';speed.onchange=safely(()=>save({speed:Number(speed.value)}));inspect.append(speed,out);}
+  else {const lang=el('select',{ariaLabel:'Keyboard language'},...['auto','en','tr','de','fr','es','ja','ko','zh','ar','ru'].map(id=>new Option(({auto:'Phone language',en:'English',tr:'Türkçe',de:'Deutsch',fr:'Français',es:'Español',ja:'日本語',ko:'한국어',zh:'中文',ar:'العربية',ru:'Русский'})[id],id)));lang.value=profile.config.language;lang.onchange=safely(()=>save({language:lang.value}));inspect.append(lang);}
+ }
+ // The Look row and the phone's own settings; the profile's settings join them for a controller.
+ // A built-in Layout chosen for a phone whose profile builds its own controller replaces the parts.
+ const studioLook=createLookStudio({phone:p,side:lookRow,pro,preview:mount,set:(id,value)=>action({action:'phone-settings',playerId:p.id,set:typeof id==='object'?id:{[id]:value}}),offer:(text,source)=>offer(p,text,source),
+  onChoose:id=>{if(id==='layout'&&mode==='gamepad'&&profile?.parts)save(c=>{delete c.parts;delete c.extras;}).catch(()=>{});}});
+ const settingStops=[];stopLook=()=>{studioLook.stop();for(const stop of settingStops)stop?.();};
+ if(!p.settings?.length)lookRow.append(el('p',{className:'settings-note',textContent:p.connected?'Open the Controller+ app on this phone to choose its finish from here.':'Its finish can be chosen when this phone is here.'}));
+ pageSettings({host:settingsHost,phone:p,look:studioLook.fields,profile:mode==='gamepad'?profile:null,save,backend,stops:settingStops,preview:mount,setPhone:(id,value)=>action({action:'phone-settings',playerId:p.id,set:{[id]:value}})});
+ art.addEventListener('click',e=>{if(e.target.closest('.deck-hit')&&p.approved&&!p.remembered)dismissFirstMinute(p);},{capture:true});
+ firstMinute(p,hero,strip,lcdText());
+ // A switch to a game's profile, or back, shows on the LCD over the picture for a moment.
+ const flash=gameFlash.get(p.id);
+ if(flash&&flash.until>Date.now()&&p.firstPressAt!=null&&Date.now()-p.firstPressAt>2000){const lcd=strip.querySelector('.lcdbar');lcd.textContent=flash.text;lcd.classList.add('game-flash');setTimeout(()=>{if(lcd.isConnected){lcd.textContent=lcdText();lcd.classList.remove('game-flash');}},flash.until-Date.now());}
+ // The page keeps its place, except when a problem has just appeared: the page goes up to it,
+ // because it says why this phone stopped working and what to do.
+ const problem=notices.childElementCount?p.inputProblem?.code||'notice':'',top=pageScroll.get(p.id);
+ if(problem&&problem!==shownProblem.get(p.id))scroller().scrollTop=0;else if(top)scroller().scrollTop=top;
+ shownProblem.set(p.id,problem);
+ if(focused){const next=[...stage.querySelectorAll('[data-focus-key]')].find(n=>n.dataset.focusKey===focused);next?.focus({preventScroll:true});if(next&&selection&&typeof next.setSelectionRange==='function')next.setSelectionRange(...selection);}
+}
+// A phone's codes at the end of its connection line, as chips that never add a line (the page
+// must not move when a code comes or goes). Each names its words; a click opens Connection details.
+function renderCodes(p){const host=$('stage-codes');if(!host)return;const codes=(p.status||[]).filter(c=>c.code!=='J1');const key=JSON.stringify(codes);if(host.dataset.key===key)return;host.dataset.key=key;
+ host.replaceChildren(...codes.map(c=>{const b=el('button',{type:'button',className:'code-chip code-key '+c.level,textContent:c.code,title:c.text+' '+(c.action||'')});b.dataset.openDetails='';b.setAttribute('aria-label',c.code+': '+c.text+' Open connection details.');return b;}));}
+// Share usage data: the Settings switch, and on the first launch a notice in the rail with the
+// same switch. Nothing is sent before one of them has been on screen (usage.mjs).
+function renderUsage(){
+ for(const id of ['usage-data','usage-notice-switch']){const sw=$(id);const on=usage.available&&usage.enabled;sw.classList.toggle('on',on);sw.setAttribute('aria-checked',String(on));sw.disabled=!usage.available;}
+ $('usage-note').textContent=!usage.available?'This copy of Controller+ sends no usage data.':usage.error||(usage.enabled?'Counts which features are used and which codes appear, so we can fix what fails. Never names, pairing data or what you type.':'Off. Nothing about how you use Controller+ is sent.');
+ $('usage-id').textContent=usage.available&&usage.install?'Install ID for data requests: '+usage.install:'';
+ const notice=$('usage-notice'),show=usage.available&&!usage.error&&(!usage.shown||!notice.hidden)&&!usageNoticeDone;notice.hidden=!show;
+ if(show&&!usage.shown)requestAnimationFrame(()=>{if(!notice.hidden&&notice.checkVisibility?.()!==false)seenUsage();});
+}
+let seenSent=false;
+function seenUsage(){if(seenSent||usage.shown||!usage.available)return;seenSent=true;request('/api/action',{action:'usage-seen'}).then(r=>r.json()).then(d=>{if(d.usage){usage={...usage,...d.usage};renderUsage();}}).catch(()=>{seenSent=false;});}
+function toggleUsage(){if(!usage.available)return;usageNoticeDone=true;$('usage-notice').hidden=true;action({action:'usage-data',enabled:!(usage.enabled)}).then(d=>{if(d?.usage){usage=d.usage;renderUsage();}}).catch(()=>{});}
+function renderSettings(){const picker=$('default-profile'),options=profilesFor('gamepad');picker.replaceChildren(...options.map(p=>new Option(p.name,p.id)));picker.value=options.some(q=>q.id===studio.defaults.id)?studio.defaults.id:options[0]?.id;}
+let flashTimer;
+function render(){noteGameSwitches();if([...gameFlash.values()].some(f=>f.until>Date.now())){clearTimeout(flashTimer);flashTimer=setTimeout(renderPhones,3100);}const phones=allPhones();if(!phones.find(p=>p.id===selected)?.connected)clearMonitor();if(!phones.some(p=>p.id===selected))selected=phones[0]?.id||'';document.body.classList.toggle('first-open',!phones.length&&!playNow);renderPhones();status();renderStage();renderSettings();largeCode.update(rows);joinPrompt.update(rows);}
+const joinPrompt=createJoinPrompt({request,picture:phonePicture,select:selectPhone});
+// Clicking the join code shows it large; a phone arriving closes it before its request opens.
+// showCode() records how many squares the code is across (data-squares) for its sharp size.
+const largeCode=mountLargeCode({count:()=>track('feature_use',{area:'phones',action:'qr-enlarge'})});
+async function api(method,url,body){return(await request(url,body,method)).json();}
+$('rotate').onclick=safely(()=>action({action:'rotate'}));$('ask-new').onclick=safely(()=>action({action:'ask-new-phones',enabled:$('ask-new').getAttribute('aria-checked')!=='true'}));$('settings-open').onclick=()=>{$('settings-dialog').showModal();seenUsage();};
+$('usage-data').onclick=toggleUsage;$('usage-notice-switch').onclick=toggleUsage;$('usage-notice-ok').onclick=()=>{usageNoticeDone=true;renderUsage();};$('usage-notice-more').onclick=()=>{$('settings-dialog').showModal();seenUsage();requestAnimationFrame(()=>document.querySelector('#usage-data + .help')?.click());};$('settings-close').onclick=()=>$('settings-dialog').close();$('install-driver').onclick=safely(()=>action({action:'install-xbox-driver'}));
+$('default-profile').onchange=safely(()=>action({action:'studio-default',mode:'gamepad',id:$('default-profile').value}));
+$('away').onclick=()=>{away=!away&&!!awayLink;if(away)track('feature_use',{area:'phones',action:'away-code'});showCode();};
+$('phone-link').addEventListener('click',()=>track('feature_use',{area:'phones',action:'try-without-phone'}));
+// Under the QR: the code phones can type, only once controller.plus keeps it (the same code under both QR
+// codes, and in the large view, which mirrors this LCD); SCAN THE QR while controller.plus cannot keep it,
+// since a phone could never find it. Without the typed-code service: the room code, as before.
+async function showCode(){$('room-code').textContent=joinCode?joinCode.code||'SCAN THE QR':away?'ANYWHERE':room;
+ const key=away?awayLink:localLink;if(key===qrKey)return;qrKey=key;$('away').textContent=away?'Show the Wi-Fi code':'Phone on another network?';try{const svg=await(await request('/api/qr'+(away?'?away=1':''))).text(),blob=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));$('qr').dataset.squares=svg.match(/viewBox="0 0 (\d+) /)?.[1]||'';$('qr').src=blob;if(qrBlob)URL.revokeObjectURL(qrBlob);qrBlob=blob;}catch(e){$('error').textContent=e.message;}}
+for(const label of ['A','B','X','Y','L','R','L2','R2','SEL','START','L3','R3','↑','↓','←','→'])$('buttons').append(el('span',{textContent:label}));
+if(!owner||!room)$('error').textContent='Open this page from the Controller+ desktop app.';
+else {const stop=mountUpdates({request});window.addEventListener('pagehide',stop,{once:true});const support=mountConnectionDetails({request,count:action=>track('feature_use',{area:'support',action})});window.addEventListener('pagehide',()=>support.stop(),{once:true});const session=new Session({endpoint:location.origin.replace(/^http/,'ws')+'/ws',room,token:owner,role:'host'});
+ session.on('state',f=>{if(!acceptRoom(f.room))return;playNow=f.playNow||null;render();});
+ session.on('play-now',f=>{playNow=f.game;if(!gameView)renderStage();else gameView.update(playNow);});
+ session.on('desktop-status',f=>{backend=f.backend;accept(f);remembered=f.phones||[];if(f.usage){usage=f.usage;renderUsage();}computerCodes=f.codes||[];const ask=$('ask-new');ask.classList.toggle('on',f.askNewPhones);ask.setAttribute('aria-checked',String(f.askNewPhones));localLink=f.joinURL;joinCode=f.joinCode||null;awayLink=f.remote?.state==='ready'?f.remote.joinURL:null;$('away-wrap').hidden=!awayLink;$('phone-link').href=f.joinURL;$('reach').textContent=awayLink?'Phones can connect from other networks.':'Phones on this Wi-Fi can connect.';showCode();render();});
+ session.on('input-monitor',f=>{if(f.player!==selected)return;stageMap?.monitor(f);$('left-dot').style.transform='translate('+f.axes[0]*15+'px,'+f.axes[1]*15+'px)';$('right-dot').style.transform='translate('+f.axes[2]*15+'px,'+f.axes[3]*15+'px)';[...$('buttons').children].forEach((b,i)=>b.classList.toggle('on',f.buttons[i]>.5));});
+ session.on('surface-monitor',f=>{if(f.player!==selected)return;stageMap?.monitor(f);if(stageView){
+   const host=document.querySelector('.surface-hero'),matches={Backspace:'backspace',Enter:'enter',Tab:'tab',Escape:'esc',ArrowLeft:'arrow-left',ArrowRight:'arrow-right',ArrowUp:'arrow-up',ArrowDown:'arrow-down'},key=matches[f.key]||f.key,target=stageView.targets().find(t=>t.id===key||t.label?.toLowerCase()===key?.toLowerCase())||stageView.targets().find(t=>t.kind==='trackpad');
+   if(host&&target){host.querySelector('.surface-live')?.remove();const box=host.getBoundingClientRect(),r=target.artwork||target.rect,light=el('span',{className:'surface-live'});Object.assign(light.style,{left:r[0]-box.left+'px',top:r[1]-box.top+'px',width:r[2]+'px',height:r[3]+'px'});host.append(light);clearTimeout(surfaceMonitorTimer);surfaceMonitorTimer=setTimeout(()=>light.remove(),180);}
+  }const canvas=$('surface-test'),ctx=canvas.getContext('2d');ctx.clearRect(0,0,190,50);ctx.fillStyle='#c7e39b';ctx.font='14px system-ui';ctx.fillText(f.label,8,29);});
+ session.on('error',f=>$('error').textContent=f.message);session.on('disconnected',()=>$('error').textContent='Reconnecting…');session.on('welcome',()=>{$('error').textContent='';});session.connect().catch(e=>$('error').textContent=e.message);
+}

@@ -1,0 +1,5 @@
+import {matchedLook,mixRows,finishOf} from '../../runtime/sdk/web/look-mix.mjs';
+import {FINISHES,finishName} from '../../runtime/sdk/web/finish-catalogue.mjs';
+export const exampleMix={body:'slate',buttons:'sunflower',screen:'amber',effect:'sheen'};
+export const savedMixes=[{id:'saved-1',name:'Lemon dusk',...exampleMix},{id:'saved-2',name:'Cherry ice',body:'cherry',buttons:'snow',screen:'ice',effect:'none'}];
+export function mixSettings(look=matchedLook(),saved=savedMixes){return [{id:'finish',title:'Finish',value:finishOf(look),options:[...saved.map(l=>[l.id,l.name]),...FINISHES.map(id=>[id,finishName(id)]),['mix','Mix']],looks:saved},...mixRows(look),{id:'layout',title:'Layout',value:'full',options:[['full','Two sticks'],['classic','D-pad'],['stick','One stick'],['two','Two buttons']]},{id:'labels',title:'Button letters',value:'standard',options:[['standard','A at the bottom (Xbox style)'],['classic','B at the bottom (Nintendo style)']]},{id:'effects',title:'Effects',value:'on',options:[['on','On'],['off','Off']]}];}

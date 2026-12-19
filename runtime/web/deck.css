@@ -1,0 +1,159 @@
+/* The Button deck editor (deck-studio.mjs): page keys above the picture, the selected key as a
+   keycap with an LCD name, colour LEDs and little keycaps for pictures, and a tray of keys to
+   pick from. Hardware parts, not a form. */
+
+/* The picture and its page keys. The deck is the whole point of this page: its picture is taller. */
+/* A deck's picture is taller, so its keys stay readable. It sets the page's picture height, which
+   also keeps whatever is scrolled into view below the sticky picture, never behind it. */
+.studio-body #stage-phone[data-mode=deck]{--picture-h:clamp(270px,52vh,560px)}
+@media(max-height:760px){.studio-body #stage-phone[data-mode=deck]{--picture-h:clamp(250px,51vh,390px)}}
+.hero-controller:has(.deck-studio){padding:4px 12px 10px}
+.deck-studio{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;height:100%;min-height:0}
+.deck-studio .deck-art{width:min(100cqw,calc((100cqh - 46px) * 1000 / 470));aspect-ratio:1000/470;flex:none}
+.deck-pages{display:flex;gap:7px;align-items:center;justify-content:center;max-width:100%;overflow-x:auto;scrollbar-width:none;padding:6px 6px 5px;flex:none}
+.deck-pages::-webkit-scrollbar{display:none}
+.deck-page{position:relative;display:flex;align-items:center;gap:7px;height:32px;padding:0 12px 0 7px;border-radius:10px;border:1px solid #ffffff1f;background:linear-gradient(#2d2a40,#1d1b2b);box-shadow:inset 0 1px 0 #ffffff1c,0 3px 0 #08070d,0 5px 12px #0007;color:var(--dim);font:700 12px/1 Body;white-space:nowrap;flex:none}
+.deck-page:hover{color:var(--text);border-color:#ffffff33}
+.deck-page.on{color:#fff;border-color:var(--mode);background:linear-gradient(color-mix(in srgb,var(--mode) 34%,#2d2a40),color-mix(in srgb,var(--mode) 14%,#1d1b2b));box-shadow:inset 0 1px 0 #ffffff30,0 3px 0 #08070d,0 0 20px -6px var(--mode)}
+.deck-page:active{transform:translateY(2px);box-shadow:inset 0 1px 0 #ffffff1c,0 1px 0 #08070d}
+.deck-page.add{border-style:dashed;background:#ffffff06;box-shadow:none}
+.deck-page.locked{opacity:.75}
+.deck-page .pro-tag{position:absolute;top:-6px;right:-5px}
+.deck-pages>.help{flex:none}
+.page-art{display:flex;align-items:center}
+.page-art .app-icon+.app-icon{margin-left:-6px;box-shadow:0 0 0 2px #1d1b2b}
+.page-glyph{display:grid;place-items:center;width:20px;height:20px;border-radius:6px;background:#ffffff16;font:800 13px/1 Display;color:inherit}
+.app-icon{--size:22px;display:inline-grid;place-items:center;width:var(--size);height:var(--size);border-radius:calc(var(--size) * .24);background:#4a4560;color:#fff;font:800 calc(var(--size) * .48)/1 Display;flex:none;overflow:hidden}
+.app-icon img{width:100%;height:100%;object-fit:contain;display:block}
+.deck-hit.add-key:hover,.deck-hit.add-key:focus-visible{border-color:#c4b5fd}
+@container (max-width:640px){.deck-page:not(.on):not(.add) .page-name{display:none}.deck-page:not(.on):not(.add){padding-right:7px}}
+
+/* The editor under the picture. Fields sit in a line with their name and a small "?". */
+.deck-editor .inspector-field{flex-direction:row;align-items:center;gap:8px}
+.deck-editor .option-label{display:inline-flex;align-items:center;gap:5px;flex:none}
+.deck-editor .option-label .help,.deck-editor .help{margin-left:0;width:18px;height:18px;min-width:18px;font-size:11px}
+.deck-editor .choice-label{display:flex;align-items:center;gap:5px;margin:0}
+.page-editor:has(.deck-editor){padding:16px}
+.deck-editor{display:flex;flex-direction:column;gap:14px;width:100%;min-width:0}
+.deck-editor .deck-page-bar{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;padding:10px 12px;border-radius:14px;background:#0d0b16;border:1px solid #ffffff12;box-shadow:inset 0 2px 9px #000a}
+.page-name-field{display:flex;align-items:center;gap:8px;flex:none}
+.page-name-field>span:first-child,.key-name-field>span:first-child,.key-text-field>span:first-child,.key-url-field>span:first-child{font:700 9px/1 Pixel;letter-spacing:.1em;color:var(--faint);text-transform:uppercase}
+.inspector .deck-editor input.lcd-input:not([type=checkbox]){font:700 13px/1 Pixel;letter-spacing:.05em;text-transform:uppercase;color:var(--lcd-ink);background:var(--lcd);border:0;border-radius:7px;padding:8px 10px;width:156px;box-shadow:inset 0 2px 6px #0007,inset 0 0 0 1px #00000045;background-image:radial-gradient(#ffffff10 1px,transparent 1px);background-size:3px 3px}
+.inspector .deck-editor input.lcd-input::placeholder{color:#25301870}
+.page-follow{display:flex;align-items:center;gap:7px;flex:1 1 280px;min-width:0;color:var(--dim);font-size:12px;flex-wrap:wrap}
+.follow-text{color:var(--dim)}
+.follow-icons{display:flex;gap:4px}
+.page-tools{display:flex;align-items:center;gap:8px;flex:none;margin-left:auto;white-space:nowrap}
+.deck-style{display:flex;gap:3px;padding:3px;border-radius:10px;background:#ffffff09;border:1px solid #ffffff10}
+.style-choice{position:relative;display:flex;align-items:center;gap:6px;border:1px solid transparent;border-radius:8px;background:none;color:var(--dim);padding:5px 9px;font:600 11px Body}
+.style-choice.on{border-color:var(--mode);color:#fff;background:#ffffff10}
+.style-choice .pro-tag{position:absolute;top:-7px;right:-6px}
+.style-art{width:16px;height:16px;border-radius:4px;flex:none}
+.style-bright{background:linear-gradient(#6aa6ff,#2a64d8);box-shadow:inset 0 1px 0 #ffffff80,0 1px 2px #0008}
+.style-glass{background:#13151c;box-shadow:inset 0 0 0 1.5px #3b82f6,inset 0 0 7px #3b82f6cc}
+.choice-label{font:700 9px/1 Pixel;letter-spacing:.08em;color:var(--faint);text-transform:uppercase}
+.chip-btn.danger{color:#ff9090}
+
+/* The selected key. */
+.deck-editor .deck-keycard{display:grid;grid-template-columns:136px minmax(0,1fr);gap:16px;padding:14px;border-radius:16px;background:linear-gradient(#272439,#1c1a2b);border:1px solid #ffffff1c;box-shadow:inset 0 1px 0 #ffffff14,0 12px 26px -16px #000}
+.key-preview-tray{display:grid;place-items:center;align-self:start;width:136px;height:136px;border-radius:20px;background:radial-gradient(circle at 50% 30%,#2c2842,#0f0d18 75%);box-shadow:inset 0 3px 12px #000c,inset 0 -1px 0 #ffffff14}
+.key-preview{width:120px;height:120px;display:block}
+.keycard-fields{display:flex;flex-direction:column;gap:12px;min-width:0}
+.keycard-top{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap}
+.key-name-field{display:flex;align-items:center;gap:8px}
+.inspector .deck-editor .key-name-field input.lcd-input:not([type=checkbox]){width:176px;font-size:15px;padding:9px 11px}
+.deck-editor .key-does{margin:0;font:600 13px/1.35 Body;color:var(--text)}
+.key-text-field,.key-url-field{display:flex;align-items:center;gap:8px}
+.key-text-field>span:first-child{align-self:flex-start;margin-top:10px}
+.inspector .deck-editor .key-text,.inspector .deck-editor input.key-url:not([type=checkbox]){flex:1;min-width:0;border-radius:10px;border:1px solid #ffffff22;background:#0d0b16;color:var(--text);font:600 13px/1.4 Body;padding:8px 11px;box-shadow:inset 0 2px 6px #0008}
+.deck-editor .key-text{min-height:58px;resize:vertical}
+.keycard-looks{display:flex;flex-direction:column;gap:8px}
+.key-colours{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.colour-led{width:22px;height:22px;border-radius:50%;border:2px solid #0009;background:radial-gradient(circle at 35% 30%,#ffffffaa,transparent 46%),var(--led);box-shadow:0 0 0 1px #ffffff1f,0 2px 3px #0009;padding:0}
+.colour-led:hover{transform:scale(1.12)}
+.colour-led.on{box-shadow:0 0 0 2px #fff,0 0 14px var(--led)}
+.key-icons{display:flex;flex-wrap:wrap;gap:3px}
+.icon-cap{width:30px;height:30px;padding:0;border:1px solid transparent;border-radius:7px;background:none;display:grid;place-items:center}
+.icon-cap canvas{width:28px;height:28px;display:block}
+.icon-cap:hover{border-color:#ffffff30}
+.icon-cap.on{border-color:#fff;box-shadow:0 0 10px #ffffff55}
+.keycard-bottom{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.key-gestures{display:flex;gap:6px;flex-wrap:wrap}
+.gesture{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:150px;padding:7px 10px;border-radius:10px;border:1px solid #ffffff1c;background:linear-gradient(#2e2b41,#211f30);box-shadow:inset 0 1px 0 #ffffff16,0 2px 0 #08070d;color:var(--dim);text-align:left}
+.gesture b{font:800 11px/1 Display;color:var(--text);letter-spacing:.01em}
+.gesture small{font-size:10px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.gesture.on{border-color:var(--mode);background:linear-gradient(color-mix(in srgb,var(--mode) 28%,#2e2b41),#211f30)}
+.gesture.set small{color:#ffe08a}
+.keycard-tools{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.gesture-field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.deck-editor .key-moves{display:flex;align-items:center;gap:4px}
+.key-moves>span:first-child,.key-moves>.option-label{font:700 9px/1 Pixel;letter-spacing:.1em;color:var(--faint);text-transform:uppercase}
+.key-move{min-width:32px}
+
+/* Several steps on one key. */
+.key-steps{display:flex;flex-direction:column;gap:8px}
+.deck-editor .steps-hint{margin:0;font-size:12px}
+.step-list{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none;counter-reset:step}
+.step{display:flex;align-items:center;gap:7px;padding:5px 8px;border-radius:10px;background:#0d0b16;border:1px solid #ffffff16;font-size:11px;color:var(--text)}
+.step canvas{width:36px;height:36px}
+.step-wait-line{display:flex;align-items:center;gap:4px;color:var(--dim)}
+.inspector .deck-editor input.step-wait:not([type=checkbox]){width:52px;min-height:24px;border-radius:6px;border:1px solid #ffffff22;background:#1b1928;color:var(--text);padding:3px 5px;font:600 11px Body}
+.step-name{max-width:170px}
+.step-remove{border:0;background:#ffffff12;color:var(--text);width:22px;height:22px;border-radius:50%;padding:0}
+
+/* The shelf: keys to pick from, in a tray. */
+.deck-shelf{display:flex;flex-direction:column;gap:10px}
+.deck-editor .shelf-head h3{font:800 17px/1.2 Display;margin:0;color:var(--text)}
+.deck-editor .shelf-head p{margin:3px 0 0;font-size:12px}
+.shelf-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.inspector .deck-editor input.shelf-search:not([type=checkbox]){flex:0 1 280px;min-width:190px;height:34px;border-radius:10px;border:1px solid #ffffff22;color:var(--text);padding:0 12px 0 32px;font:600 12px Body;background:#0d0b16 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23a39dbd' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='5'/%3E%3Cpath d='m11 11 3.5 3.5'/%3E%3C/svg%3E") 11px 50%/14px no-repeat;box-shadow:inset 0 2px 6px #0008}
+.deck-chips{display:flex;flex-wrap:wrap;gap:5px}
+.deck-chip{position:relative;height:28px;padding:0 11px;border-radius:99px;border:1px solid #ffffff1c;background:linear-gradient(#2d2a40,#201e2f);box-shadow:inset 0 1px 0 #ffffff14,0 2px 0 #08070d;color:var(--dim);font:700 11px/1 Body;white-space:nowrap}
+.deck-chip:hover{color:var(--text)}
+.deck-chip.on{color:#1a1430;background:linear-gradient(#efe8ff,#c4b5fd);border-color:#ddd6fe}
+.deck-chip .pro-tag{position:absolute;top:-6px;right:-5px}
+.deck-tiles,.app-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:10px 6px;padding:12px;border-radius:16px;background:linear-gradient(#0e0c17,#15132a);box-shadow:inset 0 3px 14px #000d,inset 0 -1px 0 #ffffff12}
+.deck-shelf.full .deck-tiles{opacity:.6}
+.deck-tile{position:relative;display:flex;flex-direction:column;align-items:center;gap:5px;padding:7px 4px 8px;border:1px solid transparent;border-radius:12px;background:none;color:var(--dim);font:600 11px/1.25 Body;text-align:center;min-width:0}
+.deck-tile canvas{width:72px;height:72px;display:block;transition:transform .08s ease-out}
+.deck-tile:hover{background:#ffffff09;border-color:#ffffff16;color:var(--text)}
+.deck-tile:hover canvas{transform:translateY(-2px)}
+.deck-tile:active canvas{transform:translateY(2px)}
+.deck-tile .pro-tag{position:absolute;top:3px;right:8px}
+.deck-tile.locked canvas{filter:saturate(.55) brightness(.8)}
+.deck-tile.listening{border-color:#c4b5fd;background:#a78bfa26;animation:deck-listen 1.1s ease-in-out infinite}
+@keyframes deck-listen{50%{box-shadow:0 0 0 5px #a78bfa40}}
+@media (prefers-reduced-motion:reduce){.deck-tile.listening{animation:none}.deck-tile canvas{transition:none}}
+.tile-name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:100%}
+.deck-editor .shelf-empty{grid-column:1/-1;margin:6px;font-size:12px}
+.deck-pro-note{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:12px;border:1px solid #ffc83d70;background:linear-gradient(90deg,#ffc83d24,#ffc83d08);color:var(--text);font-size:12px}
+.deck-pro-note .pro-tag{position:static}
+.deck-pro-where{color:var(--dim)}
+.deck-pro-close{margin-left:auto;border:1px solid #ffffff22;background:#ffffff0c;color:var(--text);border-radius:8px;padding:5px 10px;font:600 11px Body}
+.obs-connect{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:12px;background:#ffffff07;border:1px solid #ffffff12}
+.obs-connect b{font:800 13px Display}
+.deck-editor .obs-connect p{margin:0;font-size:11px}
+.obs-fields{display:flex;flex-wrap:wrap;gap:6px}
+.inspector .obs-fields input:not([type=checkbox]){border-radius:8px;border:1px solid #ffffff22;background:#0d0b16;color:var(--text);padding:6px 8px;font:600 12px Body;width:130px}
+.inspector .obs-fields input[type=number]{width:80px}
+
+/* The computer's apps. */
+.deck-apps{display:flex;flex-direction:column;gap:10px}
+.deck-apps .shelf-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.deck-app{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px 9px;border-radius:12px;border:1px solid transparent;background:none;color:var(--dim);font:600 11px/1.25 Body;min-width:0}
+.deck-app .app-icon{--size:48px;box-shadow:0 3px 8px #0008}
+.deck-app .app-icon.blank{background:#ffffff10;border:1px dashed #ffffff40;color:var(--text)}
+.deck-app:hover{background:#ffffff09;color:var(--text)}
+.deck-app.on{border-color:var(--mode);background:#a78bfa22;color:#fff}
+.deck-app .tick{position:absolute;top:6px;right:12px;width:18px;height:18px;border-radius:50%;background:var(--mode);color:#1a1430;font:800 11px/18px Body;text-align:center}
+.app-name{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pick-front{white-space:nowrap}
+
+@media (max-width:1099.98px){
+ .deck-editor .deck-keycard{grid-template-columns:112px minmax(0,1fr);gap:12px;padding:12px}
+ .key-preview-tray{width:112px;height:112px;border-radius:16px}
+ .key-preview{width:100px;height:100px}
+ .gesture{width:132px}
+ .deck-tiles,.app-grid{grid-template-columns:repeat(auto-fill,minmax(88px,1fr))}
+ .deck-tile canvas{width:64px;height:64px}
+}

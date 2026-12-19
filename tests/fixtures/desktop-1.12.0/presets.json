@@ -1,0 +1,344 @@
+{
+  "version": 1,
+  "custom": [
+    {
+      "id": "p-95fcfb64280742d51c59a782",
+      "name": "Shooter keys",
+      "base": "wasd",
+      "kind": "keys",
+      "dpad": [
+        {
+          "type": "key",
+          "code": "NumpadEnter"
+        },
+        {
+          "type": "key",
+          "code": "KeyS"
+        },
+        {
+          "type": "key",
+          "code": "KeyA"
+        },
+        {
+          "type": "key",
+          "code": "KeyD"
+        }
+      ],
+      "buttons": [
+        {
+          "type": "key",
+          "code": "Backspace"
+        },
+        {
+          "type": "double-click"
+        },
+        {
+          "type": "mouse",
+          "button": 2
+        },
+        null,
+        {
+          "type": "key",
+          "code": "KeyQ"
+        },
+        {
+          "type": "key",
+          "code": "ShiftLeft"
+        },
+        {
+          "type": "mouse",
+          "button": 1
+        },
+        {
+          "type": "mouse",
+          "button": 0
+        },
+        {
+          "type": "key",
+          "code": "Tab"
+        },
+        {
+          "type": "key",
+          "code": "Escape"
+        },
+        {
+          "type": "key",
+          "code": "Escape"
+        },
+        null
+      ],
+      "sticks": [
+        {
+          "mode": "keys",
+          "directions": [
+            {
+              "type": "key",
+              "code": "KeyW"
+            },
+            {
+              "type": "key",
+              "code": "KeyS"
+            },
+            {
+              "type": "key",
+              "code": "KeyA"
+            },
+            {
+              "type": "key",
+              "code": "KeyD"
+            }
+          ],
+          "doubleTap": {
+            "type": "key",
+            "code": "Enter"
+          }
+        },
+        {
+          "mode": "mouse",
+          "directions": [
+            null,
+            null,
+            null,
+            null
+          ],
+          "speed": 2
+        }
+      ]
+    },
+    {
+      "id": "p-701d2b14952842a0ad266de1",
+      "name": "Emulator",
+      "base": "retro",
+      "kind": "keys",
+      "dpad": [
+        {
+          "type": "key",
+          "code": "ArrowUp"
+        },
+        {
+          "type": "key",
+          "code": "ArrowDown"
+        },
+        {
+          "type": "key",
+          "code": "ArrowLeft"
+        },
+        {
+          "type": "key",
+          "code": "ArrowRight"
+        }
+      ],
+      "buttons": [
+        {
+          "type": "key",
+          "code": "KeyZ"
+        },
+        {
+          "type": "key",
+          "code": "KeyX"
+        },
+        {
+          "type": "key",
+          "code": "KeyA"
+        },
+        {
+          "type": "key",
+          "code": "KeyS"
+        },
+        {
+          "type": "key",
+          "code": "KeyQ"
+        },
+        {
+          "type": "key",
+          "code": "KeyW"
+        },
+        null,
+        null,
+        {
+          "type": "key",
+          "code": "ShiftRight"
+        },
+        {
+          "type": "key",
+          "code": "Enter"
+        },
+        null,
+        null
+      ],
+      "sticks": [
+        {
+          "mode": "keys",
+          "directions": [
+            {
+              "type": "key",
+              "code": "ArrowUp"
+            },
+            {
+              "type": "key",
+              "code": "ArrowDown"
+            },
+            {
+              "type": "key",
+              "code": "ArrowLeft"
+            },
+            {
+              "type": "key",
+              "code": "ArrowRight"
+            }
+          ]
+        },
+        {
+          "mode": "off",
+          "directions": [
+            null,
+            null,
+            null,
+            null
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p-d925b9e1b7421b96cc9280a3",
+      "name": "Reader",
+      "base": "arrows",
+      "kind": "keys",
+      "dpad": [
+        {
+          "type": "key",
+          "code": "ArrowUp"
+        },
+        {
+          "type": "key",
+          "code": "ArrowDown"
+        },
+        {
+          "type": "key",
+          "code": "ArrowLeft"
+        },
+        {
+          "type": "key",
+          "code": "ArrowRight"
+        }
+      ],
+      "buttons": [
+        {
+          "type": "key",
+          "code": "Space"
+        },
+        {
+          "type": "key",
+          "code": "Enter"
+        },
+        {
+          "type": "key",
+          "code": "ControlLeft"
+        },
+        {
+          "type": "key",
+          "code": "AltLeft"
+        },
+        {
+          "type": "key",
+          "code": "KeyQ"
+        },
+        {
+          "type": "key",
+          "code": "KeyE"
+        },
+        null,
+        null,
+        {
+          "type": "key",
+          "code": "Escape"
+        },
+        {
+          "type": "key",
+          "code": "Enter"
+        },
+        null,
+        null
+      ],
+      "sticks": [
+        {
+          "mode": "off",
+          "directions": [
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "mode": "scroll",
+          "directions": [
+            null,
+            null,
+            null,
+            null
+          ],
+          "speed": 0.5
+        }
+      ]
+    },
+    {
+      "id": "p-dc92860efd837c2159ff4125",
+      "name": "Plain pad",
+      "base": "gamepad",
+      "kind": "gamepad",
+      "dpad": [
+        null,
+        null,
+        null,
+        null
+      ],
+      "buttons": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "sticks": [
+        {
+          "mode": "off",
+          "directions": [
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "mode": "off",
+          "directions": [
+            null,
+            null,
+            null,
+            null
+          ]
+        }
+      ]
+    }
+  ],
+  "defaultId": "gamepad",
+  "assignments": {
+    "phone-layout": "p-95fcfb64280742d51c59a782",
+    "phone-playstation": "gamepad",
+    "phone-xbox": "gamepad",
+    "phone-own": "gamepad",
+    "phone-plain": "p-dc92860efd837c2159ff4125",
+    "phone-emulator": "p-701d2b14952842a0ad266de1"
+  },
+  "layoutGrants": [
+    "phone-layout"
+  ]
+}

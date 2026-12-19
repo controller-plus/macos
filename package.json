@@ -1,0 +1,22 @@
+{
+  "name": "controller-plus-macos",
+  "version": "1.17.0",
+  "private": true,
+  "type": "module",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "scripts": {
+    "start": "node runtime/main.mjs",
+    "test": "node scripts/test-studio.mjs",
+    "build": "python3 scripts/build.py"
+  },
+  "dependencies": {
+    "qrcode": "1.5.4",
+    "selfsigned": "5.5.0",
+    "ws": "8.22.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "postject": "1.0.0-alpha.6",
+    "puppeteer-core": "25.8.0"
+  }
+}

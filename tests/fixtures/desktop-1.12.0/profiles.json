@@ -1,0 +1,133 @@
+{
+  "version": 1,
+  "custom": [
+    {
+      "id": "s-3baa8b656f3a7339702d",
+      "name": "Rocket League",
+      "mode": "gamepad",
+      "base": "pad-nintendo",
+      "config": {
+        "type": "nintendo",
+        "shape": "wheel",
+        "buttons": [
+          1,
+          0,
+          3,
+          2,
+          -1,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "sticks": [
+          {
+            "deadzone": 0.1,
+            "invertY": false
+          },
+          {
+            "deadzone": 0,
+            "invertY": true
+          }
+        ],
+        "swapSticks": true,
+        "triggerFeel": "firm"
+      }
+    },
+    {
+      "id": "s-e80449d8d423c2d48209",
+      "name": "Racer",
+      "mode": "gamepad",
+      "base": "pad-playstation",
+      "config": {
+        "type": "playstation",
+        "shape": "gamepad",
+        "buttons": [
+          3,
+          3,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          0,
+          13,
+          14,
+          15
+        ],
+        "sticks": [
+          {
+            "deadzone": 0,
+            "invertY": false
+          },
+          {
+            "deadzone": 0.25,
+            "invertY": false
+          }
+        ],
+        "swapSticks": false,
+        "triggerFeel": "soft"
+      }
+    },
+    {
+      "id": "s-d353cadc31651882f4b2",
+      "name": "Fast pointer",
+      "mode": "trackpad",
+      "base": "pointer",
+      "config": {
+        "speed": 2
+      }
+    },
+    {
+      "id": "s-8a44aeb6d95e5ceecde8",
+      "name": "Turkish",
+      "mode": "keyboard",
+      "base": "typing",
+      "config": {
+        "language": "tr"
+      }
+    }
+  ],
+  "assignments": {
+    "phone-layout": {
+      "keys": "wasd"
+    },
+    "phone-playstation": {
+      "gamepad": "pad-playstation"
+    },
+    "phone-xbox": {
+      "gamepad": "pad-xbox"
+    },
+    "phone-own": {
+      "gamepad": "s-3baa8b656f3a7339702d",
+      "trackpad": "s-d353cadc31651882f4b2",
+      "keyboard": "s-8a44aeb6d95e5ceecde8",
+      "deck": "media"
+    },
+    "phone-plain": {
+      "gamepad": "s-e80449d8d423c2d48209"
+    },
+    "phone-emulator": {
+      "gamepad": "s-3baa8b656f3a7339702d"
+    },
+    "phone-nintendo": {
+      "gamepad": "pad-nintendo"
+    }
+  },
+  "defaults": {
+    "mode": "gamepad",
+    "id": "s-e80449d8d423c2d48209"
+  }
+}

@@ -1,0 +1,884 @@
+{
+  "version": 1,
+  "coordinateSystem": "percent-center-width-height",
+  "labels": {
+    "face.south": "B",
+    "face.east": "A",
+    "face.west": "Y",
+    "face.north": "X"
+  },
+  "skins": {
+    "classic": {
+      "faces": {
+        "face.north": [
+          80.2,
+          34.2,
+          10.6,
+          22.8
+        ],
+        "face.west": [
+          71.3,
+          53.2,
+          10.6,
+          22.8
+        ],
+        "face.east": [
+          89.4,
+          53.2,
+          10.6,
+          22.8
+        ],
+        "face.south": [
+          80.2,
+          73.1,
+          10.6,
+          22.8
+        ]
+      },
+      "dpad": {
+        "dpad.up": [
+          20.5,
+          37,
+          9,
+          20
+        ],
+        "dpad.down": [
+          20.5,
+          70.6,
+          9,
+          20
+        ],
+        "dpad.left": [
+          12.3,
+          53.8,
+          9,
+          20
+        ],
+        "dpad.right": [
+          28.7,
+          53.8,
+          9,
+          20
+        ]
+      },
+      "menu.select": [
+        43,
+        49,
+        10,
+        15
+      ],
+      "menu.start": [
+        56,
+        49,
+        10,
+        15
+      ],
+      "shoulder.left": [
+        13,
+        10,
+        21,
+        17
+      ],
+      "shoulder.right": [
+        87,
+        10,
+        21,
+        17
+      ],
+      "status": [
+        50,
+        33,
+        25,
+        9
+      ],
+      "image": "classic.png",
+      "name": "Classic",
+      "pro": false,
+      "aspect": 2.15
+    },
+    "indigo": {
+      "faces": {
+        "face.north": [
+          87.5,
+          23,
+          9,
+          19.3
+        ],
+        "face.west": [
+          81,
+          34.6,
+          9,
+          19.3
+        ],
+        "face.east": [
+          93,
+          34.6,
+          9,
+          19.3
+        ],
+        "face.south": [
+          87.2,
+          46,
+          9,
+          19.3
+        ]
+      },
+      "dpad": {
+        "dpad.up": [
+          12.6,
+          24.5,
+          7,
+          15
+        ],
+        "dpad.down": [
+          12.6,
+          43.5,
+          7,
+          15
+        ],
+        "dpad.left": [
+          7.6,
+          34,
+          7,
+          15
+        ],
+        "dpad.right": [
+          17.8,
+          34,
+          7,
+          15
+        ]
+      },
+      "menu.select": [
+        41.5,
+        86,
+        15,
+        9
+      ],
+      "menu.start": [
+        58.6,
+        86,
+        15,
+        9
+      ],
+      "shoulder.left": [
+        14,
+        7,
+        21,
+        12
+      ],
+      "shoulder.right": [
+        88,
+        7,
+        21,
+        12
+      ],
+      "stick.left": [
+        13,
+        76,
+        17,
+        36.5
+      ],
+      "stick.right": [
+        87,
+        76,
+        17,
+        36.5
+      ],
+      "status": [
+        50,
+        63,
+        34,
+        20
+      ],
+      "image": "indigo.png",
+      "name": "Indigo",
+      "pro": true,
+      "aspect": 2.15
+    },
+    "crystal": {
+      "faces": {
+        "face.north": [
+          80.8,
+          23.3,
+          9,
+          19.3
+        ],
+        "face.west": [
+          73.7,
+          36.8,
+          9,
+          19.3
+        ],
+        "face.east": [
+          88.4,
+          36.8,
+          9,
+          19.3
+        ],
+        "face.south": [
+          80.7,
+          49.1,
+          9,
+          19.3
+        ]
+      },
+      "dpad": {
+        "dpad.up": [
+          18.8,
+          25.8,
+          7,
+          15
+        ],
+        "dpad.down": [
+          18.8,
+          46,
+          7,
+          15
+        ],
+        "dpad.left": [
+          13,
+          36,
+          7,
+          15
+        ],
+        "dpad.right": [
+          24.5,
+          36,
+          7,
+          15
+        ]
+      },
+      "menu.select": [
+        42.8,
+        80.4,
+        15,
+        11
+      ],
+      "menu.start": [
+        58,
+        80.4,
+        15,
+        11
+      ],
+      "shoulder.left": [
+        16,
+        8,
+        21,
+        12
+      ],
+      "shoulder.right": [
+        86,
+        8,
+        21,
+        12
+      ],
+      "stick.left": [
+        18.7,
+        79.7,
+        16,
+        34.4
+      ],
+      "stick.right": [
+        80.4,
+        79.7,
+        16,
+        34.4
+      ],
+      "status": [
+        50.5,
+        40,
+        22,
+        10
+      ],
+      "image": "crystal.png",
+      "name": "Crystal",
+      "pro": true,
+      "aspect": 2.15
+    },
+    "afterglow": {
+      "faces": {
+        "face.north": [
+          80,
+          33,
+          10,
+          21.5
+        ],
+        "face.west": [
+          72,
+          49,
+          10,
+          21.5
+        ],
+        "face.east": [
+          88,
+          49,
+          10,
+          21.5
+        ],
+        "face.south": [
+          80,
+          69.4,
+          10,
+          21.5
+        ]
+      },
+      "dpad": {
+        "dpad.up": [
+          20,
+          33,
+          8,
+          18
+        ],
+        "dpad.down": [
+          20,
+          65,
+          8,
+          18
+        ],
+        "dpad.left": [
+          12.5,
+          49,
+          8,
+          18
+        ],
+        "dpad.right": [
+          27.5,
+          49,
+          8,
+          18
+        ]
+      },
+      "menu.select": [
+        43.3,
+        70.4,
+        10,
+        11
+      ],
+      "menu.start": [
+        56.6,
+        70.4,
+        10,
+        11
+      ],
+      "shoulder.left": [
+        20,
+        9,
+        28,
+        13
+      ],
+      "shoulder.right": [
+        80,
+        9,
+        28,
+        13
+      ],
+      "status": [
+        50,
+        45,
+        24,
+        19
+      ],
+      "image": "afterglow.png",
+      "name": "Afterglow",
+      "pro": true,
+      "aspect": 2.15
+    },
+    "classic_dual": {
+      "name": "Classic \u00b7 two sticks",
+      "pro": false,
+      "image": "classic_dual.png",
+      "aspect": 2.15,
+      "faces": {
+        "face.north": [
+          79.9,
+          24.8,
+          8.0,
+          17.2
+        ],
+        "face.west": [
+          73.8,
+          37.3,
+          8.0,
+          17.2
+        ],
+        "face.east": [
+          85.6,
+          37.3,
+          8.0,
+          17.2
+        ],
+        "face.south": [
+          79.7,
+          49.2,
+          8.0,
+          17.2
+        ]
+      },
+      "dpad": {
+        "dpad.up": [
+          20.8,
+          26.8,
+          7.4,
+          18
+        ],
+        "dpad.down": [
+          20.8,
+          49.1,
+          7.4,
+          18
+        ],
+        "dpad.left": [
+          15.9,
+          37.8,
+          7.4,
+          18
+        ],
+        "dpad.right": [
+          25.5,
+          37.8,
+          7.4,
+          18
+        ]
+      },
+      "menu.select": [
+        43,
+        76,
+        10,
+        13
+      ],
+      "menu.start": [
+        57,
+        76,
+        10,
+        13
+      ],
+      "shoulder.left": [
+        11.5,
+        8.8,
+        15,
+        14
+      ],
+      "shoulder.right": [
+        88.3,
+        8.8,
+        15,
+        14
+      ],
+      "trigger.left": [
+        28.5,
+        8.8,
+        16,
+        14
+      ],
+      "trigger.right": [
+        71.2,
+        8.8,
+        16,
+        14
+      ],
+      "stick.left": [
+        20.8,
+        77.5,
+        17,
+        36.5
+      ],
+      "stick.right": [
+        79.5,
+        77.5,
+        17,
+        36.5
+      ],
+      "stick.left.press": [
+        40.2,
+        58.2,
+        5,
+        10.8
+      ],
+      "stick.right.press": [
+        59.9,
+        58.2,
+        5,
+        10.8
+      ],
+      "status": [
+        50,
+        43.5,
+        24,
+        11
+      ]
+    },
+    "indigo_complete": {
+      "name": "Indigo \u00b7 complete",
+      "pro": true,
+      "image": "indigo_complete.png",
+      "aspect": 2.15,
+      "faces": {
+        "face.north": [
+          79.9,
+          24.8,
+          8.0,
+          17.2
+        ],
+        "face.west": [
+          73.8,
+          37.3,
+          8.0,
+          17.2
+        ],
+        "face.east": [
+          85.6,
+          37.3,
+          8.0,
+          17.2
+        ],
+        "face.south": [
+          79.7,
+          49.2,
+          8.0,
+          17.2
+        ]
+      },
+      "dpad": {
+        "dpad.up": [
+          20.8,
+          26.8,
+          7.4,
+          18
+        ],
+        "dpad.down": [
+          20.8,
+          49.1,
+          7.4,
+          18
+        ],
+        "dpad.left": [
+          15.9,
+          37.8,
+          7.4,
+          18
+        ],
+        "dpad.right": [
+          25.5,
+          37.8,
+          7.4,
+          18
+        ]
+      },
+      "menu.select": [
+        43,
+        76,
+        10,
+        13
+      ],
+      "menu.start": [
+        57,
+        76,
+        10,
+        13
+      ],
+      "shoulder.left": [
+        11.5,
+        8.8,
+        15,
+        14
+      ],
+      "shoulder.right": [
+        88.3,
+        8.8,
+        15,
+        14
+      ],
+      "trigger.left": [
+        28.5,
+        8.8,
+        16,
+        14
+      ],
+      "trigger.right": [
+        71.2,
+        8.8,
+        16,
+        14
+      ],
+      "stick.left": [
+        20.8,
+        77.5,
+        17,
+        36.5
+      ],
+      "stick.right": [
+        79.5,
+        77.5,
+        17,
+        36.5
+      ],
+      "stick.left.press": [
+        40.2,
+        58.2,
+        5,
+        10.8
+      ],
+      "stick.right.press": [
+        59.9,
+        58.2,
+        5,
+        10.8
+      ],
+      "status": [
+        50,
+        43.5,
+        24,
+        11
+      ]
+    },
+    "crystal_complete": {
+      "name": "Crystal \u00b7 complete",
+      "pro": true,
+      "image": "crystal_complete.png",
+      "aspect": 2.15,
+      "faces": {
+        "face.north": [
+          79.9,
+          24.8,
+          8.0,
+          17.2
+        ],
+        "face.west": [
+          73.8,
+          37.3,
+          8.0,
+          17.2
+        ],
+        "face.east": [
+          85.6,
+          37.3,
+          8.0,
+          17.2
+        ],
+        "face.south": [
+          79.7,
+          49.2,
+          8.0,
+          17.2
+        ]
+      },
+      "dpad": {
+        "dpad.up": [
+          20.8,
+          26.8,
+          7.4,
+          18
+        ],
+        "dpad.down": [
+          20.8,
+          49.1,
+          7.4,
+          18
+        ],
+        "dpad.left": [
+          15.9,
+          37.8,
+          7.4,
+          18
+        ],
+        "dpad.right": [
+          25.5,
+          37.8,
+          7.4,
+          18
+        ]
+      },
+      "menu.select": [
+        43,
+        76,
+        10,
+        13
+      ],
+      "menu.start": [
+        57,
+        76,
+        10,
+        13
+      ],
+      "shoulder.left": [
+        11.5,
+        8.8,
+        15,
+        14
+      ],
+      "shoulder.right": [
+        88.3,
+        8.8,
+        15,
+        14
+      ],
+      "trigger.left": [
+        28.5,
+        8.8,
+        16,
+        14
+      ],
+      "trigger.right": [
+        71.2,
+        8.8,
+        16,
+        14
+      ],
+      "stick.left": [
+        20.8,
+        77.5,
+        17,
+        36.5
+      ],
+      "stick.right": [
+        79.5,
+        77.5,
+        17,
+        36.5
+      ],
+      "stick.left.press": [
+        40.2,
+        58.2,
+        5,
+        10.8
+      ],
+      "stick.right.press": [
+        59.9,
+        58.2,
+        5,
+        10.8
+      ],
+      "status": [
+        50,
+        43.5,
+        24,
+        11
+      ]
+    },
+    "afterglow_complete": {
+      "name": "Afterglow \u00b7 complete",
+      "pro": true,
+      "image": "afterglow_complete.png",
+      "aspect": 2.15,
+      "faces": {
+        "face.north": [
+          79.9,
+          24.8,
+          8.0,
+          17.2
+        ],
+        "face.west": [
+          73.8,
+          37.3,
+          8.0,
+          17.2
+        ],
+        "face.east": [
+          85.6,
+          37.3,
+          8.0,
+          17.2
+        ],
+        "face.south": [
+          79.7,
+          49.2,
+          8.0,
+          17.2
+        ]
+      },
+      "dpad": {
+        "dpad.up": [
+          20.8,
+          26.8,
+          7.4,
+          18
+        ],
+        "dpad.down": [
+          20.8,
+          49.1,
+          7.4,
+          18
+        ],
+        "dpad.left": [
+          15.9,
+          37.8,
+          7.4,
+          18
+        ],
+        "dpad.right": [
+          25.5,
+          37.8,
+          7.4,
+          18
+        ]
+      },
+      "menu.select": [
+        43,
+        76,
+        10,
+        13
+      ],
+      "menu.start": [
+        57,
+        76,
+        10,
+        13
+      ],
+      "shoulder.left": [
+        11.5,
+        8.8,
+        15,
+        14
+      ],
+      "shoulder.right": [
+        88.3,
+        8.8,
+        15,
+        14
+      ],
+      "trigger.left": [
+        28.5,
+        8.8,
+        16,
+        14
+      ],
+      "trigger.right": [
+        71.2,
+        8.8,
+        16,
+        14
+      ],
+      "stick.left": [
+        20.8,
+        77.5,
+        17,
+        36.5
+      ],
+      "stick.right": [
+        79.5,
+        77.5,
+        17,
+        36.5
+      ],
+      "stick.left.press": [
+        40.2,
+        58.2,
+        5,
+        10.8
+      ],
+      "stick.right.press": [
+        59.9,
+        58.2,
+        5,
+        10.8
+      ],
+      "status": [
+        50,
+        43.5,
+        24,
+        11
+      ]
+    }
+  }
+}

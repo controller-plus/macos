@@ -1,0 +1,309 @@
+{
+  "ui.tap": {
+    "pattern": [
+      {
+        "atMs": 0,
+        "durationMs": 35,
+        "intensity": 0.35,
+        "sharpness": 0.7
+      }
+    ],
+    "sound": {
+      "file": "ui.tap.wav",
+      "sha256": "589c5fff2538f12b200923ef3ebfcf6c830964392fec0896c901fd2ed7a1310d",
+      "maxBytes": 1724,
+      "mime": "audio/wav"
+    },
+    "fallback": "ui.tap"
+  },
+  "ui.confirm": {
+    "pattern": [
+      {
+        "atMs": 0,
+        "durationMs": 100,
+        "intensity": 0.35,
+        "sharpness": 0.7
+      }
+    ],
+    "sound": {
+      "file": "ui.confirm.wav",
+      "sha256": "d06aa93dae052c19f1cc3b988bd38e96e456b6bfb2b5ef996110adf839491f51",
+      "maxBytes": 7244,
+      "mime": "audio/wav"
+    },
+    "fallback": "ui.tap"
+  },
+  "ui.cancel": {
+    "pattern": [
+      {
+        "atMs": 0,
+        "durationMs": 100,
+        "intensity": 0.35,
+        "sharpness": 0.7
+      }
+    ],
+    "sound": {
+      "file": "ui.cancel.wav",
+      "sha256": "d9507f7866bbd4bb493ff64360c3f33fef9cd6e336e0e05123959f3ff60e874a",
+      "maxBytes": 7244,
+      "mime": "audio/wav"
+    },
+    "fallback": "ui.tap"
+  },
+  "game.jump": {
+    "pattern": [
+      {
+        "atMs": 0,
+        "durationMs": 100,
+        "intensity": 0.35,
+        "sharpness": 0.7
+      }
+    ],
+    "sound": {
+      "file": "game.jump.wav",
+      "sha256": "ced88f31728cfe37cf76bf5be3daa1b2dc933630ee4f1fcfd1e408af4402f084",
+      "maxBytes": 8684,
+      "mime": "audio/wav"
+    },
+    "fallback": "ui.tap"
+  },
+  "game.boost": {
+    "pattern": [
+      {
+        "atMs": 0,
+        "durationMs": 100,
+        "intensity": 0.35,
+        "sharpness": 0.7
+      }
+    ],
+    "sound": {
+      "file": "game.boost.wav",
+      "sha256": "2aed2480dde578fab219346d9055d3a605a5c3f29e2241177072c0ab5a7efb9a",
+      "maxBytes": 14444,
+      "mime": "audio/wav"
+    },
+    "fallback": "ui.tap"
+  },
+  "game.hit": {
+    "pattern": [
+      {
+        "atMs": 0,
+        "durationMs": 100,
+        "intensity": 0.8,
+        "sharpness": 0.7
+      }
+    ],
+    "sound": {
+      "file": "game.hit.wav",
+      "sha256": "cd1b43ef0fd94c67018b1da925e1f1b1442e946bf4df220ea802ce941f2a51c1",
+      "maxBytes": 7244,
+      "mime": "audio/wav"
+    },
+    "fallback": "ui.tap"
+  },
+  "game.explosion": {
+    "pattern": [
+      {
+        "atMs": 0,
+        "durationMs": 100,
+        "intensity": 0.8,
+        "sharpness": 0.7
+      }
+    ],
+    "sound": {
+      "file": "game.explosion.wav",
+      "sha256": "28e4b2f8aa3bd5661976f3f64790197baf22ec127b673a36ac5d8d3350e363a6",
+      "maxBytes": 23084,
+      "mime": "audio/wav"
+    },
+    "fallback": "ui.tap"
+  },
+  "game.pickup": {
+    "pattern": [
+      {
+        "atMs": 0,
+        "durationMs": 100,
+        "intensity": 0.35,
+        "sharpness": 0.7
+      }
+    ],
+    "sound": {
+      "file": "game.pickup.wav",
+      "sha256": "70b4d693f07fd3cbd8f3af2dae1b9b0cf384366c9ec8ff597268adbf9b0fc1f1",
+      "maxBytes": 7244,
+      "mime": "audio/wav"
+    },
+    "fallback": "ui.tap"
+  },
+  "game.countdown": {
+    "pattern": [
+      {
+        "atMs": 0,
+        "durationMs": 100,
+        "intensity": 0.35,
+        "sharpness": 0.7
+      }
+    ],
+    "sound": {
+      "file": "game.countdown.wav",
+      "sha256": "9000250d13cc3bd482e9ff46c3ec14f0ef08582c5eeea943ebe50e8e06156dc5",
+      "maxBytes": 5324,
+      "mime": "audio/wav"
+    },
+    "fallback": "ui.tap"
+  },
+  "game.ready": {
+    "pattern": [
+      {
+        "atMs": 0,
+        "durationMs": 100,
+        "intensity": 0.35,
+        "sharpness": 0.7
+      }
+    ],
+    "sound": {
+      "file": "game.ready.wav",
+      "sha256": "afe1d4c3a02a5eae05352f312a850507af16114325ea013941cce4562a7a7f4b",
+      "maxBytes": 15404,
+      "mime": "audio/wav"
+    },
+    "fallback": "ui.tap"
+  },
+  "game.warning": {
+    "pattern": [
+      {
+        "atMs": 0,
+        "durationMs": 100,
+        "intensity": 0.35,
+        "sharpness": 0.7
+      },
+      {
+        "atMs": 170,
+        "durationMs": 70,
+        "intensity": 0.4,
+        "sharpness": 0.3
+      }
+    ],
+    "sound": {
+      "file": "game.warning.wav",
+      "sha256": "6ff5f1f7bfbe997e686fdad81aa6ea2fa183cdafe0e860420d40a6b7379344c2",
+      "maxBytes": 10604,
+      "mime": "audio/wav"
+    },
+    "fallback": "ui.tap"
+  },
+  "game.win": {
+    "pattern": [
+      {
+        "atMs": 0,
+        "durationMs": 100,
+        "intensity": 0.35,
+        "sharpness": 0.7
+      },
+      {
+        "atMs": 170,
+        "durationMs": 70,
+        "intensity": 0.4,
+        "sharpness": 0.3
+      }
+    ],
+    "sound": {
+      "file": "game.win.wav",
+      "sha256": "9103234115d6fc793b0765625ca9a2194013e2b6738a05a0f4d9a7e26eaf5648",
+      "maxBytes": 31724,
+      "mime": "audio/wav"
+    },
+    "fallback": "ui.tap"
+  },
+  "game.lose": {
+    "pattern": [
+      {
+        "atMs": 0,
+        "durationMs": 100,
+        "intensity": 0.35,
+        "sharpness": 0.7
+      }
+    ],
+    "sound": {
+      "file": "game.lose.wav",
+      "sha256": "9dda900a8186f5f6d6404ed58df681d7fcfa621cf31e254d2fe5b6379d1318dc",
+      "maxBytes": 28844,
+      "mime": "audio/wav"
+    },
+    "fallback": "ui.tap"
+  },
+  "game.heartbeat": {
+    "pattern": [
+      {
+        "atMs": 0,
+        "durationMs": 100,
+        "intensity": 0.35,
+        "sharpness": 0.7
+      },
+      {
+        "atMs": 170,
+        "durationMs": 70,
+        "intensity": 0.4,
+        "sharpness": 0.3
+      }
+    ],
+    "sound": {
+      "file": "game.heartbeat.wav",
+      "sha256": "cfc4e2aebde9d418fed77cc27bc51cb6a5e533b6ff7e50303c1bb117d014aa85",
+      "maxBytes": 11564,
+      "mime": "audio/wav"
+    },
+    "fallback": "ui.tap"
+  },
+  "game.charge": {
+    "pattern": [
+      {
+        "atMs": 0,
+        "durationMs": 100,
+        "intensity": 0.35,
+        "sharpness": 0.7
+      }
+    ],
+    "sound": {
+      "file": "game.charge.wav",
+      "sha256": "b34f2f4b1e6f832050afae500654906e3f8223fc130c15d69141d040463e1d6b",
+      "maxBytes": 21644,
+      "mime": "audio/wav"
+    },
+    "fallback": "ui.tap"
+  },
+  "game.dial": {
+    "pattern": [
+      {
+        "atMs": 0,
+        "durationMs": 25,
+        "intensity": 0.35,
+        "sharpness": 0.7
+      }
+    ],
+    "sound": {
+      "file": "game.dial.wav",
+      "sha256": "f48cf36eeafe8d8e9cf4564ac72291f522b3c2f087b271b6bf4dce204628b6fe",
+      "maxBytes": 1244,
+      "mime": "audio/wav"
+    },
+    "fallback": "ui.tap"
+  },
+  "game.unlock": {
+    "pattern": [
+      {
+        "atMs": 0,
+        "durationMs": 100,
+        "intensity": 0.35,
+        "sharpness": 0.7
+      }
+    ],
+    "sound": {
+      "file": "game.unlock.wav",
+      "sha256": "eafb4cded707791f9869be190fba128e3456b0010aec3fad873c859906bd686f",
+      "maxBytes": 13484,
+      "mime": "audio/wav"
+    },
+    "fallback": "ui.tap"
+  }
+}

@@ -1,0 +1,66 @@
+// The settings of a phone's page, as picture tiles: What games see, Layout, Shape, Button
+// letters, Trigger position, Hand, then the sliders and the sounds. Some belong to the profile
+// (they travel with it), the rest are the phone's own; here they are one list.
+import {pictureChoices,paintLetterTile,paintKeysTile,keyboardChoices} from './picture-choices.mjs';
+import {SHAPES,GAME_TYPES,TYPE_NAMES,typeOf,retype,usesPad} from './preset-model.mjs';
+import {phoneParts,partPickers,partsNote,partNote} from './parts-studio.mjs';
+const el=(tag,props={},...children)=>{const n=Object.assign(document.createElement(tag),props);n.append(...children.filter(v=>v!=null));return n;};
+const field=(title,input,id)=>{const f=el('div',{className:'inspector-field'},el('span',{textContent:title}),input);f.dataset.helpOption=id;return f;};
+// The phone's own rows, in the order the page shows them. Rows a phone does not report are left out.
+const STRUCTURE=['layout','labels','triggers','remote-hand','remote-buttons','remote-stick'];
+const FEEL=['button-sound','sound-pack','button-haptics','game-rumble','game-sounds','effects','pixel-fx','controller-color','controller-colour','lcd-color','lcd-colour'];
+/**
+ * `look` holds the phone's own fields by id (built by the look studio); `profile` and `save`
+ * are given for a controller, whose profile also carries what games see, the shape and the feel.
+ */
+export function pageSettings({host,phone,look,profile=null,save=null,backend={},stops=[],preview=null,setPhone=null}){
+ const commit=edit=>Promise.resolve(save(edit)).catch(()=>{});
+ const phoneValue=id=>phone.settings?.find(row=>row.id===id)?.value;
+ const structure=el('div',{className:'settings-group settings-structure'}),feel=el('div',{className:'settings-group settings-feel'});
+ if(profile){
+  // What games see: the family whose letters or shapes the game shows, or no controller at all
+  // (the phone then only presses keys and uses the mouse).
+  const type=typeOf(profile),types=el('div',{className:'types',role:'radiogroup',ariaLabel:'What games see'});types.dataset.choice='controller-type';
+  for(const id of GAME_TYPES){const on=type===id,b=el('button',{type:'button',className:'type-tile'+(on?' on':''),tabIndex:on?0:-1,onclick:()=>on||commit(c=>{const next=retype(c,id);c.buttons=next.buttons;c.dpad=next.dpad;c.sticks=next.sticks;if(next.extras)c.extras=next.extras;else delete c.extras;if(next.type)c.type=next.type;else delete c.type;})});b.dataset.type=id;b.dataset.focusKey='type:'+id;b.setAttribute('role','radio');b.setAttribute('aria-checked',String(on));const art=el('span',{className:'choice-art'});if(id==='none')paintKeysTile(art);else paintLetterTile(art,id==='nintendo'?'classic':id==='playstation'?'playstation':'standard');b.append(art,el('b',{textContent:TYPE_NAMES[id]}));types.append(b);}
+  keyboardChoices(types);
+  const seen=backend.os==='macOS'?'Games see a PlayStation controller on this Mac.':backend.os==='Windows'?'Games see an Xbox controller on this PC.':'Games see a standard gamepad.';
+  const games=field('What games see',types,'controller-type');games.append(el('small',{className:'inspector-note',textContent:type==='none'?'Games see no controller. This phone only presses the keys and uses the mouse you choose on the picture above; a button with nothing chosen does nothing.':(usesPad(profile)?seen:'Nothing in this profile sends a gamepad button yet, so games see no controller for it.')+' This choice sets the letters or shapes on the buttons, to match what your game shows. No controller is for games that should only get keys and the mouse.'}));
+  structure.append(games);
+ }
+ if(look.has('layout'))structure.append(look.get('layout'));
+ if(profile){
+  // Build your own: a part for each side and the keys on top, saved in the profile. The picture
+  // shows the choice at once; the phone follows when the profile is saved.
+  const built=phoneParts(phone,profile),layoutField=look.get('layout');
+  if(profile.parts&&layoutField){
+   for(const tile of layoutField.querySelectorAll('[role=radio]')){tile.classList.remove('on');tile.setAttribute('aria-checked','false');}
+   layoutField.append(partNote('Your own: the left side, right side and shoulders below.'));
+  }
+  // Said at the choice itself: a phone whose app cannot draw parts keeps a standard layout.
+  const cannot=!!phone.settings?.length&&!built.knows,line=partsNote(phone,built.current,built.knows);
+  if(cannot){const warn=partNote('This phone’s app cannot draw a controller you build yet, so the choices below change nothing on it. It shows the nearest built-in layout until it is updated, and every button still sends what the table says. Update Controller+ on the phone.');warn.classList.add('warn');warn.setAttribute('role','status');structure.append(warn);}
+  // Choosing a part is choosing to build: a phone that was keeping a layout of its own follows the computer again.
+  for(const [key,title,tiles]of partPickers({current:built.current,stops,change:next=>{preview?.({parts:next});if(built.knows&&!built.follows)setPhone?.('layout','auto');return commit(c=>{c.parts={...next,...(c.parts?.names?{names:c.parts.names}:{}),...(c.parts?.colors?{colors:c.parts.colors}:{})};});}})){
+   const f=field(title,tiles,'part-'+key);f.classList.add('parts-field');structure.append(f);tiles.sync?.();
+  }
+  // Said at the choice: a phone whose app is from before two parts on a side shows a standard layout for them.
+  if(line&&!cannot){const said=partNote(line);if(line.includes('cannot draw two parts')){said.classList.add('warn');said.setAttribute('role','status');}structure.append(said);}
+ }
+ if(profile){
+  const shape=pictureChoices({id:'shape',title:'Shape',options:SHAPES,value:profile.shape||phoneValue('mode')||'gamepad',change:v=>commit(c=>{c.shape=v;})});
+  stops.push(shape.dispose);structure.append(field('Shape',shape,'shape'));
+ }
+ for(const id of STRUCTURE.slice(1))if(look.has(id))structure.append(look.get(id));
+ if(profile){
+  // One dead zone for both sticks here; each stick has its own in its editor.
+  const zone=Math.max(...profile.sticks.map(s=>s.deadzone||0)),range=el('input',{type:'range',min:0,max:.4,step:.01,value:zone}),out=el('output',{textContent:Math.round(zone*100)+'%'});range.setAttribute('aria-label','Stick dead zone');range.dataset.focusKey='deadzone';
+  range.oninput=()=>out.textContent=Math.round(range.value*100)+'%';range.onchange=()=>commit(c=>{const v=Number(range.value);for(const s of c.sticks){if(v)s.deadzone=v;else delete s.deadzone;}});
+  feel.append(field('Stick dead zone',el('span',{className:'range-line'},range,out),'deadzone'));
+  const current=profile.triggerFeel||'linear',feels=el('div',{className:'feel-choices',role:'radiogroup',ariaLabel:'Trigger feel'});
+  for(const [id,name]of [['linear','Even response'],['soft','Soft'],['firm','Firm']]){const on=current===id,b=el('button',{type:'button',className:'chip-btn feel-choice'+(on?' on':''),textContent:name,tabIndex:on?0:-1,onclick:()=>on||commit(c=>{if(id==='linear')delete c.triggerFeel;else c.triggerFeel=id;})});b.dataset.feel=id;b.dataset.focusKey='feel:'+id;b.setAttribute('role','radio');b.setAttribute('aria-checked',String(on));feels.append(b);}
+  feel.append(field('Trigger feel',feels,'trigger-feel'));
+ }
+ for(const id of FEEL)if(look.has(id))feel.append(look.get(id));
+ host.append(structure,feel);
+ if(!phone.settings?.length)host.append(el('p',{className:'settings-note',textContent:phone.connected?'This phone has not sent its own settings. Open the Controller+ app on it to change its layout, letters and sounds from here.':'Its layout, letters and sounds can be changed when this phone is here.'}));
+}

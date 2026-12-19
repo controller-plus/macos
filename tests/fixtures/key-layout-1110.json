@@ -1,0 +1,105 @@
+{
+  "version": 1,
+  "presets": [
+    {
+      "id": "wasd",
+      "name": "WASD",
+      "base": "wasd",
+      "kind": "keys",
+      "dpad": [
+        {
+          "type": "key",
+          "code": "KeyW"
+        },
+        {
+          "type": "key",
+          "code": "KeyS"
+        },
+        {
+          "type": "key",
+          "code": "KeyA"
+        },
+        {
+          "type": "key",
+          "code": "KeyD"
+        }
+      ],
+      "buttons": [
+        {
+          "type": "key",
+          "code": "Space"
+        },
+        {
+          "type": "key",
+          "code": "KeyE"
+        },
+        {
+          "type": "key",
+          "code": "KeyR"
+        },
+        {
+          "type": "key",
+          "code": "KeyF"
+        },
+        {
+          "type": "key",
+          "code": "KeyQ"
+        },
+        {
+          "type": "key",
+          "code": "ShiftLeft"
+        },
+        {
+          "type": "mouse",
+          "button": 1
+        },
+        {
+          "type": "mouse",
+          "button": 0
+        },
+        {
+          "type": "key",
+          "code": "Tab"
+        },
+        {
+          "type": "key",
+          "code": "Escape"
+        },
+        null,
+        null
+      ],
+      "sticks": [
+        {
+          "mode": "keys",
+          "directions": [
+            {
+              "type": "key",
+              "code": "KeyW"
+            },
+            {
+              "type": "key",
+              "code": "KeyS"
+            },
+            {
+              "type": "key",
+              "code": "KeyA"
+            },
+            {
+              "type": "key",
+              "code": "KeyD"
+            }
+          ]
+        },
+        {
+          "mode": "mouse",
+          "directions": [
+            null,
+            null,
+            null,
+            null
+          ]
+        }
+      ]
+    }
+  ]
+}
