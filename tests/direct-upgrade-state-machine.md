@@ -1,7 +1,6 @@
 # Connection ownership
 
-This is the desktop input contract. Phone transitions are documented in
-[Android](../../android/CONNECTION.md) and [iOS](../../ios/CONNECTION.md).
+This is the desktop input contract. Each phone app documents its transitions in its own CONNECTION.md. See [the Mac companion reference](../docs/reference.md) for setup and supported input.
 
 | State | Event | Result |
 | --- | --- | --- |
