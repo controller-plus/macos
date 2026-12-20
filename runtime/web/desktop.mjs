@@ -378,7 +378,7 @@ $('phone-link').addEventListener('click',()=>track('feature_use',{area:'phones',
 async function showCode(){$('room-code').textContent=joinCode?joinCode.code||'SCAN THE QR':away?'ANYWHERE':room;
  // Typing the code is the way in for a phone whose camera cannot scan: said only while there is a code to type.
  $('code-hint').hidden=!joinCode?.code;$('reach-line').textContent=away?'This code works from any network.':'Your phone needs to be on the same Wi-Fi as this computer.';
- const key=away?awayLink:localLink;if(key===qrKey)return;qrKey=key;$('away').textContent=away?'Show the Wi-Fi code':'Phone on another network?';try{const svg=await(await request('/api/qr'+(away?'?away=1':''))).text(),blob=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));$('qr').dataset.squares=svg.match(/viewBox="0 0 (\d+) /)?.[1]||'';$('qr').src=blob;if(qrBlob)URL.revokeObjectURL(qrBlob);qrBlob=blob;}catch(e){$('error').textContent=e.message;}}
+ const key=JSON.stringify([away,away?awayLink:localLink,joinCode?.registered?joinCode.code:null]);if(key===qrKey)return;qrKey=key;$('away').textContent=away?'Show the Wi-Fi code':'Phone on another network?';try{const svg=await(await request('/api/qr'+(away?'?away=1':''))).text();if(qrKey!==key)return;const blob=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));$('qr').dataset.squares=svg.match(/viewBox="0 0 (\d+) /)?.[1]||'';$('qr').src=blob;if(qrBlob)URL.revokeObjectURL(qrBlob);qrBlob=blob;}catch(e){$('error').textContent=e.message;}}
 // hello@controller.plus works before the studio connects, so it is wired first.
 mountContact();
 for(const label of ['A','B','X','Y','L','R','L2','R2','SEL','START','L3','R3','↑','↓','←','→'])$('buttons').append(el('span',{textContent:label}));

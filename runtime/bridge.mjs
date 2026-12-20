@@ -23,6 +23,7 @@ import {
   manifest as makeManifest,
 } from "./sdk/src/protocol.mjs";
 import { NEUTRAL, deadzone } from "./sdk/src/controls.mjs";
+import { cameraLink } from "./camera-link.mjs";
 import { validateFeedback, KIND, decodeInput, decodePing, encodePong, frameKind, seqNewer } from "./sdk/src/host-tools.mjs";
 import { installXboxDriver } from "./windows-driver.mjs";
 import { createPresetStore, presetOutput, createStickTaps } from "./presets.mjs";
@@ -2338,7 +2339,10 @@ export function createCompanion({
         if (await deckAPI(req, res, url)) return;
         if (url.pathname === "/api/qr" && req.method === "GET") {
           // ?away=1: the relay link alone, for a phone browser on another network.
-          const link = url.searchParams.get("away") === "1" ? remoteCtl?.status().joinURL : qrLink();
+          const away = url.searchParams.get("away") === "1";
+          const original = away ? remoteCtl?.status().joinURL : qrLink();
+          // Only the picture changes. Typed codes continue to resolve to the direct link.
+          const link = cameraLink(original, joinCodeCtl?.status(), away);
           if (!link) return json(res, 404, { error: "not_available" });
           const svg = await QRCode.toString(link, {
             type: "svg",
