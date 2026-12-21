@@ -38,7 +38,7 @@ Personal builds start with usage reporting off. [Full build instructions](docs/b
 
 ## Contribute
 
-We welcome bug reports and ideas. Include the app version, your device and what you expected to happen. Read the [contribution rules](CONTRIBUTING.md) before working on a patch. Acceptance of outside code is on hold while the contributor terms are under review.
+We welcome bug reports and ideas. Include the app version, your device and what you expected to happen. By submitting a pull request, you agree to the [contributor license](CONTRIBUTING.md). You keep ownership and allow All Blue LLC to use and relicense your contribution commercially.
 
 [Report a security issue privately](SECURITY.md) · [Email support](mailto:hello@controller.plus)
 

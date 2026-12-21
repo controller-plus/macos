@@ -1,7 +1,7 @@
 {
   "name": "universal-controller-macos",
   "public_intended": true,
-  "visibility": "local-only until publication is requested",
-  "license_status": "PolyForm-Noncommercial-1.0.0 as committed in LICENSE.md; source-available; publication review pending",
-  "contribution_terms": "proposed in CONTRIBUTING.md; not in effect; no outside contributions accepted"
+  "visibility": "public",
+  "license_status": "PolyForm-Noncommercial-1.0.0 as committed in LICENSE.md, source-available",
+  "contribution_terms": "Contributor License 1.0 in CONTRIBUTING.md applies when a pull request is submitted, effective 2026-12-21."
 }

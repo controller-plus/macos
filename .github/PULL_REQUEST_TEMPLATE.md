@@ -1,15 +1,13 @@
-## What changes for the player or developer?
+**By submitting this pull request, you agree to the [Controller+ Contributor License 1.0](https://github.com/controller-plus/macos/blob/v1.17.1/CONTRIBUTING.md#contributor-license-10).** You keep ownership and give All Blue LLC permission to use, modify and relicense your contribution commercially, including in paid and proprietary products.
 
-Link the issue, if there is one. Keep one fix or feature per pull request.
+## What changed?
 
-## How can we try it?
+Describe the fix or feature. Link an issue if relevant.
 
-Include the platform, version, steps and expected result. Say which tests you ran and which devices you tried.
+## How did you test it?
 
-## Before opening this pull request
+Include the platform, version and results. Leave out personal data, keys, room codes and QR links. Report security concerns [privately](https://github.com/controller-plus/macos/blob/main/SECURITY.md).
 
-- [ ] I read the current contribution terms in CONTRIBUTING.md.
-- [ ] I can share every file in this change and have credited any third-party work.
-- [ ] I checked the diff and any screenshots for personal data, keys, room codes and QR links.
+## Third-party material, if any
 
-Please report security problems privately using SECURITY.md.
+List the source, license and required credits. Only submit work you have permission to contribute.

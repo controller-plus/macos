@@ -1,32 +1,25 @@
 # Contributing
 
-Bug reports, fixes, translations and design improvements are welcome. Keep each change focused, explain it briefly and name the check you ran. Never include credentials, signing material, tokens, production configuration or player data. Report security problems privately as described in [SECURITY.md](SECURITY.md), not in a public issue or pull request.
+Bug reports, fixes, translations and design improvements are welcome. Keep each change focused, explain it briefly and name the check you ran. Never include credentials, signing material, tokens, production configuration or player data. Use [SECURITY.md](SECURITY.md) to report security concerns privately.
 
-## Licenses
+## Contributor license 1.0
+
+**By submitting a pull request to this repository, you agree to this license.** It covers the original work you submit in that pull request, including later revisions you submit to it. Bug reports, suggestions and questions require no agreement.
+
+**You keep ownership.** You can use and license your work elsewhere. All Blue LLC will credit accepted contributions in the repository by GitHub handle unless you prefer otherwise.
+
+**Commercial use.** You grant All Blue LLC a worldwide, nonexclusive, royalty-free copyright license to use, copy, modify, combine, publish, display, perform, distribute, sublicense and relicense your contribution. This includes commercial use in paid and proprietary products, including the Controller+ apps, SDK, examples and their derivatives.
+
+**Patents.** You also grant All Blue LLC and recipients of its releases a worldwide, nonexclusive, royalty-free patent license to make, have made, use, sell, offer for sale and import the contribution as part of those Controller+ products. This covers only claims you can license that the contribution necessarily infringes, alone or in combination with the project in this repository as it stood when you submitted the work.
+
+Both grants are perpetual and irrevocable to the extent permitted by law.
+
+**Permission to contribute.** You confirm you can grant these rights. If an employer, client or coauthor owns any of the work, you grant these rights on their behalf and confirm you have authority to do so. Identify third-party material, sources, licenses and required notices in the pull request. Third-party material keeps its own terms. Apart from these assurances, you provide your work as is, without warranty.
+
+This license applies to pull requests opened from its publication on 21 December 2026. The version in effect when you open the pull request applies to it. The repository license continues to govern use of the public source.
+
+## Using the public source
 
 The app code is source-available under PolyForm Noncommercial 1.0.0 ([LICENSE.md](LICENSE.md)). You may build and modify it for personal noncommercial use. Commercial use or commercial redistribution of the app needs separate permission. This is not an OSI open-source license. Third-party components keep their own licenses.
 
 The Controller+ SDK is a separate project under the Controller+ SDK Integration License from All Blue LLC. That license lets games, including commercial games, integrate the SDK. It gives no commercial rights to this app. Where a copy of the SDK is included here, its own LICENSE.md applies to those files.
-
-## Contribution terms (proposed, not in effect)
-
-No outside code or content is accepted yet. The terms below are a proposal. They take effect only after the project owner reviews and approves them, and even then each contribution is merged only after the owner approves its grant. Until then a pull request is not accepted, whatever its review state. This text is not legal advice and has not been legally approved.
-
-If approved, the following terms will apply to contributions you offer to All Blue LLC.
-
-1. You keep ownership of your contribution.
-2. You grant All Blue LLC a perpetual, worldwide, nonexclusive, royalty-free and irrevocable license to use, copy, modify, incorporate into other works, publish, distribute, sublicense and relicense your contribution, for commercial and noncommercial purposes. This includes the official apps, this project's public source license and any later license.
-3. You confirm that you created the contribution or otherwise have the right and authority to grant this license, and that anyone else with rights in it (for example an employer) has agreed.
-4. You list in the pull request any third-party code, assets or text in the contribution, with its source and license.
-5. The contribution contains no secrets, credentials or personal data.
-6. Apart from these confirmations, you give the contribution as is, without warranty.
-
-## How to agree
-
-Once the terms are in effect, add this statement to your pull request description, with your name:
-
-```
-I agree to the Controller+ contribution terms in CONTRIBUTING.md at commit <commit> for this pull request. Name: <your name>
-```
-
-The maintainer keeps that statement, the pull request link and the merged commit IDs together, in the merge commit message or a record linked from it, so the grant stays with the commit and its diff. A pull request without the statement, or one changed after it without restating it, is not merged.
