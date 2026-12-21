@@ -1,5 +1,5 @@
 import { BUTTONS, NEUTRAL, CLASSIC_LABELS } from "../src/controls.mjs";
-import { padLayout, padViewport, padPoint, padTargets, dpadTargets, hitPad, dpadDirections, menuDirections, stickVector, padScreenFit, padSilhouette, bodyPath } from "./gamepad-layout.mjs";
+import { padLayout, padViewport, padPoint, padTargets, dpadTargets, hitPad, dpadDirections, menuDirections, touchStickVector, padScreenFit, padSilhouette, bodyPath } from "./gamepad-layout.mjs";
 import { controlName, PART_NAMES } from "./gamepad-parts.mjs";
 import { padTheme, paintPlastic, paintShellDetails, paintFinish, paintShoulders, paintControls, paintLCD, paintEffects, paintCaptions } from "./gamepad-paint.mjs";
 import { paintBodyGlow, bodyGlowColor, bodyGlowDensity, seeThroughBody } from "./body-glow.mjs";
@@ -144,7 +144,7 @@ export function createGamepad({ element, complete = false, twoButtons = false, a
         for (const i of consoleMode ? menuDirections(dirs, source) : dirs) if (t.sends === "stick.right") push(i); else next.buttons[i] = 1;
       }
       else if (t.kind === "stick") {
-        const i = t.id === "stick.left" ? 0 : 2, v = source.vector || stickVector(point, t.center, t.travel ?? l.well - l.cap * .92);
+        const i = t.id === "stick.left" ? 0 : 2, v = source.vector || touchStickVector(point, t.center, t.radius ?? l.well);
         next.axes[i] += v[0]; next.axes[i+1] += v[1];
       } else if (partDirections.has(t.id)) { const d = partDirections.get(t.id); if (d.stick) push(d.button); else next.buttons[d.button] = 1; }
       else if (extraIds.has(t.id)) held.add(t.id);
@@ -305,7 +305,7 @@ export function createGamepad({ element, complete = false, twoButtons = false, a
       const vector = p => testViewportPoint(p, bounds, turn).map((v, i) => v - origin[i]), all = padTargets(l);
       return access.flatMap(([node, id]) => {
         const r = node.getBoundingClientRect(), stick = id === "stick.left" || id === "stick.right", target = stick ? all.find(t => t.id === id) : null;
-        const radius = (target?.travel ?? l.well - l.cap * .92) * viewport.scale, press = target ? pressOf(target) : null;
+        const radius = (target?.radius ?? l.well) * viewport.scale, press = target ? pressOf(target) : null;
         const control={ id, kind: stick ? "stick" : id === "options" ? "menu" : "button", label: node.getAttribute("aria-label"),
           rect: [r.left, r.top, r.width, r.height], center: [r.left + r.width / 2, r.top + r.height / 2],
           ...(stick ? { drag: { x: vector([radius, 0]), y: vector([0, radius]) } } : {}) };

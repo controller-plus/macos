@@ -1,5 +1,9 @@
 # Unreleased
 
+## 1.17.2 (2026-12-22)
+
+When a phone opens the controller in a browser, both sticks use the full circle. Smaller pushes give finer control. Repeated short game impacts have a cooldown and vibration can stop immediately.
+
 - 1.17.0: two parts on one side of a controller you build. Under **Left side** and **Right side** there is now a **second part**: a stick or a D-pad under the buttons (nine buttons with a stick, six with a D-pad), a D-pad under a stick, or a stick under a D-pad. The second part sits lower and further in, where a two-stick gamepad has its second stick, and a stick that shares its side also clicks. Choosing another first part keeps what is under it. Stick over D-pad and Stick with four buttons are now made this way (Stick, then D-pad; Four buttons, then Stick) and saved profiles that have them are unchanged. A phone whose app is from before this shows the nearest built-in layout for such a controller, and the page says so at the choice. Needs Controller+ 1.16 on the phone.
 
 - 1.16.1: building your own controller. Choosing a part for one side and then for the other keeps both: the second choice used to start from what was saved when the page was drawn, so it silently undid the first while both tiles looked chosen. Choosing a part makes a phone that kept a layout of its own follow the computer again. When a phone's app cannot draw a built controller, the page says so right above the choices. On the picture, the tags of a six or a nine sit under their own buttons instead of scattering around the block with crossing lines.

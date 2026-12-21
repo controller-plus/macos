@@ -128,6 +128,7 @@ export class FeedbackPlayer {
     this.active = true;
     this.tokens = 20;
     this.last = performance.now();
+    this.impactUntil = this.impactPower = 0;
     this.catalogAt = -Infinity;
     try {
       const saved = JSON.parse(
@@ -181,7 +182,10 @@ export class FeedbackPlayer {
         } catch {}
       this.voices.clear();
     }
-    if (channel !== "sound") navigator.vibrate?.(0);
+    if (channel !== "sound") {
+      this.impactUntil = this.impactPower = 0;
+      navigator.vibrate?.(0);
+    }
   }
   cancelDownloads() {
     this.catalogGeneration++;
@@ -384,12 +388,28 @@ export class FeedbackPlayer {
     const now = performance.now();
     this.tokens = Math.min(20, this.tokens + (now - this.last) * 0.01);
     this.last = now;
+    if (f.mode === "rumble" && (!f.durationMs || !Math.max(f.low,f.high))) {
+      this.stop("vibration");
+      if (f.id) this.result({id:f.id, status:"played"});
+      return;
+    }
     if (this.tokens < 1) {
       if (f.id) this.result({ id: f.id, status: "rate_limited" });
       return;
     }
     this.tokens--;
     if (f.mode === "rumble") {
+      const power = Math.max(f.low,f.high);
+      if (f.durationMs < 250) {
+        if (now < this.impactUntil && power <= this.impactPower + .02) {
+          this.impactUntil=Math.max(this.impactUntil,now+80);
+          this.tokens++;
+          if (f.id) this.result({ id:f.id, status:"rate_limited" });
+          return;
+        }
+        this.impactUntil=now+f.durationMs+35;
+        this.impactPower=power;
+      } else this.impactUntil=this.impactPower=0;
       navigator.vibrate?.(0);
       const supported = this.vibration([
         {

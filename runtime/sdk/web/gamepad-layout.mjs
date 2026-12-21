@@ -456,6 +456,17 @@ export function menuDirections(dirs, source) {
   return source.vertical ? dirs.filter((d) => d !== 14 && d !== 15) : dirs;
 }
 
+// Touch input uses the whole well. Painted cap travel varies by layout.
+// Match iOS and Android, including the quiet center and outer margin.
+export function touchStickVector(point, center, radius) {
+  const dx = point[0] - center[0], dy = point[1] - center[1];
+  const length = Math.hypot(dx, dy);
+  if (!Number.isFinite(radius) || radius <= 0 || !Number.isFinite(length) || length <= radius * .04) return [0, 0];
+  const t = Math.min(1, (length / radius - .04) / .92);
+  const gain = t * (.8 + .2 * t) / length;
+  return [dx * gain, dy * gain];
+}
+
 export function stickVector(point, center, travel) {
   const x = (point[0] - center[0]) / travel, y = (point[1] - center[1]) / travel;
   const length = Math.max(1, Math.hypot(x, y));
