@@ -17,7 +17,7 @@ import { RELAY_SOCKET_PATH, sharedRelayDirectory } from "../src/relays.mjs";
 import { SHAPE_LABELS, shapeLabels, labelSet, spokenLabel } from "./face-shapes.mjs";
 import { privateSurface, PRIVATE_VIEW_KINDS } from "./private-views.mjs";
 import { dashTargets } from "./surface-layout.mjs";
-import { createSurface } from "./surfaces.mjs";
+import { createSurface, padTilt, usableGravity, gravityFromOrientation } from "./surfaces.mjs";
 import { gamepadInstruments } from "./surface-layout.mjs";
 import { createSurfaceView, testViewportPoint, testViewportRect } from "./surface.mjs";
 import { isSurfaceRelease } from "./trackpad-gesture.mjs";
@@ -89,7 +89,11 @@ function warnGameFeedback(channels, view = latestView) {
   statusUI.setMessage(feedbackWarningText, 3500);
 }
 // The player's button sound and haptics, on every press, anywhere on the page.
-const pressFeedback = createPressFeedback({ read: (k) => storeRead("localStorage", k), write: (k, v) => storeWrite("localStorage", k, v) });
+const pressFeedback = createPressFeedback({
+  vibrate: navigator.vibrate ? ms => {
+    if (!(performance.now() < feedbackPlayer?.vibratingUntil)) navigator.vibrate(ms);
+  } : null,
+  read: (k) => storeRead("localStorage", k), write: (k, v) => storeWrite("localStorage", k, v) });
 // How the gamepad looks: Auto follows the game; any other choice is the player's and wins.
 // "parts" is the player's own combination of parts (gamepad-parts.mjs). Computers that do not
 // know parts are told the nearest built-in layout instead (settingRows).
@@ -115,7 +119,7 @@ let session = null,
   cameraPending = false,
   scanFrame = null,
   tilt = false,
-  tiltBase = null,
+  tiltValue = 0,
   selectedDial = 0;
 const capabilities = [
   "input.touch",
@@ -279,11 +283,13 @@ function renderPad() {
   const own = latestState?.room?.players.find(p => p.id === session?.playerId);
   padStatus.name = own?.name || session?.playerId || "PLAYER";
   gamepad = createGamepad({
-    element: pad, complete, compact, parts, onParts: sendParts, captions: latestView?.captions || {}, twoButtons: !complete && style === "two", analog: !complete && style === "stick",
+    element: pad, feel, onTick: kind => pressFeedback.tap(kind), complete, compact, parts, onParts: sendParts, captions: latestView?.captions || {}, twoButtons: !complete && style === "two", analog: !complete && style === "stick",
     triggerStyle: storeRead("localStorage", "controller-triggers") || "inner",
     skin: skin === "classic_dual" ? "classic" : skin, theme:mixTheme(looks.look), labels, animation,
     onChange: (next, timing) => {
-      input.axes = next.axes; input.buttons = next.buttons; sendInput(false, timing);
+      input.axes = [...next.axes];
+      if (tilt && motionReceiving) input.axes[0] = tiltValue;
+      input.buttons = next.buttons; sendInput(false, timing);
     },
     onMenu: () => $("settings-button").click(),
     onDisconnect: leaveFromControl,
@@ -363,10 +369,21 @@ function showRemote() {
 }
 function hideRemote() { statusUI.setRemote(false); $("remote").hidden = true; remote?.setPaused(true); remote?.setVisible(false); statusUI.show(null,"","motion"); document.documentElement.classList.remove("playing-remote"); }
 let surfaceButtons = Array(16).fill(0);
+function readFeel() {
+  const option=(key,values,initial)=>{
+    const n=Number(storeRead("localStorage","controller-feel-"+key) ?? initial);
+    return values.includes(n) ? n : initial;
+  };
+  return { relative:option("relative",[0,1],0), tick:option("tick",[0,1],0), analog:option("analog",[0,1],0),
+    half:option("half",[30,45,67.5,90],45), zone:option("zone",[0,.02,.05,.08],.02),
+    invert:option("invert",[0,1],0), flightRange:option("flightRange",[60,40,25],40),
+    smoothing:option("smoothing",[0,1,2,3],0), trigger:option("trigger",[0,1],0) };
+}
+const feel = readFeel();
 function surfaceInput({ axes, buttons }, timing) {
   if ($("options").open || !$("entry").hidden || document.hidden) return;
   // Wheel and flight keys click and tap like the pad's (pedals and paddles count as shoulders).
-  const on = (v, i) => v > (i === 6 || i === 7 ? 0.3 : 0.5);
+  const on = (v, i) => i !== 6 && i !== 7 && v > .5;
   const fresh = buttons.flatMap((v, i) => on(v, i) && !on(surfaceButtons[i] || 0, i) ? [pressKind(i)] : []);
   surfaceButtons = [...buttons];
   if (fresh.length) pressFeedback.press(["button", "shoulder", "dpad", "small"].find((k) => fresh.includes(k)));
@@ -378,7 +395,7 @@ function surfaceInput({ axes, buttons }, timing) {
 function showSurface() {
   $("surface").hidden = false;
   if (!surface) {
-    surface = createSurface({ canvas: $("surface"), mode: controlMode, theme:mixTheme(looks.look), animation, labels, onChange: surfaceInput, onMotion: hardwareMotionChanged, onDraw: viewDrawn, onMenu: () => { pressFeedback.press("small"); $("settings-button").click(); }, onDisconnect: () => { pressFeedback.press("small"); leaveFromControl(); }, insets: safeAreaReader() });
+    surface = createSurface({ canvas: $("surface"), feel, onPress: kind => pressFeedback.press(kind), onTick: kind => pressFeedback.tap(kind), mode: controlMode, theme:mixTheme(looks.look), animation, labels, onChange: surfaceInput, onMotion: hardwareMotionChanged, onDraw: viewDrawn, onMenu: () => { pressFeedback.press("small"); $("settings-button").click(); }, onDisconnect: () => { pressFeedback.press("small"); leaveFromControl(); }, insets: safeAreaReader() });
     // A wheel or flight surface made while the page is already turned (portrait) starts turned too:
     // applyTurn only reaches renderers when the angle changes (playtest QA2-02).
     surface.setTurn(turn);
@@ -548,7 +565,7 @@ if (TEST_HOOK) window.controllerPlusTest = Object.freeze({
   menuRows(){return consoleSettings().map(row=>({title:row.title,value:row.value??null}));},
   async menuChange(title,direction=1){const row=consoleSettings().find(row=>row.title===title);if(!row?.change)throw new RangeError("No such menu row");row.change(direction);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));},
   async setSetting(id, value) {
-    if(id.startsWith("part-")){const r=settingRows().find(r=>r.id===id);if(!r?.options.some(o=>o[0]===value))throw new RangeError("Invalid part setting");applySettings({[id]:value});await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));return;}
+    if(id.startsWith("part-") || Object.values(feelIds).includes(id)){const r=settingRows().find(r=>r.id===id);if(!r?.options.some(o=>o[0]===value))throw new RangeError("Invalid controller setting");applySettings({[id]:value});await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));return;}
     if(id.startsWith("look-")){const r=settingRows().find(r=>r.id===id);if(!settingAllows(r,value))throw new RangeError("Invalid look setting");applySettings({[id]:value});await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));return;}
     const row = SETTING_CONTROLS.find(([key]) => key === id), el = row && $(row[1]);
     if (id === "tilt") {
@@ -1318,6 +1335,40 @@ for(const [id,key] of [["remote-hand","hand"],["remote-buttons","buttons"],["rem
   neutralize();remote?.refresh();
   if(key === 'hand') reportControlMode();
 });
+const feelIds = {relative:"stick-origin",tick:"stick-tick",analog:"trigger-drag",half:"wheel-turn",zone:"dead-zone",flightRange:"sensitivity",trigger:"flight-trigger",invert:"pitch",smoothing:"smoothing"};
+function feelRows(update) {
+  const rows=[];
+  const setting=(key,title,values,labels,help)=>{
+    const id=feelIds[key];
+    const code=v=>key==="relative" ? (v?"relative":"fixed") : key==="invert" ? (v?"inverted":"normal") :
+      values.length===2 ? (v?"on":"off") : String(key==="half"?v*2:v);
+    const row={id,title,help,value:code(feel[key]),options:values.map((v,i)=>[code(v),labels[i]])};
+    rows.push(row);
+    if(update && Object.hasOwn(update,id)){
+      const value=values.find(v=>code(v)===update[id]);
+      if(value===undefined || value===feel[key])return;
+      feel[key]=value;
+      storeWrite("localStorage","controller-feel-"+key,String(value));
+      surface?.configure(feel);
+    }
+  };
+  if(controlMode==="gamepad"){
+    setting("relative","Left stick",[0,1],["Fixed","Relative"],"Start near center to move from where your thumb lands.");
+    setting("tick","Center tick",[0,1],["Off","On"],"Feel a tap when you move a stick back to center.");
+    setting("analog","Trigger drag",[0,1],["Off","On"],"Hold L2 or R2 and slide down to ease off.");
+  }
+  if(controlMode==="wheel" || controlMode==="gamepad" && tilt){
+    setting("half","Wheel turn",[30,45,67.5,90],["60°","90°","135°","180°"],"Total travel from full left to full right.");
+    setting("zone","Dead zone",[0,.02,.05,.08],["Off","2%","5%","8%"],"Ignore tiny turns near straight ahead.");
+  }
+  if(controlMode==="flight"){
+    setting("invert","Pitch",[0,1],["Normal","Inverted"],"Swap climbing and diving.");
+    setting("flightRange","Sensitivity",[60,40,25],["Low","Normal","High"],"How far to tilt for a full turn.");
+    setting("trigger","Throttle R2",[0,1],["Off","On"],"Also send throttle on the right trigger.");
+  }
+  if(controlMode==="wheel"||controlMode==="flight")setting("smoothing","Smoothing",[0,1,2,3],["Off","Light","Normal","Strong"],"Steady small turns. More smoothing adds delay.");
+  return rows;
+}
 function settingRows() {
   return SETTING_CONTROLS.flatMap(([id, control, title]) => {
     const el = $(control);
@@ -1330,7 +1381,7 @@ function settingRows() {
     // that knows parts reads the three part rows after it.
     if (id === "layout") return [{ id, title, value: el.value === "parts" ? nearestLayout(effectiveParts()) : el.value, options: [...el.options].filter(o => o.value !== "parts").map((o) => [o.value, name(o)]) }, ...partRows(effectiveParts())];
     return [{ id, title, value: el.value, options: [...el.options].map((o) => [o.value, name(o)]), ...(id==="finish"?{looks:looks.saved}:{}) }];
-  }).flatMap(row=>row.id==="finish"?[row,...mixRows(looks.look)]:[row]);
+  }).flatMap(row=>row.id==="finish"?[row,...mixRows(looks.look)]:[row]).concat(feelRows());
 }
 /** A part row changed: the combination becomes the player's own, starting from what is shown. */
 function chooseParts(change) {
@@ -1374,6 +1425,7 @@ function applySettings(set) {
   }
   const sides = Object.fromEntries([["part-left", "left"], ["part-right", "right"], ["part-shoulders", "shoulders"]].filter(([id]) => typeof set[id] === "string" && settingRows().find(r => r.id === id)?.options.some(o => o[0] === set[id])).map(([id, key]) => [key, set[id]]));
   if (Object.keys(sides).length) chooseParts(sides);
+  feelRows(set);
   reportSettings();
 }
 for (const [, control] of SETTING_CONTROLS) $(control)?.addEventListener("change", reportSettings);
@@ -1459,7 +1511,7 @@ const hardwareTilt = () => (["wheel", "flight"].includes(controlMode) && surface
 const tiltOn = () => controlMode === "remote" ? !!remote?.enabled : hardwareTilt()?.state.tilt ?? tilt;
 const motionAvailable = () => globalThis.isSecureContext !== false && !!(globalThis.DeviceMotionEvent || globalThis.DeviceOrientationEvent);
 let motionPermission = typeof globalThis.DeviceOrientationEvent?.requestPermission === "function" || typeof globalThis.DeviceMotionEvent?.requestPermission === "function" ? "needs-permission" : null;
-let motionReceiving=false,motionWatchdog=0,lastMotionSent="";
+let motionReceiving=false,motionWatchdog=0,lastMotionSent="",lastPoseAt=-Infinity, gravitySign=0;
 function publishMotion(motion,force=false) {
   const key=JSON.stringify(motion);if(force||key!==lastMotionSent){lastMotionSent=key;session?.reportMotion?.(motion);}
 }
@@ -1469,7 +1521,16 @@ function reportMotionState(force=false) {
 function hardwareMotionChanged(motion) { if(["wheel","flight"].includes(controlMode))publishMotion(motion);showTilt(); }
 function motionSample() {
   motionReceiving=true;clearTimeout(motionWatchdog);reportMotionState();
-  motionWatchdog=setTimeout(()=>{motionReceiving=false;reportMotionState();},1200);
+  motionWatchdog=setTimeout(losePadTilt,1200);
+}
+function losePadTilt() {
+  clearTimeout(motionWatchdog); tiltValue=0;
+  const was = motionReceiving;
+  motionReceiving = false;
+  if (was && controlMode==="gamepad") {
+    input.axes[0]=0; delete input.motion; sendInput(true);
+  }
+  reportMotionState();
 }
 function showTilt() {
   $("motion-button").textContent = controlMode==="remote" ? tiltOn()?"Turn motion off":"Enable motion" : tiltOn() ? "Turn tilt off" : "Turn tilt on";
@@ -1493,7 +1554,7 @@ $("motion-button").addEventListener("click", async () => {
       motionPermission=null;
     }
     tilt=!tilt;motionReceiving=false;clearTimeout(motionWatchdog);
-    tiltBase = null;
+    tiltValue = 0; gravitySign=0; lastPoseAt=-Infinity;
     if(!tilt){input.axes[0]=0;delete input.motion;sendInput(true);}
   } catch {
     tilt=false;motionReceiving=false;motionPermission="denied";
@@ -1509,21 +1570,35 @@ window.addEventListener("deviceorientation", (event) => {
     !$("entry").hidden ||
     $("options").open ||
     $("connection-sheet").open ||
-    !Number.isFinite(event.gamma)
+    ![event.beta,event.gamma].every(Number.isFinite)
   )
     return;
-  if (tiltBase === null) tiltBase = event.gamma;
+  lastPoseAt=performance.now();
+  const g = gravityFromOrientation(event.beta,event.gamma);
+  if (!usableGravity(g)) return losePadTilt();
   motionSample();
-  input.axes[0] = clamp((event.gamma - tiltBase) / 30);
+  tiltValue = padTilt(g,Number(screen.orientation?.angle ?? globalThis.orientation ?? 0)+turn,feel);
+  input.axes[0] = tiltValue;
   sendInput(false,{at:inputTime(event)});
 });
 window.addEventListener("devicemotion", (event) => {
-  if (controlMode === "remote" || !tilt || document.hidden || !$("entry").hidden || $("options").open || $("connection-sheet").open)
+  if (controlMode !== "gamepad" || !tilt || document.hidden || !$("entry").hidden || $("options").open || $("connection-sheet").open)
     return;
   const a = event.accelerationIncludingGravity,
     r = event.rotationRate;
-  if (a && r && [a.x,a.y,a.z,r.alpha,r.beta,r.gamma].some(Number.isFinite)) {
+  if (a && [a.x,a.y,a.z].every(Number.isFinite) && performance.now()-lastPoseAt > 500) {
+    if (!usableGravity(a)) return losePadTilt();
+    const rotation=Number(screen.orientation?.angle ?? globalThis.orientation ?? 0)+turn;
+    const up=(90-rotation)*Math.PI/180;
+    if (!gravitySign) gravitySign=a.x*Math.cos(up)+a.y*Math.sin(up)>=0?-1:1;
+    const g={x:gravitySign*a.x,y:gravitySign*a.y,z:gravitySign*a.z};
+    tiltValue=padTilt(g,rotation,feel);
+    input.axes[0]=tiltValue;
     motionSample();
+    if (!r) sendInput(false,{at:inputTime(event)});
+  }
+  if (a && r && [a.x,a.y,a.z,r.alpha,r.beta,r.gamma].some(Number.isFinite)) {
+    if (!motionReceiving) return;
     input.motion = {
       accel: [a.x || 0, a.y || 0, a.z || 0],
       gyro: [
@@ -1764,6 +1839,7 @@ function applyTurn(isGamepad = !$("pad").hidden || !$("surface").hidden || (["su
   // lock the final logical size can equal the old one, so ResizeObserver need not fire again.
   document.documentElement.dataset.turn = String(turn);
   surface?.setTurn(turn);
+  if (tilt) { gravitySign=0; losePadTilt(); }
   gamepad?.setTurn(turn);
   surfaceSteps([()=>drawn?.setTurn(turn)]);
   neutralize?.();
@@ -1849,7 +1925,7 @@ function consoleSettings() {
     const shown=row.id.startsWith("part-")?PART_SHORT[row.value]||SHOULDER_SHORT[row.value]:row.id==="layout"&&layoutStyle==="parts"?"Your own":null;
     if(row.id === "button-haptics" && !pressFeedback.canVibrate)continue;
     if(row.id==='look-surprise'||row.id==='look-save'){rows.push({title:row.title,help:row.help,activate:()=>applySettings({[row.id]:row.value})});continue;}
-    rows.push({ title: row.id === "effects" ? row.title + " ★" : row.title, value: shown || row.options.find(o=>o[0]===row.value)?.[1] || row.value, help: settingHelp[row.id], change: direction => {
+    rows.push({ title: row.id === "effects" ? row.title + " ★" : row.title, value: shown || row.options.find(o=>o[0]===row.value)?.[1] || row.value, help: settingHelp[row.id] || row.help, change: direction => {
       const options=row.options.filter(([v])=>v!=="mix");if(row.custom)options.push(["own",row.custom==="color"?"Own colour":"Own colours"]);const i=row.id==="layout"&&layoutStyle==="parts"?-1:options.findIndex(o=>o[0]===row.value),next=options[i<0?(direction<0?options.length-1:0):(i+direction+options.length)%options.length];if(next[0]==="own")ownColours(row.id.slice(5));else applySettings({[row.id]:next[0]});
     }});
   }

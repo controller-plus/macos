@@ -3,7 +3,7 @@ import {
   AXES,
   NEUTRAL,
   clamp,
-  deadzone,
+  deadzone, physicalStick,
   fromGamepad,
 } from "./controls.mjs";
 
@@ -179,6 +179,7 @@ export class ControllerManager {
     if (!d) throw new Error("Unknown controller");
     const next = { ...d.profile, ...profile };
     if (
+      (next.axisMode !== undefined && !["paired","independent"].includes(next.axisMode)) ||
       !Number.isFinite(next.deadzone) ||
       next.deadzone < 0 ||
       next.deadzone > 0.8 ||
@@ -206,11 +207,21 @@ export class ControllerManager {
     for (const id of this.players.get(player) || []) {
       const d = this.devices.get(id);
       if (!d?.connected || this.now() - d.lastSeen > this.timeout) continue;
-      const a = d.profile.axes.map((i) =>
-        deadzone(d.input.axes[i], d.profile.deadzone),
-      );
-      for (let i = 0; i < 4; i++)
-        if (Math.abs(a[i]) > Math.abs(result.axes[i])) result.axes[i] = a[i];
+      for (const i of [0,2]) {
+        const [u,v] = d.profile.axes.slice(i,i+2);
+        const x = d.input.axes[u], y = d.input.axes[v], zone = d.profile.deadzone;
+        if (d.profile.axisMode === "independent") {
+          for (const [n,value] of [[i,deadzone(x,zone)],[i+1,deadzone(y,zone)]])
+            if (Math.abs(value)>Math.abs(result.axes[n])) result.axes[n]=value;
+          continue;
+        }
+        const [sx,sy] = d.source === "physical" && (u ^ v) === 1
+          ? physicalStick(x,y,zone) : [deadzone(x,zone),deadzone(y,zone)];
+        // An assigned device owns a whole stick. The first one keeps ties.
+        if (Math.hypot(sx,sy) > Math.hypot(result.axes[i],result.axes[i+1])) {
+          result.axes[i] = sx; result.axes[i+1] = sy;
+        }
+      }
       for (let i = 0; i < 16; i++)
         result.buttons[i] = Math.max(
           result.buttons[i],

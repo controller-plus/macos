@@ -951,6 +951,7 @@ export function createCompanion({
     p.mouseRemainder = [0, 0];
     p.scrollRemainder = [0, 0];
     p.stickTaps = createStickTaps();
+    p.stickHeld = [{},{}];
     p.doubleClickHeld = new Set();
   }
   function release(p, invalidateActions = true) {
@@ -1233,7 +1234,8 @@ export function createCompanion({
   function mappedOutput(p, preset, axes, buttons, system = true) {
     const taps = (p.stickTaps ||= createStickTaps()).update(preset, buttons, clock());
     if (taps.doubleTaps.length) p.doubleTapMonitor = taps.doubleTaps;
-    const extras = [...(p.extras || [])], output = presetOutput(preset, axes, taps.buttons, mouseAllowed(p), 0, extras);
+    const held = p.stickHeld ||= [{},{}];
+    const extras = [...(p.extras || [])], output = presetOutput(preset, axes, taps.buttons, mouseAllowed(p), 0, extras, held);
     if (system) {
       p.profileKeys = output.keys;
       p.profileRepeats = output.repeats;
@@ -1250,7 +1252,7 @@ export function createCompanion({
     };
     preset.buttons.forEach((t, i) => check(t, taps.buttons[i] > .5, "b" + i));
     preset.dpad.forEach((t, i) => check(t, buttons[i + 12] > .5, "d" + i));
-    preset.sticks.forEach((s, i) => { if (s.mode === "keys") stickKeys(axes[i*2],axes[i*2+1]).forEach((on,d) => check(s.directions[d],on,"s"+i+d)); });
+    preset.sticks.forEach((s, i) => { if (s.mode === "keys") stickKeys(axes[i*2],axes[i*2+1],held[i]).forEach((on,d) => check(s.directions[d],on,"s"+i+d)); });
     for (const id of extras) check(preset.extras?.[id], true, "x:" + id);
     p.doubleClickHeld = double;
     return { pulses, pad: output.pad };

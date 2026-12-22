@@ -438,13 +438,21 @@ export function padPoint(clientX, clientY, bounds, viewport, turn = 0) {
   return [(x - viewport.x) / viewport.scale, (y - viewport.y) / viewport.scale];
 }
 
-export function dpadDirections(point, center, arm, { fourWay = false } = {}) {
+export function dpadDirections(point, center, arm, { fourWay = false, held = null } = {}) {
   const x = (point[0] - center[0]) / arm, y = (point[1] - center[1]) / arm;
-  if (Math.hypot(x, y) < 0.2) return [];
+  if (Math.hypot(x, y) < (held?.octant != null ? .14 : .2)) {
+    if (held) held.octant = null;
+    return [];
+  }
   const angle = Math.atan2(y, x);
   // Menus use four directions: a diagonal would also press left or right, which changes a setting.
   if (fourWay) return [[15], [13], [14], [12]][(Math.round(angle / (Math.PI / 2)) + 4) % 4];
-  const octant = (Math.round(angle / (Math.PI / 4)) + 8) % 8;
+  let octant = (Math.round(angle / (Math.PI / 4)) + 8) % 8;
+  if (held) {
+    const delta = angle - held.octant * Math.PI / 4;
+    if (held.octant != null && Math.abs(Math.atan2(Math.sin(delta), Math.cos(delta))) <= 26 * Math.PI / 180) octant = held.octant;
+    held.octant = octant;
+  }
   return [[15], [15, 13], [13], [13, 14], [14], [14, 12], [12], [12, 15]][octant];
 }
 
@@ -537,7 +545,10 @@ export function padCaptionBoxes(l) {
 }
 
 export function hitPad(l, point) {
-  return padTargets(l).find(t => {
+  // START's expanded touch box must never steal a landing inside a stick well.
+  const targets = padTargets(l);
+  const stick = !l.parts && targets.find(t => t.kind === "stick" && Math.hypot(point[0]-t.center[0],point[1]-t.center[1]) <= t.radius);
+  return stick || targets.find(t => {
     let x = point[0] - t.center[0], y = point[1] - t.center[1];
     if (t.rect) {
       const [rx, ry, rw, rh] = t.rect;

@@ -67,11 +67,16 @@ export function movement(input) {
     ),
   ];
 }
+export function physicalStick(x, y, threshold) {
+  const length = Math.hypot(x,y);
+  if (!threshold) return [x,y];
+  if (length <= threshold) return [0,0];
+  const gain = deadzone(Math.min(1,length),threshold) / length;
+  return [x*gain,y*gain];
+}
 export function fromGamepad(gamepad, threshold = 0.12) {
   return {
-    axes: Array.from({ length: 4 }, (_, i) =>
-      deadzone(clamp(gamepad.axes[i] || 0), threshold),
-    ),
+    axes: [0,2].flatMap(i => physicalStick(clamp(gamepad.axes[i] || 0),clamp(gamepad.axes[i+1] || 0),threshold)),
     buttons: Array.from({ length: 16 }, (_, i) =>
       clamp(gamepad.buttons[i]?.value || 0, 0, 1),
     ),

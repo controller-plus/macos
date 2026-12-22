@@ -79,7 +79,28 @@ export function createControllerHero({host,phone,profile,backend,selected=-1,onS
   const steer=g.l.controls?.find(c=>c.kind==='dpad'&&c.sends==='stick.right');if(steer&&!hits.has(STICK+1))add(STICK+1,steer.center,g,size);
   placeLabels(g,size);
  }
- const live=()=>{for(const [i,h]of hits)h.classList.toggle('live',i>=EXTRA?lastExtras.includes(built?.table.extras.find(e=>e.index===i)?.id):i>=30?stickKeys(lastInput.axes?.[((i-30)>>2)*2]||0,lastInput.axes?.[((i-30)>>2)*2+1]||0)[(i-30)%4]:i>=STICK?Math.hypot(lastInput.axes?.[(i-STICK)*2]||0,lastInput.axes?.[(i-STICK)*2+1]||0)>.3||lastInput.buttons?.[10+i-STICK]>.5:lastInput.buttons?.[i]>.5);};
+ const held=[{},{}];
+ const readout=host.closest?.('.hero')?.querySelector('.hero-hint'), idle=readout?.textContent;
+ function levels(f){
+  if(!readout)return;
+  const fields=[];
+  for(const side of [0,1]){
+   const i=side*2,x=lastInput.axes[i],y=lastInput.axes[i+1],spec=profile.sticks[side];
+   const amt=Math.round(Math.min(1,Math.hypot(x,y))*100),name=side?'R':'L';
+   const dirs=stickKeys(x,y,held[side]);
+   if(!amt)continue;
+   if(spec.mode==='keys'){
+    const names=dirs.flatMap((on,d)=>on&&spec.directions[d]?[targetLabel(spec.directions[d],type)]:[]);
+    fields.push(name+' '+amt+'% → '+(names.join(' + ')||'–'));
+   }else if(!off && (spec.mode==='left'||spec.mode==='right')){
+    const j=spec.mode==='right'?2:0;
+    fields.push(name+' '+amt+'% → '+(spec.mode==='right'?'R':'L')+' '+Math.round(Math.min(1,Math.hypot(f.axes[j],f.axes[j+1]))*100)+'%');
+   }else fields.push(name+' '+amt+'%');
+  }
+  for(const i of [6,7])if(f.buttons[i])fields.push((i===6?'L2':'R2')+' '+Math.round(f.buttons[i]*100)+'%');
+  readout.textContent=fields.join('   ·   ')||idle;
+ }
+ const live=()=>{for(const [i,h]of hits)h.classList.toggle('live',i>=EXTRA?lastExtras.includes(built?.table.extras.find(e=>e.index===i)?.id):i>=30?stickKeys(lastInput.axes?.[((i-30)>>2)*2]||0,lastInput.axes?.[((i-30)>>2)*2+1]||0,held[(i-30)>>2])[(i-30)%4]:i>=STICK?Math.hypot(lastInput.axes?.[(i-STICK)*2]||0,lastInput.axes?.[(i-STICK)*2+1]||0)>.3||lastInput.buttons?.[10+i-STICK]>.5:lastInput.buttons?.[i]>.5);};
  function add(i,center,g,size){
   const x=(g.v.x+center[0]*g.v.scale)/size.width*100,y=(g.v.y+center[1]*g.v.scale)/size.height*100,stick=i===STICK||i===STICK+1,key=i>=30&&i<EXTRA;
   // A stick's direction key has nothing drawn of its own: its tag is the whole control.
@@ -142,7 +163,7 @@ export function createControllerHero({host,phone,profile,backend,selected=-1,onS
  return {
   /** Moves the highlight to the control being edited (a stick's tap and double tap light the stick). */
   select(i){current=i>=EXTRA?i:i>=30?(hits.has(i)?i:STICK+((i-30)>>2)):i===10||i===16?STICK:i===11||i===17?STICK+1:i;for(const [id,h]of hits){h.classList.toggle('selected',id===current);h.setAttribute('aria-pressed',String(id===current));}},
-  monitor(f){lastInput=f.raw||f;lastExtras=f.extras||[];stop.monitor({...(f.raw||f),extra:lastExtras});live();},
+  monitor(f){lastInput=f.raw||f;levels(f);lastExtras=f.extras||[];stop.monitor({...(f.raw||f),extra:lastExtras});live();},
   destroy(){stop();art.remove();},
  };
 }

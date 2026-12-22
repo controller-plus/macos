@@ -24,3 +24,13 @@ test("a half-pushed diagonal holds both keys of a stick mapped to the arrow keys
   const out = presetOutput(preset, [x, y, 0, 0], Array(16).fill(0), true);
   assert.deepEqual([...out.keys].sort(), ["ArrowRight", "ArrowUp"]);
 });
+
+test("once held, neither angular nor radial jitter restarts a key", () => {
+  const held={};
+  const sample=(deg,r)=>stickKeys(...at(deg,r),held);
+  assert.deepEqual(sample(20,.36),[false,false,false,true]);
+  assert.deepEqual(sample(24,.32),[false,false,false,true]);
+  assert.deepEqual(sample(30,.32),[true,false,false,true]);
+  assert.deepEqual(sample(23,.26),[false,false,false,false]);
+  assert.deepEqual(sample(30,.32),[false,false,false,false]);
+});

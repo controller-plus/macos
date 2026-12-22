@@ -1,5 +1,9 @@
 # Unreleased
 
+## 1.18.0 (2026-12-22)
+
+The live controller picture shows stick travel and mapped output. The keyboard profiles hold a steady direction when a thumb rocks near the edge of a diagonal. In the local browser controller, tap a stick near its center for L3 or R3, or tap and press again to hold. Wheel pedals slide up to full and down to zero. Motion loss releases steering. Remote travel now matches Gamepad, and pressing a pedal respects the vibration switch.
+
 ## 1.17.2 (2026-12-22)
 
 When a phone opens the controller in a browser, both sticks use the full circle. Smaller pushes give finer control. Repeated short game impacts have a cooldown and vibration can stop immediately.

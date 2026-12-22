@@ -4,6 +4,7 @@ import { paintBodyGlow, bodyGlowColor, bodyGlowDensity, seeThroughBody, BODY_GLO
 import { createMotionGlass } from "./remote-motion-glass.mjs";
 import { createCentreHold } from "./remote-centre-feedback.mjs";
 import { LCD_PAGE_MS } from "./lcd-text.mjs";
+import { touchStickVector } from "./gamepad-layout.mjs";
 import { NEUTRAL, clamp } from "../src/controls.mjs";
 import { remoteCentre, RemoteMotion, browserOrientation, browserMotion, multiplyQuaternion } from "../src/remote.mjs";
 import { inputTime } from "./input-time.mjs";
@@ -214,7 +215,11 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onSta
   }
   function loseSamples() {
     centreHold.reset();
-    receiving = false; sampling = "stopped"; pose = null; delete state.motion; detector.raw = null; detector.cancel(); detector.armed = false; detector.calmSince = null;
+    sampledPose = null; lastRateAt = rotatingSince = null; rotationSincePose = 0;
+    state.axes[2] = state.axes[3] = 0;
+    paintPointer();
+    receiving = false; sampling = "stopped"; pose = null; delete state.motion;
+    detector.raw = null; detector.cancel(); detector.pointer = [0,0]; detector.lastT = null; detector.armed = false; detector.calmSince = null;
     paintCentre(); emit(); report();
   }
   async function toggleMotion({ retry = false, enabled: requested } = {}) {
@@ -279,10 +284,27 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onSta
   page.onclick = () => { page.setAttribute("aria-label", glass.next()); onPress("small"); };
   menu.onclick = () => { onPress("small"); onMenu(); };
   lcd.onclick = () => { onPress("small"); onDetails(); };
+  let sampledPose = null, lastRateAt = null, rotationSincePose = 0, rotatingSince = null;
   function sample(e) {
     if (paused || !enabled || document.hidden || !pose) return;
     const motion = browserMotion(e, pose); if (!motion) return;
-    const result = detector.sample({ t: inputTime(e), orientation: pose, ...motion }); if (!result) return;
+    const t = inputTime(e);
+    const speed = Math.hypot(...motion.gyro);
+    const changed = !sampledPose || pose.some((v,i)=>Math.abs(v-sampledPose[i]) > .00001);
+    if (changed || speed < .05 || t-lastRateAt > 250 || t <= lastRateAt) {
+      rotatingSince = null;
+      rotationSincePose = 0;
+    } else {
+      rotatingSince ??= lastRateAt;
+      rotationSincePose += speed * (t-lastRateAt)/1000;
+    }
+    sampledPose = pose; lastRateAt = t;
+    // A short swing can fall between orientation samples. Only a sustained
+    // contradiction between rotation rate and pose indicates a frozen sensor.
+    if (rotatingSince != null && t-rotatingSince >= 250 && rotationSincePose > .12) {
+      loseSamples(); return;
+    }
+    const result = detector.sample({ t, orientation: pose, ...motion }); if (!result) return;
     receiving = true; sampling = "on"; clearTimeout(watchdog); watchdog = setTimeout(loseSamples, 1200);
     state.motion = result.motion; paintCentre(result.centre); [state.axes[2], state.axes[3]] = result.pointer;
     glass.sample(inputTime(e), result.motion, centreState); paintPointer(); emit(inputTime(e));
@@ -297,10 +319,9 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onSta
   window.addEventListener("devicemotion", sample, { signal: abort.signal });
   const updateTouch = (e, touch) => {
     if (touch.id === "stick.left") {
-      const r = stick.getBoundingClientRect(), radius = r.width * .32;
-      const v = [clamp((e.clientX - r.x - r.width / 2) / radius), clamp((e.clientY - r.y - r.height / 2) / radius)];
-      const len = Math.max(1, Math.hypot(...v)); state.axes[0] = v[0] / len; state.axes[1] = v[1] / len;
-      cap.style.transform = `translate(${state.axes[0] * radius}px,${state.axes[1] * radius}px)`;
+      const r = stick.getBoundingClientRect(), travel = r.width * .2;
+      [state.axes[0], state.axes[1]] = touchStickVector([e.clientX,e.clientY], [r.x+r.width/2,r.y+r.height/2], r.width/2);
+      cap.style.transform = `translate(${state.axes[0] * travel}px,${state.axes[1] * travel}px)`;
     } else if (touch.id === "remote.aim" && (!enabled || !receiving)) {
       const r = aim.getBoundingClientRect(); state.axes[2] = clamp((e.clientX - r.x) / r.width * 2 - 1); state.axes[3] = clamp((e.clientY - r.y) / r.height * 2 - 1); paintPointer();
     }
@@ -312,6 +333,7 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onSta
     const id = control.dataset.remoteControl;
     if (["calibrate", "options", "remote.view", "remote.motion"].includes(id) || control === lcd) return;
     if (id === "remote.aim" && enabled && receiving) return;
+    if ((id === "stick.left" || id === "remote.aim") && [...touches.values()].some(t=>t.id===id)) return;
     e.preventDefault(); control.setPointerCapture(e.pointerId); touches.set(e.pointerId, { id, control });
     if (id.startsWith("face.")) { state.buttons[id === "face.south" ? 0 : 1] = 1; control.classList.add("pressed"); onPress("button"); }
     updateTouch(e, touches.get(e.pointerId));
@@ -331,7 +353,7 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onSta
   }
   const resize = new ResizeObserver(layout); resize.observe(element);
   layout();
-  const neutral = () => { center.classList.remove("pressed"); clearTimeout(centerTimer); centerPointer = null; centerKey = null; centerHeld = false; touches.clear(); state.buttons.fill(0); state.axes[0] = state.axes[1] = 0; delete state.motion; centreHold.reset(); paintCentre(); cap.style.transform = ""; a.classList.remove("pressed"); b.classList.remove("pressed"); detector.cancel(); detector.armed = false; detector.calmSince = null; };
+  const neutral = () => { center.classList.remove("pressed"); clearTimeout(centerTimer); centerPointer = null; centerKey = null; centerHeld = false; touches.clear(); state.buttons.fill(0); state.axes.fill(0); delete state.motion; centreHold.reset(); paintCentre(); cap.style.transform = ""; a.classList.remove("pressed"); b.classList.remove("pressed"); detector.cancel(); detector.armed = false; detector.calmSince = null; };
   return {
     setTheme(theme,animation=false) {lookTheme=theme;lookAnimation=animation;applyLook(theme);layout();},
     get motion() { return { tilt: !available() ? "unavailable" : enabled ? "on" : permission, receiving: enabled && receiving && !paused }; },
@@ -350,7 +372,7 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onSta
     refresh() { neutral(); paintMotionState(); layout(); emit(); },
     neutral,
     setPaused(value) { if (paused === !!value) { paintMotionState(); return; } paused = !!value; if (paused) { neutral(); pose = null; detector.raw = null; receiving = false; clearTimeout(watchdog); } else { if (enabled) { clearTimeout(watchdog); sampling = "starting"; watchdog = setTimeout(loseSamples,1200); } emit(); } report(); },
-    targets() { return [...element.querySelectorAll('[data-remote-control]')].filter(e => !e.hidden).map(e => { const r = e.getBoundingClientRect(), id = e.dataset.remoteControl; return { id, kind: id === "stick.left" ? "stick" : id === "remote.aim" ? "aim" : "button", label: e.getAttribute("aria-label") || e.textContent, rect: [r.x,r.y,r.width,r.height], center: [r.x+r.width/2,r.y+r.height/2], ...(id === "stick.left" ? { drag: { x: [r.width*.32,0], y: [0,r.height*.32] } } : {}) }; }); },
+    targets() { return [...element.querySelectorAll('[data-remote-control]')].filter(e => !e.hidden).map(e => { const r = e.getBoundingClientRect(), id = e.dataset.remoteControl; return { id, kind: id === "stick.left" ? "stick" : id === "remote.aim" ? "aim" : "button", label: e.getAttribute("aria-label") || e.textContent, rect: [r.x,r.y,r.width,r.height], center: [r.x+r.width/2,r.y+r.height/2], ...(id === "stick.left" ? { drag: { x: [r.width*.5,0], y: [0,r.height*.5] } } : {}) }; }); },
     destroy() { cancelAnimationFrame(lookFrame);abort.abort(); resize.disconnect(); clearTimeout(watchdog); clearTimeout(flashTimer); clearTimeout(centerTimer); clearTimeout(noticeTimer); glass.destroy(); if (statusCard) { motion.classList.remove("remote-small"); delete motion.dataset.remoteControl; motion.onclick = originalMotionClick; statusCard.append(motion); } element.replaceChildren(); },
   };
 }

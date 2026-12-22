@@ -91,9 +91,9 @@ export function dashTargets(L) {
 
 /** The visible +/- caps turn with the rim (paintWheelRim uses these same angles).
  * Keep at least a 44 CSS-pixel touch diameter, including on a small phone. */
-export function wheelPaddles(L, steer = 0) {
+export function wheelPaddles(L, steer = 0, half = 45) {
   return [196, -16].map((degrees, i) => {
-    const angle = (degrees + steer * 45) * Math.PI / 180;
+    const angle = (degrees + steer * half) * Math.PI / 180;
     return { id: BUTTONS[4 + i], center: [L.cx + Math.cos(angle) * (L.R + 12), L.cy + Math.sin(angle) * (L.R + 12)], r: Math.max(26, 22 / L.scale) };
   });
 }

@@ -209,6 +209,7 @@ export class InputPacer {
     this.clearTimer = clearTimer;
     this.seq = 0;
     this.state = NEUTRAL();
+    this.snapshot = null;
     this.sent = null;
     this.sentKey = "";
     this.sentNeutral = true;
@@ -271,6 +272,7 @@ export class InputPacer {
     const edge = !this.sent || bytes[4] !== this.sent[4] || bytes[5] !== this.sent[5];
     const neutral = neutralState(this.state), releasing = neutral && !this.sentNeutral;
     this.sentNeutral = neutral;
+    this.snapshot = this.state;
     this.sent = bytes;
     this.sentProbe = probe;
     this.sentAt = this.stateAt;
@@ -293,7 +295,15 @@ export class InputPacer {
     if (key === this.sentKey) return false;
     const buttonsChanged = !this.sent || probe[4] !== this.sent[4] || probe[5] !== this.sent[5];
     const wait = (jitterOnly(probe, this.sentProbe) ? this.settleMs : this.minIntervalMs) - (this.now() - this.lastSentAt);
-    if (buttonsChanged || wait <= 0) {
+    // Compare with what the game last saw, not a queued sample. A lifted stick
+    // must stop even if another button remains down. Ignore tiny sign jitter.
+    const before = this.snapshot;
+    const urgent = before && (
+      [0,2].some(i => !input.axes[i] && !input.axes[i+1] && (before.axes[i] || before.axes[i+1])) ||
+      input.axes.some((v,i) => v * before.axes[i] < 0 && Math.min(Math.abs(v),Math.abs(before.axes[i])) >= .08) ||
+      [6,7].some(i => !input.buttons[i] && before.buttons[i] > 0) ||
+      (before.motion && !input.motion));
+    if (buttonsChanged || urgent || wait <= 0) {
       this.#sendNow();
       return true;
     }
@@ -319,6 +329,7 @@ export class InputPacer {
   /** Forget what was sent, so the next update goes out as new. */
   reset() {
     this.stop();
+    this.snapshot = null;
     this.sent = null;
     this.sentProbe = null;
     this.stateAt = this.sentAt = undefined;

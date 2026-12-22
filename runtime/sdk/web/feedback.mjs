@@ -6,6 +6,29 @@ import {
 } from "../src/feedback.mjs";
 import { sha256 } from "../vendor/sha256.mjs";
 
+export function vibrationSteps(pattern) {
+  const pulses = pattern
+    .filter((e) => e.intensity > 0 && e.durationMs > 0)
+    .map((e) => [e.atMs, e.atMs + Math.max(8, e.durationMs * Math.min(1, e.intensity))])
+    .sort((a, b) => a[0] - b[0]);
+  const merged = [];
+  for (const [start, end] of pulses) {
+    const last = merged.at(-1);
+    if (last && start <= last[1]) last[1] = Math.max(last[1], end);
+    else merged.push([start, end]);
+  }
+  const steps = [];
+  let at = 0;
+  for (const [start, end] of merged) {
+    steps.push(Math.round(start - at), Math.round(end - start));
+    at = end;
+  }
+  // The steps begin with a pause; navigator.vibrate's begin with a vibration.
+  if (steps[0] === 0) steps.shift();
+  else if (steps.length) steps.unshift(0);
+  return steps;
+}
+
 export class FeedbackCache {
   constructor(limit = 8 * 1024 * 1024) {
     this.limit = limit;
@@ -183,6 +206,7 @@ export class FeedbackPlayer {
       this.voices.clear();
     }
     if (channel !== "sound") {
+      this.vibratingUntil = 0;
       this.impactUntil = this.impactPower = 0;
       navigator.vibrate?.(0);
     }
@@ -305,27 +329,10 @@ export class FeedbackPlayer {
   }
   vibration(pattern) {
     if (!this.preferences.vibration || !navigator.vibrate) return false;
-    const duration = Math.ceil(
-      Math.max(0, ...pattern.map((e) => e.atMs + e.durationMs)),
-    );
-    if (!duration) return false;
-    const steps = [];
-    let state = false,
-      last = 0;
-    for (let ms = 0; ms <= duration; ms += 5) {
-      const next = pattern.some(
-        (e) => e.intensity > 0 && ms >= e.atMs && ms < e.atMs + e.durationMs,
-      );
-      if (next !== state) {
-        steps.push(ms - last);
-        last = ms;
-        state = next;
-      }
-    }
-    steps.push(duration - last);
-    if (steps[0] === 0) steps.shift();
-    else steps.unshift(0);
-    return navigator.vibrate(steps);
+    const steps = vibrationSteps(pattern);
+    if (!steps.length || !navigator.vibrate(steps)) return false;
+    this.vibratingUntil = performance.now() + steps.reduce((sum,ms)=>sum+ms,0);
+    return true;
   }
   async dispose() {
     clearTimeout(this.catalogTimer);
@@ -410,7 +417,6 @@ export class FeedbackPlayer {
         this.impactUntil=now+f.durationMs+35;
         this.impactPower=power;
       } else this.impactUntil=this.impactPower=0;
-      navigator.vibrate?.(0);
       const supported = this.vibration([
         {
           atMs: 0,

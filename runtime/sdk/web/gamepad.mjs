@@ -22,9 +22,9 @@ export function pressKind(index) { return index < 4 ? "button" : index < 8 ? "sh
  * buttons fill the ordinary input where they have a gamepad button to send, and onParts(ids)
  * reports the held ones that have none, every time that list changes.
  */
-export function createGamepad({ element, complete = false, twoButtons = false, analog = false,
+export function createGamepad({ element, feel = {}, onTick = () => {}, complete = false, twoButtons = false, analog = false,
   compact = null, parts = null, captions = {}, console: consoleMode = false, triggerStyle = "inner", paintScreen = null,
-  skin = "classic", theme: suppliedTheme = null, labels = () => CLASSIC_LABELS, animation = false, onChange = () => {}, onMenu = () => {}, onDisconnect = () => {}, onFeedback = () => {}, onPress = () => {}, onDraw = () => {}, onParts = () => {},
+  skin = "classic", theme: suppliedTheme = null, labels = () => CLASSIC_LABELS, animation = false, onChange = () => {}, onMenu = () => {}, onDisconnect = () => {}, onFeedback = () => {}, onPress = null, onDraw = () => {}, onParts = () => {},
   insets = null }) {
   let l = padLayout({ complete, twoButtons, analog, compact, parts, console: consoleMode, triggerStyle });
   // Parts: the buttons with no gamepad button of their own, and what a second D-pad's arrows send.
@@ -52,7 +52,7 @@ export function createGamepad({ element, complete = false, twoButtons = false, a
   const glow = document.createElement("canvas"); glow.className = "pad-canvas pad-glow"; glow.setAttribute("aria-hidden", "true");
   element.insertBefore(glow, canvases[1]);
   let glowKey = "";
-  const pointers = new Map(), keys = new Map(), timers = new Set(), events = new AbortController();
+  const lastTap = new Map(), pointers = new Map(), keys = new Map(), timers = new Set(), events = new AbortController();
   const media = matchMedia("(prefers-reduced-motion: reduce)");
   let viewport = padViewport(0, 0, l), dpr = 1, turn = 0, frame = 0, dead = false, paused = false, sizeKey = "";
   let input = NEUTRAL(), signature = "", dirty = true, menuDown = false, disconnectDown = false, bursts = [], status = {}, hintTimer = 0, hintCode = "";
@@ -140,16 +140,24 @@ export function createGamepad({ element, complete = false, twoButtons = false, a
       if (t.kind === "disconnect") { disconnectDown = true; continue; }
       if (t.kind === "menu") { menuDown = true; continue; }
       if (t.kind === "dpad") {
-        const dirs = dpadDirections(point, t.center || l.dpad, t.arm || l.arm, { fourWay: consoleMode });
+        const dirs = dpadDirections(point, t.center || l.dpad, t.arm || l.arm, { fourWay: consoleMode, held: source });
         for (const i of consoleMode ? menuDirections(dirs, source) : dirs) if (t.sends === "stick.right") push(i); else next.buttons[i] = 1;
       }
       else if (t.kind === "stick") {
-        const i = t.id === "stick.left" ? 0 : 2, v = source.vector || touchStickVector(point, t.center, t.radius ?? l.well);
+        const i = t.id === "stick.left" ? 0 : 2, v = source.quiet ? [0,0] : source.vector || touchStickVector(point, source.origin || t.center, t.radius ?? l.well);
+        if (feel.tick && point) {
+          if (Math.hypot(...v) > .5) source.away = true;
+          if (source.away && !v[0] && !v[1]) { source.away = false; onTick("small"); }
+        }
         next.axes[i] += v[0]; next.axes[i+1] += v[1];
       } else if (partDirections.has(t.id)) { const d = partDirections.get(t.id); if (d.stick) push(d.button); else next.buttons[d.button] = 1; }
       else if (extraIds.has(t.id)) held.add(t.id);
-      else { const i = BUTTONS.indexOf(t.sends ?? t.id); if (i >= 0) next.buttons[i] = 1; }
+      else { const i = BUTTONS.indexOf(t.sends ?? t.id); if (i >= 0) {
+        const amount = source.triggerY == null ? 1 : Math.min(1,Math.max(0,1-(point[1]-source.triggerY)/100));
+        next.buttons[i] = Math.max(next.buttons[i],amount);
+      } }
     }
+    for (const i of [12,14]) if (next.buttons[i] && next.buttons[i+1]) next.buttons[i] = next.buttons[i+1] = 0;
     next.extra = [...extraIds].filter(id => held.has(id));
     const freshExtra = next.extra.some(id => !extras.includes(id)), extraChanged = freshExtra || next.extra.length !== extras.length;
     for (const i of [0, 2]) {
@@ -158,11 +166,11 @@ export function createGamepad({ element, complete = false, twoButtons = false, a
     }
     const pressed = freshExtra || next.buttons.some((v,i) => v > .5 && input.buttons[i] <= .5);
     const released = extraChanged && !freshExtra || next.buttons.some((v,i) => v <= .5 && input.buttons[i] > .5);
-    if (pressed || released) onFeedback(pressed ? 10 : 4);
+    if ((pressed && !onPress) || (!pressed && released)) onFeedback(pressed ? 10 : 4);
     // One click and tap per change, for the biggest key that went down.
     if (pressed) {
       const kinds = next.buttons.flatMap((v, i) => v > .5 && input.buttons[i] <= .5 ? [pressKind(i)] : []);
-      onPress(freshExtra ? "button" : ["button", "shoulder", "dpad", "small"].find(k => kinds.includes(k)));
+      onPress?.(freshExtra ? "button" : ["button", "shoulder", "dpad", "small"].find(k => kinds.includes(k)));
     }
     extras = next.extra;
     if (update(next)) onChange(next, { at });
@@ -176,30 +184,55 @@ export function createGamepad({ element, complete = false, twoButtons = false, a
     if (!target) return;
     e.preventDefault();
     if (target.kind === "stick" && [...pointers.values()].some(p => p.target.id === target.id)) return;
-    const held={ target, point, began:performance.now(), travelled:0 };
+    const held = {target, point, start: point, began: inputTime(e)};
+    if (feel.analog && ["trigger.left","trigger.right"].includes(target.id)) held.triggerY = point[1];
+    if (feel.relative && target.id==="stick.left" && Math.hypot(point[0]-target.center[0],point[1]-target.center[1]) <= target.radius*.35) held.origin=point;
     pointers.set(e.pointerId, held); element.setPointerCapture(e.pointerId);
-    // L3/R3 are gestures on the stick. A short tap clicks like the native apps; a stationary
-    // centre hold also supports a held stick click, without a second overlapping touch control.
-    if(pressOf(target)&&target.kind==="stick"&&Math.hypot(point[0]-target.center[0],point[1]-target.center[1])<(target.cap??l.cap)*.35){
-      const timer=setTimeout(()=>{timers.delete(timer);if(pointers.get(e.pointerId)===held&&held.travelled<12){held.clicked=true;key(pressOf(target),true,"hold:"+e.pointerId);}},220);
-      held.timer=timer;timers.add(timer);
+    if (target.kind === "stick") {
+      const id = pressOf(target);
+      // Landing accuracy and movement are distinct. A near-center landing stays
+      // neutral only until it moves outside the small contact slop.
+      held.quiet = !!id && (!!held.origin || Math.hypot(point[0]-target.center[0],point[1]-target.center[1]) <= target.radius*.20);
+      held.tap = held.quiet;
+      // Click on a quiet tap. On a second central press keep the click while moving.
+      if (held.tap && held.began - (lastTap.get(id) ?? -Infinity) <= 300) {
+        held.tap = false;
+        key(id,true,"hold:"+e.pointerId,held.began);
+      }
+      lastTap.delete(id);
+      if (held.tap === false && id && keys.has("hold:"+e.pointerId)) keys.delete("tap:"+id);
     }
-    if (["menu", "stick", "disconnect"].includes(target.kind)) onFeedback(10);
-    if (["menu", "disconnect"].includes(target.kind)) onPress("small");
+    if (target.kind === "stick" || !onPress && ["menu","disconnect"].includes(target.kind)) onFeedback(10);
+    if (["menu", "disconnect"].includes(target.kind)) onPress?.("small");
     emit(inputTime(e));
   });
+  function atRest(held, point) {
+    return Math.hypot(point[0]-held.start[0],point[1]-held.start[1]) <= .04 * held.target.radius;
+  }
+  const face = t => t?.kind === "button" && (t.control || t.id.startsWith("face."));
   listen(element, "pointermove", e => {
     if (paused || document.hidden) return;
     const held = pointers.get(e.pointerId); if (!held) return;
-    e.preventDefault(); const point=local(e);held.travelled+=Math.hypot(point[0]-held.point[0],point[1]-held.point[1])*viewport.scale;held.point=point;
-    if(held.travelled>=12){clearTimeout(held.timer);timers.delete(held.timer);}emit(inputTime(e));
+    e.preventDefault();
+    const point = local(e), t = held.target;
+    if (held.quiet && (!atRest(held,point) || e.getCoalescedEvents?.().some(p => !atRest(held, local(p))))) held.quiet = held.tap = false;
+    if (face(t)) {
+      const over = hitPad(l,point);
+      if (face(over)) held.target = over;
+      else if (Math.hypot(point[0]-t.center[0],point[1]-t.center[1]) > (t.radius || l.faceRadius)*2) pointers.delete(e.pointerId);
+    } else if (t.kind === "dpad" && Math.hypot(point[0]-t.center[0],point[1]-t.center[1]) > 2.2*(t.arm||l.arm)) pointers.delete(e.pointerId);
+    held.point = point;
+    emit(inputTime(e));
   });
   function release(e) {
     const held = pointers.get(e.pointerId); if (!held) return;
     pointers.delete(e.pointerId);
-    clearTimeout(held.timer);timers.delete(held.timer);keys.delete("hold:"+e.pointerId);
-    if(pressOf(held.target)&&held.target.kind==="stick"&&e.type==="pointerup"&&!held.clicked&&performance.now()-held.began<220&&held.travelled<12){
-      const id=pressOf(held.target),source="tap:"+id;key(id,true,source,inputTime(e));
+    keys.delete("hold:"+e.pointerId);
+    const now = inputTime(e);
+    if (held.tap && e.type==="pointerup" && now-held.began < 220 && atRest(held,local(e))) {
+      const id=pressOf(held.target),source="tap:"+id;
+      lastTap.set(id,now);
+      key(id,true,source,now);
       const timer=setTimeout(()=>{timers.delete(timer);key(id,false,source);},90);timers.add(timer);
     }
     if (["menu", "stick", "disconnect"].includes(held.target.kind)) onFeedback(4);
@@ -211,7 +244,7 @@ export function createGamepad({ element, complete = false, twoButtons = false, a
   function key(id, down, source = id, at = performance.now()) {
     if (down && (paused || document.hidden)) return;
     const leaving = !down && keys.get(source)?.target.kind === "disconnect" && status.hostMissing;
-    if (down && id === "menu.select" && status.hostMissing && !keys.has(source)) onPress("small");
+    if (down && id === "menu.select" && status.hostMissing && !keys.has(source)) onPress?.("small");
     if (down) keys.set(source, { target: { id, kind: id === "menu.select" && status.hostMissing ? "disconnect" : id === "options" ? "menu" : "button" } });
     else keys.delete(source);
     emit(at);
@@ -256,7 +289,7 @@ export function createGamepad({ element, complete = false, twoButtons = false, a
     listen(button, "click", e => {
       if(e.detail!==0||paused)return;
       if(id==="options")return onMenu();
-      if(id==="menu.select"&&status.hostMissing){onPress("small");onDisconnect();return;}
+      if(id==="menu.select"&&status.hostMissing){onPress?.("small");onDisconnect();return;}
       if(stick&&!press)return;
       const inputId=stick?press:id;key(inputId,true,"assistive:"+id,inputTime(e));const timer=setTimeout(()=>{timers.delete(timer);key(inputId,false,"assistive:"+id);},120);timers.add(timer);
     });
@@ -342,7 +375,7 @@ export function createGamepad({ element, complete = false, twoButtons = false, a
       dirty=true;schedule();
     },
     setPaused(value){paused=value;if(paused){cancelAnimationFrame(frame);frame=0;}else{dirty=true;schedule();}},
-    neutral(){for(const timer of timers)clearTimeout(timer);timers.clear();pointers.clear();keys.clear();menuDown=disconnectDown=false;const had=extras.length;extras=[];update({...NEUTRAL(),extra:[]});if(had)onParts([]);},
-    destroy(){dead=true;cancelAnimationFrame(frame);clearInterval(hintTimer);observer.disconnect();events.abort();for(const timer of timers)clearTimeout(timer);pointers.clear();keys.clear();element.replaceChildren();},
+    neutral(){for(const timer of timers)clearTimeout(timer);timers.clear();pointers.clear();lastTap.clear();keys.clear();menuDown=disconnectDown=false;const had=extras.length;extras=[];update({...NEUTRAL(),extra:[]});if(had)onParts([]);},
+    destroy(){dead=true;cancelAnimationFrame(frame);clearInterval(hintTimer);observer.disconnect();events.abort();for(const timer of timers)clearTimeout(timer);pointers.clear();lastTap.clear();keys.clear();element.replaceChildren();},
   };
 }

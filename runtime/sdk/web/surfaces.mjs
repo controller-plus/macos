@@ -59,7 +59,19 @@ function storedCentre() {
 const DETENT_IN = 0.015, DETENT_OUT = 0.06, LOCK_IN = 0.995, LOCK_OUT = 0.94;
 
 
-export function createSurface({ canvas, mode = "wheel", theme = null, animation = false, labels = () => CLASSIC_LABELS, onChange = () => {}, onMotion: onMotionState = () => {}, onDraw = () => {}, onMenu = null, onDisconnect = () => {}, insets = () => ({ left: 0, right: 0, bottom: 0 }) }) {
+export function usableGravity(g) {
+  if (!g || ![g.x,g.y,g.z].every(Number.isFinite)) return false;
+  return Math.hypot(g.x,g.y) > .12 * Math.hypot(g.x,g.y,g.z);
+}
+export function steering(deg, half = 45, zone = WHEEL_DEADZONE) {
+  const v = clamp(deg / half);
+  return Math.abs(v) <= zone ? 0 : Math.sign(v) * (Math.abs(v)-zone)/(1-zone);
+}
+export function padTilt(g, rotation, options = {}) {
+  if (!usableGravity(g)) return 0;
+  return steering(turnDegrees(g,levelAngle(rotation),storedCentre()),options.half,options.zone);
+}
+export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = () => {}, mode = "wheel", theme = null, animation = false, labels = () => CLASSIC_LABELS, onChange = () => {}, onMotion: onMotionState = () => {}, onDraw = () => {}, onMenu = null, onDisconnect = () => {}, insets = () => ({ left: 0, right: 0, bottom: 0 }) }) {
   const screenCtx = canvas.getContext("2d"), events = new AbortController();
   let t = theme || padTheme("classic");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -67,8 +79,13 @@ export function createSurface({ canvas, mode = "wheel", theme = null, animation 
   let hintSince = performance.now(), hintCode = "";
   // Painting goes to the screen, or once per size into the cached static layer (shell, wells).
   let ctx = screenCtx;
-  const s = { mode, steer: 0, gas: 0, brake: 0, roll: 0, pitch: 0, throttle: 0, fire: false, keys: new Set(), start: false, select: false };
-  const steerFilter = new OneEuro(), rollFilter = new OneEuro(), pitchFilter = new OneEuro();
+  const s = { mode, half: feel.half ?? 45, steer: 0, gas: 0, brake: 0, roll: 0, pitch: 0, throttle: 0, fire: false, keys: new Set(), start: false, select: false };
+  const filter = () => new OneEuro(...([[],[2.2,.08],[1.2,.05],[.6,.03]][feel.smoothing] || []));
+  let steerFilter = filter(), rollFilter = filter(), pitchFilter = filter();
+  let lastValid = -Infinity;
+  function resetFilters() { steerFilter = filter(); rollFilter = filter(); pitchFilter = filter(); }
+  const movingByTouch = () => [...touches.values()].some(t => t.drag);
+  const liveTilt = () => tilt && receiving;
   let inDetent = true, atLock = false, detentAt = 0, lockAt = 0;
   const touches = new Map(); // pointerId -> { kind, ... }
   let W = 0, H = 0, dpr = 1, raf = 0, alive = true, turn = 0, paused = false;
@@ -117,6 +134,7 @@ export function createSurface({ canvas, mode = "wheel", theme = null, animation 
       axes[0] = s.roll;
       axes[1] = s.pitch;
       axes[3] = -s.throttle;
+      if (feel.trigger) buttons[7] = s.throttle;
       buttons[0] = s.fire ? 1 : 0;
     }
     buttons[8] = s.select ? 1 : 0;
@@ -131,13 +149,14 @@ export function createSurface({ canvas, mode = "wheel", theme = null, animation 
   // is steady without smoothing and follows the hands at once. The raw accelerometer is only a
   // fallback for browsers without orientation events; it shakes with the hands, so it is smoothed.
   function onOrientation(e) {
-    if (typeof e.beta !== "number" || typeof e.gamma !== "number") return;
+    if (![e.beta,e.gamma].every(Number.isFinite)) return;
     fusedAt = performance.now();
     applyTilt(gravityFromOrientation(e.beta, e.gamma), e.timeStamp, false);
   }
   function onMotion(e) {
     const a = e.accelerationIncludingGravity;
-    if (!a || a.x === null || a.x === undefined || performance.now() - fusedAt < 500) return;
+    if (!tilt || paused || !a || ![a.x,a.y,a.z].every(Number.isFinite) || performance.now() - fusedAt < 500) return;
+    if (!usableGravity(a)) { loseTilt(); return; }
     // The accelerometer reports the push against gravity, and browsers disagree on its sign: the
     // first reading settles it against the screen's up direction (the phone is held up to play).
     if (!accelSign) {
@@ -148,25 +167,33 @@ export function createSurface({ canvas, mode = "wheel", theme = null, animation 
   }
   /** The in-plane gravity angle when the phone is held level the way the screen is turned. */
   function levelPlane() { return levelAngle(Number(screen.orientation?.angle ?? globalThis.orientation ?? 0) + turn); }
+  function loseTilt() {
+    clearTimeout(sampleTimer);
+    gravity = null; lastValid = -Infinity;
+    if (!receiving) return;
+    receiving=false; resetFilters(); reportMotion();
+    if (!movingByTouch()) { s.steer=s.roll=s.pitch=0; emit(); }
+  }
   function applyTilt(g, stamp, raw) {
-    gravity = g;
-    if (!tilt || paused) return;
-    receiving=true;clearTimeout(sampleTimer);reportMotion();sampleTimer=setTimeout(()=>{receiving=false;reportMotion();},1200);
+    if (!tilt || paused || document.hidden || movingByTouch()) return;
+    if (!usableGravity(g)) { loseTilt(); return; }
+    gravity = g; lastValid = performance.now();
+    receiving=true;clearTimeout(sampleTimer);reportMotion();sampleTimer=setTimeout(loseTilt,1200);
     const time = (Number.isFinite(stamp) && stamp > 0 ? stamp : performance.now()) / 1000;
     const turnDeg = turnDegrees(g, levelPlane(), s.mode === "wheel" ? centre : roll0);
     const faceUp = Math.atan2(-g.z, Math.hypot(g.x, g.y));
     if (pitchBase === null) pitchBase = faceUp;
     const pitchDeg = ((faceUp - pitchBase) * 180) / Math.PI;
-    const smooth = (filter, v) => (raw ? filter.filter(v, time) : v);
+    const smooth = (filter, v) => (raw || feel.smoothing ? filter.filter(v, time) : v);
     if (s.mode === "wheel") {
-      const r = clamp(smooth(steerFilter, turnDeg) / 45);
-      s.steer = Math.abs(r) <= WHEEL_DEADZONE ? 0 : (Math.sign(r) * (Math.abs(r) - WHEEL_DEADZONE)) / (1 - WHEEL_DEADZONE);
+      s.steer = steering(smooth(steerFilter,turnDeg), s.half, feel.zone);
       detents(s.steer);
     } else {
       // As in the apps: 40 degrees of roll and 35 of pitch for full deflection. Pushing the top of
       // the phone away (the screen faces up more) dives; pulling it toward you climbs.
-      s.roll = clamp(smooth(rollFilter, turnDeg) / 40);
-      s.pitch = clamp(-smooth(pitchFilter, pitchDeg) / 35);
+      const range = feel.flightRange || 40;
+      s.roll = clamp(smooth(rollFilter, turnDeg) / range);
+      s.pitch = clamp((feel.invert ? 1 : -1)*smooth(pitchFilter, pitchDeg) / (range*.875));
       detents(s.roll);
     }
     emit(inputTime({timeStamp:stamp}));
@@ -175,18 +202,17 @@ export function createSurface({ canvas, mode = "wheel", theme = null, animation 
   // > 99.5%), re-arming takes |v| > 6% (or < 94%), so a hand resting on the edge never chatters.
   function detents(value) {
     const v = Math.abs(value), now = performance.now();
-    if (v < DETENT_IN) { if (!inDetent) { inDetent = true; detentAt = now; navigator.vibrate?.(6); } }
+    if (v < DETENT_IN) { if (!inDetent) { inDetent = true; detentAt = now; onTick("small"); } }
     else if (v > DETENT_OUT) inDetent = false;
-    if (v > LOCK_IN) { if (!atLock) { atLock = true; lockAt = now; navigator.vibrate?.(14); } }
+    if (v > LOCK_IN) { if (!atLock) { atLock = true; lockAt = now; onTick("shoulder"); } }
     else if (v < LOCK_OUT) atLock = false;
   }
-  const round = (v) => Math.round(v * 100) / 100;
   /** CENTER / LEVEL: the current hold becomes straight and level (held level, it clears). */
   function calibrate() {
     steerFilter.reset();
     rollFilter.reset();
     pitchFilter.reset();
-    if (gravity) {
+    if (liveTilt() && gravity && performance.now()-lastValid < 1200) {
       let off = angleDiff(Math.atan2(gravity.y, gravity.x), levelPlane());
       if (Math.abs(off) < (4 * Math.PI) / 180) off = 0;
       if (s.mode === "wheel") {
@@ -197,6 +223,9 @@ export function createSurface({ canvas, mode = "wheel", theme = null, animation 
         pitchBase = Math.atan2(-gravity.z, Math.hypot(gravity.x, gravity.y));
       }
     }
+    s.steer = s.roll = s.pitch = dragSteer = 0;
+    for (const [id,t] of touches) if (t.drag) touches.delete(id);
+    emit();
     flash = s.mode === "wheel" ? "CENTERED" : "LEVEL";
     flashUntil = performance.now() + 900;
   }
@@ -218,7 +247,7 @@ export function createSurface({ canvas, mode = "wheel", theme = null, animation 
     receiving=false;reportMotion();
   }
   function disableTilt() {
-    tilt = false;
+    tilt = false; gravity=null;resetFilters();
     receiving=false;clearTimeout(sampleTimer);reportMotion();
     s.steer = s.roll = s.pitch = 0;
     flash = "DRAG TO STEER";
@@ -252,7 +281,7 @@ export function createSurface({ canvas, mode = "wheel", theme = null, animation 
     if (s.mode === "wheel") {
       if (inRect(p, L.brake)) return { kind: "brake" };
       if (inRect(p, L.gas)) return { kind: "gas" };
-      for (const {id, center, r} of wheelPaddles(L, s.steer)) if (Math.hypot(p[0] - center[0], p[1] - center[1]) <= r) return { kind: "key", key: id };
+      for (const {id, center, r} of wheelPaddles(L, s.steer, s.half)) if (Math.hypot(p[0] - center[0], p[1] - center[1]) <= r) return { kind: "key", key: id };
       if (Math.hypot(p[0] - L.cx, p[1] - L.cy) < L.R * 1.15) return { kind: "wheel", from: Math.atan2(p[1] - L.cy, p[0] - L.cx), start: dragSteer };
     } else {
       if (Math.hypot(p[0] - L.fire.x, p[1] - L.fire.y) < L.fire.r * 1.1) return { kind: "fire" };
@@ -261,21 +290,34 @@ export function createSurface({ canvas, mode = "wheel", theme = null, animation 
     }
     return null;
   }
-  function pedalValue(r, p) { return round(clamp(0.35 + ((p[1] - r.y) / r.h) * 0.75, 0.35, 1)); }
+  function pedalValue(r, p) { return clamp(1 - (p[1]-r.y)/r.h,0,1); }
   function apply(t, p) {
     if (t.kind === "brake") s.brake = pedalValue(L.brake, p);
     if (t.kind === "gas") s.gas = pedalValue(L.gas, p);
-    if (t.kind === "wheel" && !tilt) {
+    if (t.kind === "gas" || t.kind === "brake") {
+      if (s[t.kind] < .94) t.locked = false;
+      if (s[t.kind] >= .99 && !t.locked) {
+        if (t.started) onTick("shoulder");
+        t.locked = true;
+      }
+      t.started = true;
+    }
+    if (t.kind === "wheel" && t.drag) {
       const a = Math.atan2(p[1] - L.cy, p[0] - L.cx);
-      dragSteer = clamp(t.start + (angleDiff(a, t.from) * 180) / Math.PI / 45);
+      dragSteer = clamp(t.start + (angleDiff(a, t.from) * 180) / Math.PI / s.half);
       s.steer = dragSteer;
       detents(s.steer);
     }
-    if (t.kind === "lever") s.throttle = round(clamp(1 - (p[1] - L.lever.y) / L.lever.h, 0, 1));
-    if (t.kind === "stick" && !tilt) {
+    if (t.kind === "lever") {
+      s.throttle = clamp(1 - (p[1] - L.lever.y) / L.lever.h, 0, 1);
+      const n = s.throttle*10, step = Math.floor(n + (n < t.step ? .15 : 0));
+      if (t.step != null && step !== t.step) onTick(step>=9 && t.step<9 ? "shoulder" : "small");
+      t.step = step;
+    }
+    if (t.kind === "stick" && t.drag) {
       dragFlight = [clamp((p[0] - t.origin[0]) / (L.R * 0.6)), clamp((p[1] - t.origin[1]) / (L.R * 0.6))];
       s.roll = dragFlight[0];
-      s.pitch = dragFlight[1];
+      s.pitch = (feel.invert ? -1 : 1)*dragFlight[1];
       detents(s.roll);
     }
   }
@@ -284,17 +326,23 @@ export function createSurface({ canvas, mode = "wheel", theme = null, animation 
     e.preventDefault();
     const p = local(e), t = hit(p);
     if (!t) return;
+    if (t.kind !== "key" && [...touches.values()].some(other=>other.kind===t.kind)) return;
+    if (t.kind === "wheel" || t.kind === "stick") {
+      if (liveTilt()) return;
+      t.drag = true;
+    }
     canvas.setPointerCapture?.(e.pointerId);
     touches.set(e.pointerId, t.kind === "select" && status.hostMissing ? { kind: "disconnect" } : t);
     if (t.kind === "select" && status.hostMissing) return;
     if (t.kind === "menu") { s.menu = true; onMenu?.(); return; }
-    if (t.kind === "center") { s.center = true; calibrate(); dragSteer = 0; if (!tilt) { s.steer = 0; s.roll = 0; s.pitch = 0; } emit(inputTime(e)); return; }
+    if (t.kind === "center") { s.center = true; onTick("small"); return; }
     if (t.kind === "tilt") { enableTilt(); return; }
     if (t.kind === "key") s.keys.add(t.key);
     if (t.kind === "start") s.start = true;
     if (t.kind === "select") s.select = true;
     if (t.kind === "fire") s.fire = true;
-    navigator.vibrate?.(8);
+    if (t.kind === "gas" || t.kind === "brake") onPress("shoulder");
+    else if (t.drag || t.kind === "lever") onTick("small");
     apply(t, p);
     emit(inputTime(e));
   }, { signal: events.signal });
@@ -315,13 +363,16 @@ export function createSurface({ canvas, mode = "wheel", theme = null, animation 
     if (t.kind === "key" && ![...touches.values()].some(other => other.kind === "key" && other.key === t.key)) s.keys.delete(t.key);
     if (t.kind === "start") s.start = false;
     if (t.kind === "menu") s.menu = false;
-    if (t.kind === "center") s.center = false;
+    if (t.kind === "center") {
+      s.center = false;
+      if (e.type==="pointerup" && inRect(local(e),dashTargets(L).center)) { calibrate(); return; }
+    }
     if (t.kind === "select") s.select = false;
     if (t.kind === "fire") s.fire = false;
     if (t.kind === "brake") s.brake = 0;
     if (t.kind === "gas") s.gas = 0;
-    if (t.kind === "wheel" && !tilt) { dragSteer = 0; s.steer = 0; }
-    if (t.kind === "stick" && !tilt) { s.roll = 0; s.pitch = 0; }
+    if (t.kind === "wheel" && t.drag) { dragSteer = 0; s.steer = 0; }
+    if (t.kind === "stick" && t.drag) { s.roll = 0; s.pitch = 0; }
     emit(inputTime(e));
   }
   canvas.addEventListener("pointerup", release, { signal: events.signal });
@@ -370,13 +421,13 @@ export function createSurface({ canvas, mode = "wheel", theme = null, animation 
     if(canvas.clientWidth!==W || canvas.clientHeight!==H)resize();
     if(!W || !H || !fontsReady())return;
     const hintPage = status.notice ? Math.floor((now-hintSince)/LCD_PAGE_MS) : 0;
-    const key=JSON.stringify([hintPage,W,H,dpr,L.side,L.bottom,s.mode,s.steer,s.gas,s.brake,s.roll,s.pitch,s.throttle,s.fire,[...s.keys],s.start,s.select,s.menu,s.center,labels(),status,tilt,
+    const key=JSON.stringify([hintPage,receiving,s.half,W,H,dpr,L.side,L.bottom,s.mode,s.steer,s.gas,s.brake,s.roll,s.pitch,s.throttle,s.fire,[...s.keys],s.start,s.select,s.menu,s.center,labels(),status,tilt,
       animation&&!reduced.matches&&t.fx!=="none"?Math.floor(now/32):0,status.attract?Math.floor(now/110):0,status.instruments.shift?Math.floor(now/120):0,status.instruments.stall?Math.floor(now/450):0,now<flashUntil?now:0]);
     if(key===drawnKey)return;drawnKey=key;
     ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle="#000";ctx.fillRect(0,0,W,H);
     ctx.setTransform(dpr*L.scale,0,0,dpr*L.scale,0,0);
     background(now);
-    paintHardwareDynamic(ctx,L,t,s,{...status,tilt,hintPage},now,()=>ctx.drawImage(rimCanvas,0,0,L.W,L.H),labels(),cachedPart);
+    paintHardwareDynamic(ctx,L,t,s,{...status,tilt:liveTilt(),hintPage},now,()=>ctx.drawImage(rimCanvas,0,0,L.W,L.H),labels(),cachedPart);
     if(!tilt&&available()){
       const y=tiltChipY(),p=roundRect(L.cx-76,y-16,152,32,16);rubber(ctx,p,t,y-16,32,false);text(ctx,"TAP FOR TILT",L.cx,y,12,"#fff",{pixel:true});
     }
@@ -393,10 +444,10 @@ export function createSurface({ canvas, mode = "wheel", theme = null, animation 
   return {
     get mode() { return s.mode; },
     get layout() { return L; },
-    get paddles() { return s.mode === "wheel" ? wheelPaddles(L, s.steer) : []; },
+    get paddles() { return s.mode === "wheel" ? wheelPaddles(L, s.steer, s.half) : []; },
     // Test descriptors use the value mapping, not the larger pointer-down hit area.
     get valueTracks() {
-      const pedal = r => ({ min: .35, max: 1, start: [r.x + r.w / 2, r.y], end: [r.x + r.w / 2, r.y + r.h * (1 - .35) / .75] });
+      const pedal = r => ({ min: 0, max: 1, start: [r.x+r.w/2,r.y+r.h], end: [r.x+r.w/2,r.y] });
       return s.mode === "wheel" ? { "trigger.left": pedal(L.brake), "trigger.right": pedal(L.gas) }
         : { throttle: { min: 0, max: 1, start: [L.lever.x + L.lever.w / 2, L.lever.y + L.lever.h], end: [L.lever.x + L.lever.w / 2, L.lever.y] } };
     },
@@ -410,7 +461,14 @@ export function createSurface({ canvas, mode = "wheel", theme = null, animation 
       status = {...status,...rest};
     },
     setTheme(value, effects=animation) { t=value;animation=effects;staticKey="";drawnKey="";partCache.clear(); },
+    configure(options) {
+      Object.assign(feel, options); s.half = feel.half ?? 45;
+      resetFilters(); drawnKey="";
+      if (s.mode === "flight") emit();
+    },
     setMode(next) {
+      s.throttle=0; s.start=s.select=s.fire=s.center=s.menu=false;
+      dragSteer=0; pitchBase=null; roll0=0; gravity=null; receiving=false; resetFilters();
       s.mode = next;
       s.keys.clear();
       touches.clear();
@@ -418,11 +476,11 @@ export function createSurface({ canvas, mode = "wheel", theme = null, animation 
       L = layout();
       emit();
     },
-    setTurn(value) { turn = value || 0; L = layout(); },
+    setTurn(value) { turn = value || 0; loseTilt(); L = layout(); },
     // Closing the settings sends the retained state once (the flight throttle stays where it was),
     // so the game is not left at the neutral input the open settings sent.
-    setPaused(value) { const was=paused;paused=!!value;if(paused){touches.clear();s.keys.clear();s.start=s.select=s.fire=s.menu=s.center=false;s.gas=s.brake=0;s.steer=s.roll=s.pitch=0;dragSteer=0;dragFlight=[0,0];receiving=false;}reportMotion();if(!paused&&was)emit(); },
-    neutral() { touches.clear(); s.keys.clear(); s.start = s.select = s.fire = s.menu = s.center = false; s.gas = s.brake = 0; if (!tilt) { s.steer = s.roll = s.pitch = 0; } emit(); },
+    setPaused(value) { const was=paused;paused=!!value;if(paused){touches.clear();s.keys.clear();s.start=s.select=s.fire=s.menu=s.center=false;s.gas=s.brake=0;s.steer=s.roll=s.pitch=0;dragSteer=0;dragFlight=[0,0];receiving=false;gravity=null;clearTimeout(sampleTimer);resetFilters();}reportMotion();if(!paused&&was)emit(); },
+    neutral() { touches.clear(); s.keys.clear(); s.start = s.select = s.fire = s.menu = s.center = false; s.gas = s.brake = 0; s.steer = s.roll = s.pitch = 0; dragSteer = 0; emit(); },
     calibrate,
     enableTilt,
     disableTilt,

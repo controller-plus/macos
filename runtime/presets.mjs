@@ -224,7 +224,7 @@ export async function openPresets(directory) {
 // `extras`: the held buttons of a built controller that have no gamepad button (part-keys).
 // `repeats`: for each held key that can repeat, how (the control's choice for While held) and how
 // far its stick is pushed (`level`, 1 for a button).
-export function presetOutput(preset, axes, buttons, mouseAllowed, elapsedMs = 16, extras = []) {
+export function presetOutput(preset, axes, buttons, mouseAllowed, elapsedMs = 16, extras = [], held = null) {
   const keys = new Set(), repeats = new Map(), mouse = new Set(), movement = [0, 0], scroll = [0, 0];
   const pad = { axes: [0, 0, 0, 0], buttons: Array(16).fill(0) };
   function add(target, value, id, level = 1) {
@@ -249,7 +249,7 @@ export function presetOutput(preset, axes, buttons, mouseAllowed, elapsedMs = 16
       if (Math.hypot(sx, sy) > Math.hypot(pad.axes[at], pad.axes[at + 1])) { pad.axes[at] = sx; pad.axes[at + 1] = sy; }
     } else if (stick.mode === "keys") {
       const level = Math.max(0, Math.min(1, (Math.hypot(x, y) - STICK_KEYS_START) / (1 - STICK_KEYS_START)));
-      stickKeys(x, y).forEach((down, d) => { if (down) add(stick.directions[d], 1, "s" + i, level); });
+      stickKeys(x, y, held?.[i]).forEach((down, d) => { if (down) add(stick.directions[d], 1, "s" + i, level); });
     } else if (["mouse", "scroll"].includes(stick.mode) && mouseAllowed) {
       const magnitude = Math.hypot(x, y);
       if (magnitude <= 0.15) return;

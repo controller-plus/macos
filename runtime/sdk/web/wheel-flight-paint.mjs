@@ -252,7 +252,7 @@ export function paintHardwareDynamic(ctx,L,t,s,status,now,drawRim,labels,cache=(
       const r=isGas?L.gas:L.brake;
       cache(isGas?"gas":"brake",value,inset(r,-36,-24),off=>pedal(off,L,t,isGas,value));
     }
-    ctx.save();ctx.translate(L.cx,L.cy);ctx.rotate(rad(s.steer*45));ctx.translate(-L.cx,-L.cy);if(s.keys.has("shoulder.left")||s.keys.has("shoulder.right"))paintWheelRim(ctx,L,s.keys);else drawRim();ctx.restore();
+    ctx.save();ctx.translate(L.cx,L.cy);ctx.rotate(rad(s.steer*(s.half??45)));ctx.translate(-L.cx,-L.cy);if(s.keys.has("shoulder.left")||s.keys.has("shoulder.right"))paintWheelRim(ctx,L,s.keys);else drawRim();ctx.restore();
   }else {
     cache("lever",s.throttle,{x:L.lever.x+L.lever.w/2-82,y:L.lever.y-48,w:164,h:L.lever.h+96},off=>lever(off,L,s));
     attitude(ctx,L,s,status.instruments.attitude);
