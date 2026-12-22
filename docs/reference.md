@@ -50,6 +50,10 @@ Profiles appear beside the page (under it in a window narrower than 1100 points)
 
 ### One table: what every control sends
 
+![The controller editor showing W, A, S and D on the left stick and the pointer on the right](images/studio-keys.png)
+
+The left stick sends W, A, S and D. The right stick moves the pointer. Click a control in the desktop app to change its assignment. The QR codes in these screenshots open the [download page](https://controller.plus/downloads). For pairing, scan your own computer’s code.
+
 A controller's profile is one table. Every button, D-pad direction, shoulder, trigger, stick tap, SELECT and START sends a gamepad button, a key (with Ctrl, Alt, Shift or Cmd held if you like), a mouse button or one step of the wheel, or nothing. Each stick is one of the gamepad's sticks, four keys, the pointer, scrolling, or nothing, with its tap and double tap. A profile may mix them: a gamepad with one button that presses Escape is fine. The starters are **Gamepad** (every control to its own gamepad button), **Arrows and Space**, **WASD and mouse** and **Retro**.
 
 Click a control on the picture (or its row in the list under it). The editor reads "A button sends" and offers four tiles: **Gamepad button** (click the target on a small drawn gamepad), **Key** (a field that listens for any key; Esc stops listening, pressed again it is the Esc key itself; a key this computer cannot press is named, not ignored), **Mouse** and **Nothing**. The tag on the picture changes at once. All of it works from the keyboard.
@@ -69,6 +73,12 @@ Keyboard and mouse output requires macOS Accessibility access. The studio shows 
 Look keeps the controller in the same place. Choose a finish from its picture gallery, then adjust the settings the phone supports: layout, effects, sounds, vibration and colours. Free looks apply immediately. A paid look previews briefly on a phone without Pro; **Open Pro** directs a compatible phone to its own purchase page. Pro belongs to that phone. There is no desktop purchase.
 
 ### Button deck, trackpad and keyboard
+
+![Button deck editor with a grid of shortcuts and the controls for adding a key](images/studio-deck.png)
+
+| Trackpad | Keyboard |
+| --- | --- |
+| ![Trackpad selected in the phone settings with a pointer speed slider](images/studio-trackpad.png) | ![Keyboard selected in the phone settings with a layout preview](images/studio-keyboard.png) |
 
 The Mac starter decks are Browser, Media, Meetings and Desktop. Browser follows Chrome, Safari, Firefox and Edge; Media follows Music and Spotify; Meetings follows Zoom; Desktop follows Finder. A follow tag on the cartridge turns that behaviour off or on. The previous deck returns when the app leaves the front. These shortcuts use the apps’ standard key bindings; changed system or app shortcuts can require editing the deck. Meetings includes microphone and camera toggles for Zoom and omits leave-call shortcuts.
 

@@ -2,11 +2,19 @@
 
 # Controller+ for macOS
 
-Use your phone to play games on a Mac. Map touches to game keys and mouse movement, or use the signed Controller+ download for a virtual gamepad.
+Play a Mac game with your phone. Scan the code on your Mac, then use the signed companion as a virtual gamepad or put keys and mouse clicks under your thumbs.
 
 **[Download for Mac](https://controller.plus/downloads)** · [Phone controller](https://controller.plus/) · [Build your own](#build-your-own) · [Documentation](docs/README.md)
 
 [Source-available under PolyForm Noncommercial 1.0.0](LICENSE.md). You can build and modify the app for personal, noncommercial use.
+
+## Move with one thumb and aim with the other
+
+The left stick sends W, A, S and D. The right stick moves the pointer. Click a control in the desktop app to change its assignment.
+
+![WASD mapped to the left stick and the pointer mapped to the right stick in the Mac app](docs/images/studio-keys.png)
+
+The QR in this picture opens the [downloads page](https://controller.plus/downloads). Scan the one in your own desktop app to connect.
 
 ## Connect and play
 
@@ -17,6 +25,15 @@ Use your phone to play games on a Mac. Map touches to game keys and mouse moveme
 | **Use keys or the mouse** | Map controls in the desktop app and grant macOS Accessibility access for keyboard or mouse output. This route also works with a personal build. |
 
 A phone browser can join without installing the mobile app. For desktop typing, a trackpad or a button deck, use the native phone app and approve the controls on the computer.
+
+## After the game
+
+Use the phone app and approve desktop control on your computer. [See the setup screens](docs/reference.md).
+
+| **A button deck for shortcuts** | **A trackpad for the sofa** |
+| --- | --- |
+| ![Media keys on a phone, including play, volume and mute](docs/images/deck-phone.webp) | ![Phone trackpad with separate click, right click, Escape and Enter keys](docs/images/trackpad-phone.webp) |
+| Group the controls you use together on one page. | Move the pointer, click or press Enter from your seat. |
 
 ## Build your own
 

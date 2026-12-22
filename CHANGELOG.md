@@ -1,5 +1,9 @@
 # Unreleased
 
+## 1.18.1 (2026-12-22)
+
+See the desktop controls, keyboard mapping, button deck and trackpad in the README and reference guide. The QR codes in the screenshots point to downloads.
+
 ## 1.18.0 (2026-12-22)
 
 The live controller picture shows stick travel and mapped output. The keyboard profiles hold a steady direction when a thumb rocks near the edge of a diagonal. In the local browser controller, tap a stick near its center for L3 or R3, or tap and press again to hold. Wheel pedals slide up to full and down to zero. Motion loss releases steering. Remote travel now matches Gamepad, and pressing a pedal respects the vibration switch.
