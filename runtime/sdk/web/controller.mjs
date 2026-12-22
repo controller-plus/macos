@@ -69,7 +69,7 @@ let gamepad = null, remote = null, drawn = null, activeStatus = null, surfaceNee
 const padStatus = { name: "PLAYER", route: "CONNECTING", hint: "", cellular: false, connected: false, link: "off", quality: 0 };
 // The status light and signal dots: how the link is, and how good (by round trip).
 function linkStatus(info) {
-  const link = info.state === "connected" ? "ok" : info.state === "degraded" ? "slow" : info.state === "moved" ? "lost" : "connecting";
+  const link = info.state === "connected" ? (info.roundTripMs >= 120 ? "slow" : "ok") : info.state === "degraded" ? "slow" : info.state === "moved" ? "lost" : "connecting";
   const ms = info.roundTripMs, quality = info.state === "degraded" ? 1 : info.state !== "connected" ? 0 : ms == null ? 2 : ms <= 40 ? 3 : ms <= 100 ? 2 : 1;
   return { link, quality };
 }
@@ -326,6 +326,8 @@ const statusUI = createStatusUI({
   getPicture: controllerPicture,
   onPress: () => { pressFeedback.unlock(); pressFeedback.press("small"); },
   onDisconnect: leaveRoom,
+  canRetry: () => !!session?.ready && !!session.peerOffer && ["relay", "turn"].includes(session.metrics.route),
+  onRetry: () => session?.checkPath(),
   getContext: () => ({ computer: computerPeer || !!latestView?.desktop || latestView?.kind === "desktop" || gameName === "Your computer", platform: navigator.userAgentData?.platform || navigator.platform || "Unknown", os: navigator.userAgent, model: navigator.userAgentData?.model || "Not provided by this browser", network: !navigator.onLine ? "None" : ({wifi:"Wi-Fi",cellular:"Mobile data",ethernet:"Ethernet"})[networkType()] || "Not provided by this browser", game: gameName, gameVersion, route: padStatus.route, player: playerNumber ?? "Not assigned", mode: controlMode, privateNames: [...reportNames] }),
   onStatus: value => { activeStatus=value;entryStatus(value);updatePadStatus({ code: value?.code || "" });setStatus(value?.text || latestView?.hint || "Ready",{local:!!value}); },
   onPause: () => { neutralize(); gamepad?.setPaused(true); surface?.setPaused(true); drawn?.setPaused(true); remote?.setPaused(true); $("options").close(); },
@@ -959,7 +961,7 @@ async function join(value, pairingMethod = "link", resumeRetried = false) {
       if (!terminalCode) {
         if (!navigator.onLine) statusUI.show("N1");
         else if (info.state === "reconnecting") statusUI.show("N3",`Attempt ${attempt} · ${connectionStep.toLowerCase()} · trying ${routeLabel.toLowerCase()}.`);
-        else if (info.state === "degraded" || info.state === "connected" && info.roundTripMs > 150 && currentSession.slowPingReplies >= 2) statusUI.show("N4",`Ping ${info.pingLabel}.`);
+        else if (info.state === "degraded" || info.state === "connected" && info.roundTripMs >= 120 && currentSession.slowPingReplies >= 2) statusUI.show("N4",`Ping ${info.pingLabel}.`);
         else if (info.state === "moved") {terminalCode="J6";statusUI.show("J6");}
         else if (info.state === "connected" && waitingForController) showWaitingStatus();
         else if (info.state === "connected") statusUI.show(null);
@@ -1001,6 +1003,7 @@ async function join(value, pairingMethod = "link", resumeRetried = false) {
       welcomed = true;
     });
     subscribe("path-check", info => {
+      if (info.phase === "checking") statusUI.details.add("Trying a direct connection.");
       if (info.phase === "upgraded") statusUI.details.add(`Connection improved · ${currentSession.metrics.label} · ping ${currentSession.metrics.pingLabel}.`);
     });
     subscribe("state", (frame) => {

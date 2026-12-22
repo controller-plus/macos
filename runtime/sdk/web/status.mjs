@@ -105,7 +105,7 @@ export class ConnectionDetails {
   }
 }
 
-export function createStatusUI({ getContext, getPicture, onStatus, onPress = () => {}, onPause = () => {}, onDisconnect = () => {} }) {
+export function createStatusUI({ getContext, getPicture, onStatus, onPress = () => {}, onPause = () => {}, onDisconnect = () => {}, canRetry = () => false, onRetry = () => {} }) {
   const details = new ConnectionDetails(), $ = id => document.getElementById(id);
   const email = supportAddress(globalThis.controllerPlusOptions?.supportEmail ?? document.querySelector('meta[name="controller-plus-support"]')?.content);
   let current = null, notice = null, network = null, host = null, message = null, messageTimer = 0, motion = null, lastDraw, remote = false, mode = "details", approval = "";
@@ -254,6 +254,7 @@ export function createStatusUI({ getContext, getPicture, onStatus, onPress = () 
     $("details-log").hidden = mode !== "details";
     $("connection-details").hidden = mode !== "details";
     $("help-screen").hidden = !["help", "settings", "motion"].includes(mode);
+    $("connection-retry").hidden = mode !== "details" || !canRetry();
     $("motion-retry").hidden = mode !== "motion";
     $("report-preview").hidden = mode !== "report";
     $("panel-details").hidden = mode === "details";
@@ -294,6 +295,11 @@ export function createStatusUI({ getContext, getPicture, onStatus, onPress = () 
   }
   $("status-details").onclick = () => open();
   $("status-motion").onclick = () => $("status-motion").classList.contains("status-disconnect") ? onDisconnect() : $("motion-button").click();
+  $("connection-retry").onclick = () => {
+    if (mode !== "details" || !canRetry()) return;
+    onRetry();
+    $("connection-sheet").close();
+  };
   $("close-details").onclick = () => $("connection-sheet").close();
   $("panel-details").onclick = () => screen("details");
   $("panel-help").onclick = () => screen("help");

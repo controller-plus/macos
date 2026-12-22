@@ -1,5 +1,9 @@
 # Unreleased
 
+## 1.19.0 (2026-12-23)
+
+Click the connection beside a phone’s name to see the route and ping. If controls go through a server, follow the steps for this computer and retry a direct connection without leaving the game.
+
 ## 1.18.1 (2026-12-22)
 
 See the desktop controls, keyboard mapping, button deck and trackpad in the README and reference guide. The QR codes in the screenshots point to downloads.

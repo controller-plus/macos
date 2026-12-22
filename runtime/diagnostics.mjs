@@ -15,9 +15,9 @@ export const CODES = Object.freeze({
   J2: ["info", "You removed this phone.", "It can join again by scanning this computer's code."],
   J3: ["info", "This computer forgot this phone.", "It can pair again by scanning this computer's code."],
   J5: ["warning", "A phone could not join: all 8 seats are in use.", "Remove a phone that is not here, then scan the code again."],
-  L4: ["info", "Connected through controller.plus, not directly on this Wi-Fi.", "Gamepad buttons work. Trackpad, Keyboard and the deck need the phone app on this computer's Wi-Fi."],
+  L4: ["info", "This phone joined through controller.plus.", "Gamepad buttons work. Trackpad, Keyboard and the deck need the phone app on this computer's Wi-Fi."],
   N3: ["warning", "This phone disconnected. Its seat is kept for 5 minutes.", "Keep Controller+ open on the phone. It reconnects by itself."],
-  N4: ["warning", "This phone's connection is slow.", "Move closer to the router, or switch the phone from mobile data to Wi-Fi."],
+  N4: ["warning", "This phone's connection is slow.", "Open the connection beside the phone name to check the route and Wi-Fi."],
   R1: ["info", "Linked to controller.plus. Phones on other networks can connect.", "Nothing to do."],
   R2: ["info", "Connecting to controller.plus.", "Phones on this Wi-Fi can connect meanwhile."],
   R3: ["warning", "The link to controller.plus dropped. Reconnecting.", "Phones on this Wi-Fi keep playing. Check this computer's internet."],
@@ -52,7 +52,7 @@ export function phoneCodes(p) {
   const problem = PROBLEM_CODES[p.inputProblem?.code];
   if (problem) out.add(problem);
   if (p.remote) out.add("L4");
-  if (Number.isFinite(p.pingMs) && p.pingMs >= 150) out.add("N4");
+  if (Number.isFinite(p.pingMs) && p.pingMs >= 120) out.add("N4");
   return [...out].sort(byLevel);
 }
 /** The computer's own codes: its input helper, gamepads and the link to controller.plus. */
@@ -66,7 +66,7 @@ export function computerCodes(backend = {}, remote = {}) {
 }
 
 // How a phone reached this computer, in words.
-export const ROUTE_TEXT = Object.freeze({ local: "Directly on this Wi-Fi", lan: "Through controller.plus, then across this network", p2p: "Through controller.plus, then peer to peer", turn: "Through controller.plus and a nearby relay", relay: "Through the controller.plus server" });
+export const ROUTE_TEXT = Object.freeze({ local: "Directly on this Wi-Fi", lan: "Directly across this network with WebRTC", p2p: "Peer to peer with WebRTC", turn: "Through controller.plus and a nearby relay", relay: "Through the controller.plus server" });
 const routeOf = (p) => p.remote ? (Object.hasOwn(ROUTE_TEXT, p.route) && p.route !== "local" ? p.route : "relay") : "local";
 const APP_TEXT = { ios: "iPhone app", android: "Android app", web: "phone browser" };
 const appText = (app) => (APP_TEXT[app?.platform] || "unknown app") + (/^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(app?.version || "") ? " " + app.version : "");

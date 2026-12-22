@@ -155,6 +155,13 @@ Official builds count which features are used, so the parts that fail or go unus
 
 ## Connection details and Report a problem
 
+Click the ping beside the phone’s name. The panel opens below it. If the phone stays on a server, the panel shows what to check on this computer. **Retry direct connection** keeps the current seat while the phone tries again. Look for a direct route and a fresh ping to confirm the switch.
+
+![Connection panel for a phone using a server with a 137 ms round trip and steps for macOS](images/connection-panel.png)
+
+The ping on a server route measures the phone’s round trip to the relay. A direct route measures the round trip to this computer. Neither includes the time to draw a game frame.
+
+
 The studio says what is happening with short codes, the same codes and meanings as the phone apps and the browser controller (`docs/status-codes.md` in the SDK); `runtime/diagnostics.mjs` words them from the computer's side. The status card and each phone's page show the current code. **Settings › Connection details** (also **Details** on the status card, or a code on a phone's page) shows this computer's input, gamepads, its link to controller.plus with the attempt and the kind of error, each phone's route, app, network, delay and codes, and the latest 200 steps. The steps stay in memory until Controller+ quits.
 
 **Report a problem** fills in an editable report: questions first, then the details, with names, pairing data, join links and public addresses left out. **Email** opens a draft to hello@controller.plus in your mail app; **Copy report** copies it. Nothing is sent by itself.

@@ -24,6 +24,7 @@ import {helpButton} from './help.mjs';
 
 import {permissionGuide} from './permission.mjs';
 import {confirmDelete} from './confirm.mjs';
+import {mountPhoneLink} from './phone-link.mjs';
 import {mountConnectionDetails} from './connection-details.mjs';
 import {mountContact} from './contact.mjs';
 import {inputModeOf,profileFor,computerCheck,noPadLine} from './input-mode.mjs';
@@ -47,7 +48,7 @@ const settingOf=(p,id)=>p.settings?.find(s=>s.id===id);
 const modeColors={gamepad:'#ff5a5f',trackpad:'#35d3ee',keyboard:'#4cd47a',deck:'#a78bfa'};
 const colorOf=p=>modeColors[modeOf(p)];
 const tag=p=>p.remembered?'—':String(p.id).toUpperCase();
-const route=p=>p.connected?({local:'On this Wi-Fi',lan:'On this Wi-Fi · indirect',p2p:'Peer to peer',turn:'Through a nearby server',relay:'Through our server'}[p.route]||'On this Wi-Fi'):'Not here now';
+const route=p=>p.connected?({local:'On this Wi-Fi',lan:'Direct · Same Wi-Fi',p2p:'Peer to peer',turn:'Through a nearby server',relay:'Through our server'}[p.route]||'On this Wi-Fi'):'Not here now';
 const ping=p=>p.pingMs==null?'':(p.pingMs<1?'<1':Math.round(p.pingMs))+' ms';
 const subtitle=p=>p.remembered?['Not here now',seen(p.lastSeen)].join(' · '):['Player '+p.id.replace('p',''),route(p),p.connected?ping(p):''].filter(Boolean).join(' · ');
 const profilesFor=mode=>catalog().filter(q=>q.mode===mode).sort((a,b)=>Number(!!b.builtin)-Number(!!a.builtin));
@@ -94,7 +95,7 @@ document.addEventListener('keydown',e=>{if(e.key!=='Escape'||e.defaultPrevented|
 const cards=new Map(),absentDivider=el('div',{className:'absent-divider',textContent:'Not here now'}),freeSeat=el('div',{className:'free-seat'},el('span',{className:'avatar',textContent:'+'}),el('span',{},el('b',{textContent:'Free seat'}),el('small',{textContent:'Scan the code to join'})));
 function phonePicture(p){const mode=modeOf(p);return el('span',{className:'pc-art role-'+mode},el('span',{className:'role-art'}));}
 function phoneCard(p){let card=cards.get(p.id);if(!card){card=button('',()=>{const now=allPhones().find(q=>q.id===p.id);if(now?.approved===false)joinPrompt.open(now.id);selectPhone(p.id);},'phone-card');card.dataset.phone=p.id;card.append(el('span',{className:'avatar'}),el('span',{className:'pc-text'},el('strong'),el('small'),el('small',{className:'phone-route'})),phonePicture(p));cards.set(p.id,card);}
- card.className='phone-card'+(p.id===selected?' selected':'')+(p.approved===false&&p.connected?' waiting':'')+(!p.connected?' absent':'')+((gameFlash.get(p.id)?.until||0)>Date.now()?' switched':'');card.style.setProperty('--c',colorOf(p));card.setAttribute('aria-pressed',String(p.id===selected));card.children[0].textContent=tag(p);card.children[1].children[0].textContent=p.name;card.children[1].children[1].textContent=p.approved===false?'Wants to join':modeName(modeOf(p))+' · '+(profileOf(p)?.name||'');card.children[1].children[2].textContent=p.connected?route(p):seen(p.lastSeen);card.lastChild.className='phone-delay';card.lastChild.textContent=p.connected?ping(p):'';return card;}
+ card.className='phone-card'+(p.id===selected?' selected':'')+(p.approved===false&&p.connected?' waiting':'')+(!p.connected?' absent':'')+((gameFlash.get(p.id)?.until||0)>Date.now()?' switched':'');card.style.setProperty('--c',colorOf(p));card.setAttribute('aria-pressed',String(p.id===selected));card.children[0].textContent=tag(p);card.children[1].children[0].textContent=p.name;card.children[1].children[1].textContent=p.approved===false?'Wants to join':modeName(modeOf(p))+' · '+(profileOf(p)?.name||'');card.children[1].children[2].textContent=p.connected?route(p):seen(p.lastSeen);card.lastChild.className='phone-delay';card.lastChild.classList.toggle('slow-route',!!p.connected&&(p.route==='turn'||p.route==='relay'||p.pingMs>=120));card.lastChild.textContent=p.connected?ping(p):'';return card;}
 function seen(at){if(!at)return'Reconnecting';const days=Math.floor((Date.now()-at)/86400000);return days<1?'Last here today':days===1?'Last here yesterday':'Last here '+days+' days ago';}
 function renderPhones(){const phones=allPhones(),nodes=[];let divider=false;
  for(const p of phones){if(!p.connected&&!divider){nodes.push(absentDivider);divider=true;}nodes.push(phoneCard(p));}
@@ -229,7 +230,7 @@ function renderStage(){
  if(p.studioProfileId&&!catalog().some(q=>q.id===p.studioProfileId&&q.mode===modeOf(p)))return;
  const mode=modeOf(p),profile=profileOf(p),lcdText=()=>modeName(mode).toUpperCase()+' · '+(profile?.name||'').toUpperCase();
  // The delay and the codes (which follow it: N4) update in place; they never rebuild the page.
- const {pingMs,firstMinuteDismissed,firstPressAt,status:codes,...steady}=p,key=JSON.stringify([steady,backend,studio,presets,decks]);if(key===stageKey){
+ const {pingMs,firstMinuteDismissed,firstPressAt,status:codes,connection:liveConnection,...steady}=p,key=JSON.stringify([steady,backend,studio,presets,decks]);if(key===stageKey){
   if($('stage-connection'))$('stage-connection').firstChild.textContent=subtitle(p);
   renderCodes(p);
   const hero=document.querySelector('.hero');
@@ -249,7 +250,7 @@ function renderStage(){
  stage.style.setProperty('--mode',colorOf(p));document.querySelector('.studio').style.setProperty('--mode',colorOf(p));stage.dataset.mode=mode;stage.dataset.phone=p.id;
  // 1. The phone's name line and Remove.
  const remove=button(p.remembered?'Forget':'Remove',safely(()=>action(p.remembered?{action:'forget',pairing:p.pairingId}:{action:'remove',playerId:p.id})),'btn light small danger');
- const header=el('header',{className:'stage-head'},el('div',{className:'stage-title'},el('h1',{textContent:p.name}),el('p',{id:'stage-connection'},el('span',{textContent:subtitle(p)}),el('span',{id:'stage-codes',className:'stage-codes'}))));
+ const header=el('header',{className:'stage-head'},el('div',{className:'stage-title'},el('h1',{textContent:p.name}),el('p',{id:'stage-connection'},p.connected&&p.approved?el('button',{type:'button',id:'phone-link-key',textContent:subtitle(p)}):el('span',{textContent:subtitle(p)}),el('span',{id:'stage-codes',className:'stage-codes'}))));
  if(p.connected&&p.approved&&p.firstMinuteDismissed&&p.firstPressAt!=null)header.append(button('Play now',safely(()=>action({action:'play-now-open',playerId:p.id})),'btn light small play-again'));
  header.append(remove);
  // 2. Phone controls.
@@ -360,8 +361,9 @@ let seenSent=false;
 function seenUsage(){if(seenSent||usage.shown||!usage.available)return;seenSent=true;request('/api/action',{action:'usage-seen'}).then(r=>r.json()).then(d=>{if(d.usage){usage={...usage,...d.usage};renderUsage();}}).catch(()=>{seenSent=false;});}
 function toggleUsage(){if(!usage.available)return;usageNoticeDone=true;$('usage-notice').hidden=true;action({action:'usage-data',enabled:!(usage.enabled)}).then(d=>{if(d?.usage){usage=d.usage;renderUsage();}}).catch(()=>{});}
 function renderSettings(){const picker=$('default-profile'),options=profilesFor('gamepad');picker.replaceChildren(...options.map(p=>new Option(p.name,p.id)));picker.value=options.some(q=>q.id===studio.defaults.id)?studio.defaults.id:options[0]?.id;}
+const phoneLink = mountPhoneLink({request});
 let flashTimer;
-function render(){noteGameSwitches();if([...gameFlash.values()].some(f=>f.until>Date.now())){clearTimeout(flashTimer);flashTimer=setTimeout(renderPhones,3100);}const phones=allPhones();if(!phones.find(p=>p.id===selected)?.connected)clearMonitor();if(!phones.some(p=>p.id===selected))selected=phones[0]?.id||'';document.body.classList.toggle('first-open',!phones.length&&!playNow);renderPhones();status();renderStage();renderSettings();largeCode.update(rows);joinPrompt.update(rows);}
+function render(){noteGameSwitches();if([...gameFlash.values()].some(f=>f.until>Date.now())){clearTimeout(flashTimer);flashTimer=setTimeout(renderPhones,3100);}const phones=allPhones();if(!phones.find(p=>p.id===selected)?.connected)clearMonitor();if(!phones.some(p=>p.id===selected))selected=phones[0]?.id||'';document.body.classList.toggle('first-open',!phones.length&&!playNow);renderPhones();status();renderStage();phoneLink.sync(!playNow && phones.find(p=>p.id===selected),backend.os);renderSettings();largeCode.update(rows);joinPrompt.update(rows);}
 const joinPrompt=createJoinPrompt({request,picture:phonePicture,select:selectPhone});
 // Clicking the join code shows it large; a phone arriving closes it before its request opens.
 // showCode() records how many squares the code is across (data-squares) for its sharp size.

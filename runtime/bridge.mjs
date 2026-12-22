@@ -754,6 +754,10 @@ export function createCompanion({
           // The deck's newer icons (search, copy, screenshot...): drawn by phones that say so.
           newIcons: !!p.surfaceFeatures?.includes("surface-icons-2"),
           pingMs: p.pingMs ?? null,
+          ...(owner && p.approved && p.ws?.remote ? {
+            canRetryDirect: !!remoteCtl?.canRetryDirect?.(p.remoteId),
+            network: p.network || "unknown"
+          } : {}),
           ...(p.remoteConnection ? { connection: { ...p.remoteConnection }, reservedUntil: p.ws ? null : p.until } : {}),
           ...(owner ? { status: phoneCodes({ connected: !!p.ws, approved: !!p.approved, remote: !!p.remoteId, pingMs: p.pingMs, inputProblem: inputProblem(p) }).map(code => codeInfo(code, backend.os)) } : {}),
           ...(owner ? { pairingId:p.pairingId, pairingCode: p.pairingCode, settings: p.settings?supportedSettings(p.settings,p.settingsKeys):null, settingsKeys:p.settingsKeys ?? null, pro:p.pro ?? null, proIdentities:[p.pairingId,p.proIdentity].filter(Boolean), canOpenPro:!!p.ws?.secure && !p.ws.remote && p.approved && ["ios","android"].includes(p.app?.platform) && typeof p.pro==='boolean',
@@ -1979,16 +1983,23 @@ export function createCompanion({
       route(rid, route, roundTripMs) {
         const p = remoteSeat(rid);
         if (!p) return;
-        p.route = route;
+        if (p.remoteId !== rid || !p.ws?.remote) return;
+        // A ping from the previous path is never evidence for the new path.
+        if (p.route !== route) p.pingMs = null;
         if (Number.isFinite(roundTripMs)) p.pingMs = roundTripMs;
+        p.route = route;
         broadcast();
       },
       connection(rid, connection) {
         const p = remoteSeat(rid);
         if (!p) return;
+        if (p.remoteId !== rid) return;
+        // Retain the phone's own report, including seat reservation. Only put
+        // a reading beside the active path when the transports match.
         p.remoteConnection = { ...connection };
         p.network = connection.network;
-        p.pingMs = connection.pingMs;
+        const transport = ({ lan: "local", p2p: "peer" })[p.route] || p.route;
+        if (connection.route === transport) p.pingMs = connection.pingMs;
         broadcast();
       },
       removed(rid) {
@@ -2459,9 +2470,16 @@ export function createCompanion({
           if (body.action === "usage-seen") { await usage.shown(); return json(res, 200, { ok: true, usage: usage.status() }); }
           const p = seats.get(body.playerId);
           if(Object.hasOwn(body,'playerId') && (!p || p.kicked))return json(res,400,{error:'unknown_phone',message:'Choose a phone that exists.'});
-          const phoneAction=['controller','preset-edit-phone','mode','profile','allow-system','let-in','remove','phone-settings','open-pro','first-minute-dismiss','play-now-open','play-now-restart'].includes(body.action);
+          const phoneAction=['retry-direct','controller','preset-edit-phone','mode','profile','allow-system','let-in','remove','phone-settings','open-pro','first-minute-dismiss','play-now-open','play-now-restart'].includes(body.action);
           if(phoneAction&&!p)return json(res,400,{error:'unknown_phone',message:'Choose a phone that exists.'});
           if(typeof body.action==='string'&&body.action.startsWith('studio-')&&!p&&body.action!=='studio-default'&&!pairings?.key(body.pairing))return json(res,400,{error:'unknown_phone',message:'Choose a phone that exists.'});
+          if (body.action === "retry-direct") {
+            if (!p?.approved || !p.ws?.remote || !p.remoteId || p.handoff || !["relay", "turn"].includes(p.route))
+              return json(res, 409, { error: "route_changed", message: "Check the current phone connection." });
+            const started = !!remoteCtl?.retryDirect?.(p.remoteId);
+            if (started) connectionLog.add("", "Requested a direct connection for Player " + playerNumber(p) + ".", playerNumber(p));
+            return json(res, 200, { started });
+          }
           if (body.action === 'first-minute-dismiss' && p?.approved) {
             p.firstMinuteDismissed = true;
             for (const ws of clients) if (ws.role === 'host') send(ws, state(true));

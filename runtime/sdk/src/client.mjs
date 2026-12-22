@@ -383,6 +383,10 @@ export class Session {
     }
     if (this.role === "player") {
       if (frame.type === "peer") {
+        if (frame.retry === true) {
+          if (["relay", "turn"].includes(this.metrics.route)) this.checkPath();
+          return;
+        }
         if (frame.available === false) { this.peerOffer = null; this.#stopPeer(false); }
         else this.#startPeer(frame);
         return;
@@ -425,7 +429,7 @@ export class Session {
     const sample = performance.now() - start;
     // A single late pong during the first render still has a measured time, but cannot
     // establish sustained delay. Count only replies received on the active route.
-    this.slowPingReplies = sample > 150 ? Math.min(2, this.slowPingReplies + 1) : 0;
+    this.slowPingReplies = sample >= 120 ? Math.min(2, this.slowPingReplies + 1) : 0;
     this.pendingPings.delete(key);
     this.updateConnection({
       state: "connected",

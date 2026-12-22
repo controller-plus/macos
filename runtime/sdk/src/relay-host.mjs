@@ -199,6 +199,7 @@ export class RelayRoom {
       this.sentViews.clear();
       this.clocks.clear();
       this.jsonSequences.clear();
+      this.acceptsPeerRetry = f.peerRetry === 1 && !!f.peer;
       this.ice = Array.isArray(f.peer?.ice) ? f.peer.ice : [];
       // Views changed while the host was offline go out again once the roster says who is still
       // seated (seats can expire or be removed meanwhile).
@@ -367,6 +368,15 @@ export class RelayRoom {
     }
     this.#emit("input", { playerId, name: p?.name, input, source: p?.source || "phone", time, ...(recovered ? { recovered: true } : {}) });
   }
+  /** Ask only the currently seated phone to try a direct path. The relay remains live. */
+  retryDirect(playerId) {
+    const player = this.players.get(playerId);
+    if (!this.acceptsPeerRetry || !this.session.ready || !this.#live(playerId, player) ||
+        player.source !== "phone" || !Number.isSafeInteger(player.link) ||
+        !["relay", "turn"].includes(player.route) || this.pendingLinks.has(playerId)) return false;
+    return this.session.command("retry-peer", { playerId, link: player.link });
+  }
+
   clock(playerId) { return this.clocks.get(playerId)?.read() ?? null; }
   #connection(playerId, report, immediate = false) {
     const p = this.players.get(playerId);

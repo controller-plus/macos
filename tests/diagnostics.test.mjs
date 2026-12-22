@@ -59,7 +59,7 @@ test('the log says what changed, in fixed words, and keeps the latest 200 steps'
     'Player 1 joined (iPhone app 1.12.0) directly on this Wi-Fi.',
     'J1 Player 1 is waiting for you to let it in.',
     'Player 1 was let in.',
-    'L4 Player 1 now connects through controller.plus, then peer to peer.',
+    'L4 Player 1 now connects peer to peer with WebRTC.',
     'D6 Player 1: Trackpad, Keyboard and the deck need a direct connection.',
     'R4 Cannot reach controller.plus. Last try: the connection timed out. Attempt 2.',
     'N3 Player 1 disconnected. Its seat is kept for 5 minutes.',

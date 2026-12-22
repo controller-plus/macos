@@ -701,6 +701,8 @@ export function createRemote({
     r.on("route", ({ playerId, route, roundTripMs }) => {
       if (room === r && live.has(key(playerId))) {
         const owner = connection(key(playerId));
+        // A route event on promotion may still carry the last path's measurement.
+        if (owner.route && owner.route.route !== route) roundTripMs = null;
         owner.route = { route, roundTripMs };
         on.route(key(playerId), owner.socketOnly || !owner.packetIdentity && !owner.sdkPath ? "relay" : route, roundTripMs);
       }
@@ -805,6 +807,14 @@ export function createRemote({
       if (own(id) && ordered && Number.isFinite(ordered.at))
         return { stamp: ordered.at, age: Math.max(0, ordered.now() - ordered.at), seq: ordered.seq ?? ordered.jsonSeq };
       return null;
+    },
+    canRetryDirect(id) {
+      const pid = own(id);
+      return !!pid && !!room.acceptsPeerRetry && !!room.session.ready;
+    },
+    retryDirect(id) {
+      const pid = own(id);
+      return !!pid && room.retryDirect(pid);
     },
     peerRoute(id) {
       const pid = own(id);

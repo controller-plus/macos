@@ -130,6 +130,8 @@ export declare class RelayRoom {
   /** Merge into the saved gamepad view at most 20 times a second. False for unknown/non-phone seats. */
   instruments(playerId: string, patch: InstrumentPatch): boolean;
   patchSurface(playerId:string,patch:SurfacePatch):boolean;
+  /** True when a retry request was sent for this connected, relayed phone. */
+  retryDirect(playerId: string): boolean;
   clock(playerId:string):ClockEstimate|null;
   /** False leaves the state with the caller for retry. */
   state(value: unknown): boolean;
