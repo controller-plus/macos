@@ -72,6 +72,35 @@ latin("yo", "Yoruba", "Yorùbá", qwerty, {
 latin("az", "Azerbaijani", "Azərbaycanca", ["qwertyuiopü", "asdfghjklıə", "zxcvbnmöğşç"], { i: "İ", ı: "I", e: "ə" });
 latin("uz-Latn", "Uzbek (Latin)", "Oʻzbekcha", ["qwertyuiop", "asdfghjkl", "zxcvbnmʻ"], { "ʻ": "ʼ" });
 
+// Alternate letter arrangements use the same text, number and punctuation controls.
+// These identifiers are sent as data. An older controller can still use its base language.
+latin("en-dvorak", "English (Dvorak)", "English · Dvorak", ["pyfgcrl", "aoeuidhtns", "qjkxbmwvz"]);
+latin("en-colemak", "English (Colemak)", "English · Colemak", ["qwfpgjluy", "arstdhneio", "zxcvbkm"]);
+latin("en-workman", "English (Workman)", "English · Workman", ["qdrwbjfup", "ashtgyneoi", "zxmcvkl"]);
+latin("en-qwertz", "English (QWERTZ)", "English · QWERTZ", qwertz);
+latin("en-azerty", "English (AZERTY)", "English · AZERTY", ["azertyuiop", "qsdfghjklm", "wxcvbn"]);
+latin("tr-x-f", "Turkish (F)", "Türkçe · F", ["fgğıodrnhpqw", "uieaütkmlyşx", "jövcçzsb"], {
+  i: "İî", ı: "I", g: "ğ", s: "ş", c: "ç", o: "ö", u: "ü",
+});
+latin("fr-CA", "French (Canada)", "Français · Canada", ["qwertyuiop", "asdfghjkl", "zxcvbnmé"], { c: "ç", e: "éèêë", a: "àâæ", o: "ôœ", u: "ùûü" });
+latin("de-CH", "German (Switzerland)", "Deutsch · Schweiz", ["qwertzuiopü", "asdfghjklöä", "yxcvbnm"], { a:"àáâä", e:"éèêë", c:"ç", u:"üè", o:"öé" });
+latin("cs-qwerty", "Czech (QWERTY)", "Čeština · QWERTY", qwerty, { a:"á", c:"č", d:"ď", e:"ěé", i:"í", n:"ň", o:"ó", r:"ř", s:"š", t:"ť", u:"ůú", y:"ý", z:"ž" });
+latin("sk-qwerty", "Slovak (QWERTY)", "Slovenčina · QWERTY", qwerty, { a:"áä", c:"č", d:"ď", e:"é", i:"í", l:"ĺľ", n:"ň", o:"óô", r:"ŕ", s:"š", t:"ť", u:"ú", y:"ý", z:"ž" });
+
+latin("af", "Afrikaans", "Afrikaans", qwerty, { a:"áâä", e:"éèêë", i:"íîï", o:"óôö", u:"úûü", n:"ŉ", y:"ý" });
+latin("ca", "Catalan", "Català", ["qwertyuiop", "asdfghjklç", "zxcvbnm"], { a:"à", e:"èé", i:"íï", l:"·", o:"òó", u:"úü", c:"ç" });
+latin("eu", "Basque", "Euskara", ["qwertyuiop", "asdfghjklñ", "zxcvbnm"]);
+latin("gl", "Galician", "Galego", ["qwertyuiop", "asdfghjklñ", "zxcvbnm"], { n:"ñ", c:"ç", u:"úü" });
+latin("bs", "Bosnian", "Bosanski", ["qwertzuiopšđ", "asdfghjklčćž", "yxcvbnm"]);
+latin("sq", "Albanian", "Shqip", ["qwertyuiop", "asdfghjklë", "zxcvbnmç"]);
+latin("eo", "Esperanto", "Esperanto", qwerty, { c:"ĉ", g:"ĝ", h:"ĥ", j:"ĵ", s:"ŝ", u:"ŭ" });
+latin("fo", "Faroese", "Føroyskt", ["qwertyuiopð", "asdfghjklæø", "zxcvbnm"], { a:"á", i:"í", o:"óø", u:"ú", y:"ý" });
+latin("mi", "Māori", "Te reo Māori", qwerty, { a:"ā", e:"ē", i:"ī", o:"ō", u:"ū" });
+latin("ku", "Kurdish (Latin)", "Kurdî", qwerty, { c:"ç", e:"ê", i:"î", s:"ş", u:"û" });
+latin("lb", "Luxembourgish", "Lëtzebuergesch", qwertz, { a:"ä", e:"ëéèê", o:"ö", u:"ü" });
+latin("gd", "Scottish Gaelic", "Gàidhlig", qwerty, { a:"à", e:"è", i:"ì", o:"ò", u:"ù" });
+latin("br", "Breton", "Brezhoneg", ["azertyuiop", "qsdfghjklm", "wxcvbn"], { n:"ñ", u:"ù", e:"êéè", a:"â" });
+
 const russian = ["йцукенгшщзхъ", "фывапролджэ", "ячсмитьбю"];
 add("ru", "Russian", "Русский", "Cyrl", russian, { е: "ё" });
 add("uk", "Ukrainian", "Українська", "Cyrl", ["йцукенгшщзхї", "фівапролджє", "ячсмитьбюґ"]);
@@ -128,6 +157,10 @@ const devaMarks = [["\u0902", "mark"], ["\u0901", "mark"], ["\u0903", "mark"], [
 const devaAlt = { क: ["क\u093c"], ख: ["ख\u093c"], ग: ["ग\u093c"], ज: ["ज\u093c"], ड: ["ड\u093c"], ढ: ["ढ\u093c"], फ: ["फ\u093c"], य: ["य\u093c"] };
 indic("hi", "Hindi", "\u0939\u093f\u0928\u094d\u0926\u0940", "Deva", devaRows, devaVowels, devaSigns, devaMarks, devaAlt);
 indic("mr", "Marathi", "\u092e\u0930\u093e\u0920\u0940", "Deva", devaRows, devaVowels, devaSigns, devaMarks, devaAlt);
+indic("ne", "Nepali", "नेपाली", "Deva", devaRows, devaVowels, devaSigns, devaMarks, devaAlt);
+indic("or", "Odia", "ଓଡ଼ିଆ", "Orya", ["କଖଗଘଙଚଛଜଝଞ", "ଟଠଡଢଣତଥଦଧନ", "ପଫବଭମଯରଲଳ", "ଶଷସହୟୱ"], "ଅଆଇଈଉଊଋୠଌୡଏଐଓଔ",
+  [null, "\u0b3e", "\u0b3f", "\u0b40", "\u0b41", "\u0b42", "\u0b43", "\u0b44", "\u0b62", "\u0b63", "\u0b47", "\u0b48", "\u0b4b", "\u0b4c"],
+  [["\u0b01", "mark"], ["\u0b02", "mark"], ["\u0b03", "mark"], ["\u0b4d", "virama"], ["\u0b3c", "nukta"]], { ଡ: ["ଡ\u0b3c"], ଢ: ["ଢ\u0b3c"] });
 indic("bn", "Bengali", "\u09ac\u09be\u0982\u09b2\u09be", "Beng", ["কখগঘঙচছজঝঞ", "টঠডঢণতথদধন", "পফবভমযরলশ", "ষসহড়ঢ়য়"], "অআইঈউঊঋঌএঐওঔ",
   [null, "\u09be", "\u09bf", "\u09c0", "\u09c1", "\u09c2", "\u09c3", "\u09e2", "\u09c7", "\u09c8", "\u09cb", "\u09cc"],
   [["\u0982", "mark"], ["\u0981", "mark"], ["\u0983", "mark"], ["\u09cd", "virama"], ["\u09bc", "nukta"]]);
@@ -198,10 +231,15 @@ export function layoutFor(language) {
   let base = parts[0];
   if (!/^[a-z]{2,3}$/.test(base) || parts.slice(1).some((part) => !/^[a-z0-9]{1,8}$/.test(part))) return "en";
   // Stop at an extension singleton: private-use text is not a script subtag.
-  const core = parts.slice(1, parts.findIndex((part, i) => i > 0 && part.length === 1) < 0
-    ? parts.length : parts.findIndex((part, i) => i > 0 && part.length === 1));
+  const extension = parts.findIndex((part, i) => i > 0 && part.length === 1);
+  const core = parts.slice(1, extension < 0 ? parts.length : extension);
   const script = core.find((part) => /^[a-z]{4}$/.test(part));
-  base = ({ nb: "no", nn: "no", fil: "tl", iw: "he", in: "id", sh: "sr" })[base] || base;
+  base = ({ nb: "no", nn: "no", fil: "tl", iw: "he", in: "id", sh: "sr", mo: "ro", yue: "zh" })[base] || base;
+  const region = core.find(part => /^[a-z]{2}$/.test(part));
+  if (region) {
+    const regional = byId.get(base + "-" + region);
+    if (regional && (!script || regional.script.toLowerCase() === script)) return regional.id;
+  }
   if (script) {
     const exact = byId.get(`${base}-${script}`);
     if (exact) return exact.id;
@@ -227,7 +265,7 @@ function control(kind, width = 1) {
   return { kind, width };
 }
 function character(text, layout, shift) {
-  const turkic = layout.id === "tr" || layout.id === "az";
+  const turkic = layout.id === "tr" || layout.id === "tr-x-f" || layout.id === "az";
   const map = (c) => shift ? (layout.id === "ko" ? koreanShift[c] || c : upper(c, turkic)) : c;
   const key = { kind: "char", text: map(text) };
   const alt = [...new Set(chars(layout.alt[text] || []).map(map))].filter((c) => c !== key.text);

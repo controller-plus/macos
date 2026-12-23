@@ -12,6 +12,25 @@
 - [Usage data](#usage-data)
 - [Connection details and Report a problem](#connection-details-and-report-a-problem)
 
+## App language and keyboard layout
+
+**Change the desktop language.** Click the globe next to Settings, or open Settings and choose App language. Search by native name, translated name, English name or locale code. The app follows the computer by default. An explicit choice lasts across restarts until you choose Use system language. The picker includes 61 regional choices, including English. A missing translation falls back to English.
+
+<img src="images/find-language.png" width="480" alt="Searching for Turkce in App language brings up Türkçe and its English name, Turkish.">
+
+Try typing `Turkce`. Accents are optional. Choosing Türkçe changes the menus and leaves the connected phone in the same room.
+
+**Change the phone keyboard.** Select the phone, choose Keyboard, then search the layout list. Choose Use phone language to follow the phone, choose the computer's language, or select any of the 90 layouts. The layout belongs to the keyboard profile, independently of the desktop language. It works without changing your operating system keyboard. The names of your devices, apps and profiles, physical key codes and shortcuts stay as you set them.
+
+The controller needs the corresponding keyboard data. The picker marks the new layouts as unavailable for older phones. An existing shared profile stays intact. On an older phone it may display the base alphabet or English. The Chinese layouts provide Pinyin letters without a character candidate list. Typing still needs the normal input permissions and a trusted connection.
+
+<img src="images/find-layout.png" width="280" alt="Keyboard layout search for Turkish, with separate Turkish F and Turkish Q entries.">
+<img src="images/tr-x-f.png" width="500" alt="The phone's Turkish F keyboard with F G Ğ I O at the start of the top row.">
+
+Search for Turkish. Choose **Türkçe · F** and look for F at the top left on the phone. Choose **Türkçe · Q** to switch back to Q. If a profile is shared, check the list of phones before confirming a change.
+
+The executable includes the translations under `runtime/web/locales`. It reads the chosen catalog locally, validates it as text, and keeps an explicit choice in `interface-language.json` in the app's state directory. Only the local owner interface can read or change the choice through `GET` and `POST /api/ui-language`. The setting stays separate from pairings, profiles and usage reports.
+
 ## Run and pair
 
 Open the executable or Controller+.app. Its owner page shows a QR. Scan with the phone app, or the phone's camera for browser controls. Check the input monitor before opening a game. Pairing confirms networking; it does not establish native driver readiness.

@@ -1,3 +1,4 @@
+import { tr } from './locale.mjs';
 // hello@controller.plus, in the rail, Settings, Connection details and Report a problem. The address is
 // plain text and a blank mail link (no subject, no body, nothing filled in). Copy email puts the bare
 // address on the clipboard, only when it is pressed. Where the clipboard is not allowed, the address is
@@ -28,9 +29,9 @@ export function mountContact({ root = document, clipboard = () => globalThis.nav
       const board = clipboard();
       if (!board?.writeText) throw new Error("no clipboard");
       await board.writeText(CONTACT_EMAIL);
-      say(box, "Copied " + CONTACT_EMAIL);
+      say(box, tr("Copied ") + CONTACT_EMAIL);
     } catch {
-      say(box, select(box) ? `Selected. Press ${shortcut()} to copy it.` : `Copy is not available here. The address is ${CONTACT_EMAIL}`, true);
+      say(box, select(box) ? tr("Selected. Press {0} to copy it.", shortcut()) : tr("Copy is not available here. The address is {0}", CONTACT_EMAIL), true);
     }
   }
   function onClick(event) {
@@ -38,7 +39,7 @@ export function mountContact({ root = document, clipboard = () => globalThis.nav
     if (key) { event.preventDefault(); const box = key.closest(".contact"); if (box) void copy(box); return; }
     const mail = event.target.closest?.(".contact .contact-mail");
     // A blank email to us. Automated browsers (tests, captures) never open a mail app.
-    if (mail && automated()) { event.preventDefault(); say(mail.closest(".contact"), "Email is off in this test browser. Use Copy email."); }
+    if (mail && automated()) { event.preventDefault(); say(mail.closest(".contact"), tr("Email is off in this test browser. Use Copy email.")); }
   }
   root.addEventListener("click", onClick);
   return { copy, stop() { root.removeEventListener("click", onClick); for (const t of said.values()) timers.clearTimeout(t); } };

@@ -1,6 +1,9 @@
 // What a phone is, and the profiles of the kinds that are not a controller. A controller's
 // profile (one table: what every control sends) lives in preset-model.mjs.
 import {padConfig as legacyPadConfig} from './preset-model.mjs';
+import {LAYOUTS} from '../sdk/src/keyboards.mjs';
+import {tags as interfaceTags} from './locale.mjs';
+const supportedLayouts = new Set([...interfaceTags,...LAYOUTS.map(layout => layout.id)]);
 // "gamepad" is the Controller: one kind for gamepad buttons, keys and the mouse together.
 export const MODES = Object.freeze([
   ['gamepad', 'Controller'], ['trackpad', 'Trackpad'], ['keyboard', 'Keyboard'], ['deck', 'Button deck'],
@@ -22,7 +25,7 @@ export function validateProfile(p) {
     if (!Number.isFinite(c.speed) || c.speed < .25 || c.speed > 3) throw Error('Choose a pointer speed from 0.25 to 3.');
     config = {speed:c.speed};
   } else {
-    if (typeof c.language !== 'string' || !/^(auto|[a-z]{2,3}(?:-[A-Z]{2})?)$/.test(c.language)) throw Error('Choose a keyboard language.');
+    if (typeof c.language !== 'string' || (!supportedLayouts.has(c.language) && !/^(auto|[a-z]{2,3}(?:-[A-Z]{2})?)$/.test(c.language))) throw Error('Choose a keyboard language.');
     config = {language:c.language};
   }
   return {id:p.id,name:p.name,mode:p.mode,base:p.base,config};

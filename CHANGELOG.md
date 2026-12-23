@@ -1,5 +1,9 @@
 # Unreleased
 
+## 1.20.0 (2026-12-23)
+
+The desktop app follows your system language on first launch. Open the globe beside Settings to choose among 61 language and region options. The phone keyboard has a separate searchable list of 90 layouts. Switching languages keeps the current pairing and saved profiles.
+
 ## 1.19.0 (2026-12-23)
 
 Click the connection beside a phone’s name to see the route and ping. If controls go through a server, follow the steps for this computer and retry a direct connection without leaving the game.

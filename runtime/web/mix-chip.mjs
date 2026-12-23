@@ -1,3 +1,4 @@
+import { tr } from './locale.mjs';
 import {mixTheme,matchedLook,luminance,partName} from '../sdk/web/look-mix.mjs';
 import {paintPlastic,paintFinish,paintEffects,roundRect,fill,linear} from '../sdk/web/gamepad-paint.mjs';
 import {faceKey} from '../sdk/web/wheel-flight-paint.mjs';
@@ -25,7 +26,7 @@ export function paintPartChip(canvas,part,value,current=matchedLook()){
  }
  if(part==='screen'){
   fill(ctx,roundRect(62,44,596,292,35),t.bezel);fill(ctx,roundRect(87,69,546,242,13),t.lcd);
-  ctx.fillStyle=t.ink;ctx.font='bold 77px monospace';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('READY',W/2,H/2);
+  ctx.fillStyle=t.ink;ctx.font='bold 77px monospace';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(tr('READY'),W/2,H/2);
  }
  // The caption is part of the swatch. Several approved parts have exactly the same paint;
  // their source names distinguish them without inventing new colours or hiding choices.

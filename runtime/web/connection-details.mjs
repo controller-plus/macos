@@ -1,3 +1,4 @@
+import { tr } from './locale.mjs';
 // Connection details and Report a problem: what this computer and each phone are doing, with
 // the shared short codes, the recent steps, and a report the owner can edit, email or copy.
 // The runtime supplies a safe snapshot (diagnostics.mjs); nothing here sends a report by itself.
@@ -32,23 +33,23 @@ export function mountConnectionDetails({ request, root = document, timers = glob
   function render(d) {
     const c = d.computer, relay = c.relay;
     $("details-now").replaceChildren(el("div", { className: "details-lcd lcd" },
-      el("p", { className: "details-lcd-top" }, el("span", { textContent: "THIS COMPUTER" }), el("span", { textContent: `CONTROLLER+ ${d.app.version}`.toUpperCase() })),
+      el("p", { className: "details-lcd-top" }, el("span", { textContent: tr("THIS COMPUTER") }), el("span", { textContent: `CONTROLLER+ ${d.app.version}`.toUpperCase() })),
       ...c.codes.map(codeRow),
       el("dl", { className: "details-facts" },
-        el("dt", { textContent: "Computer input" }), el("dd", { textContent: INPUT[c.input] || c.input }),
-        el("dt", { textContent: "Gamepads" }), el("dd", { textContent: c.gamepad ? "Can be created" : "Not available" }),
-        el("dt", { textContent: "controller.plus" }), el("dd", { textContent: `${relay.code} · ${RELAY[relay.state] || relay.state}` + (relay.attempt ? ` · attempt ${relay.attempt}` : "") + (relay.error ? ` · ${relay.error}` : "") }),
-        el("dt", { textContent: "On this Wi-Fi" }), el("dd", { textContent: (c.local.address || "Address not shown") + (c.local.port ? ` · port ${c.local.port}` : "") + (c.local.securePort ? ` · app port ${c.local.securePort}` : "") }),
-        el("dt", { textContent: "System" }), el("dd", { textContent: `${d.system.os} · ${d.system.arch}` }))));
+        el("dt", { textContent: tr("Computer input") }), el("dd", { textContent: tr(INPUT[c.input]) || c.input }),
+        el("dt", { textContent: tr("Gamepads") }), el("dd", { textContent: c.gamepad ? tr("Can be created") : tr("Not available") }),
+        el("dt", { textContent: "controller.plus" }), el("dd", { textContent: `${relay.code} · ${tr(RELAY[relay.state]) || relay.state}` + (relay.attempt ? ` · attempt ${relay.attempt}` : "") + (relay.error ? ` · ${relay.error}` : "") }),
+        el("dt", { textContent: tr("On this Wi-Fi") }), el("dd", { textContent: (c.local.address || tr("Address not shown")) + (c.local.port ? ` · port ${c.local.port}` : "") + (c.local.securePort ? ` · app port ${c.local.securePort}` : "") }),
+        el("dt", { textContent: tr("System") }), el("dd", { textContent: `${d.system.os} · ${d.system.arch}` }))));
     $("details-phones").replaceChildren(...(d.phones.length ? d.phones.map((p) => el("article", { className: "details-phone" + (p.connected ? "" : " away") },
       el("div", { className: "details-phone-top" }, el("b", { className: "player-tag", textContent: "P" + p.player }),
-        el("span", {}, el("strong", { textContent: `Player ${p.player} · ${MODES[p.mode]}` }),
-          el("small", { textContent: [p.connected ? p.routeText : "Not connected", p.app, p.network, p.pingMs === null ? null : p.pingMs + " ms"].filter(Boolean).join(" · ") }))),
-      ...p.codes.map(codeRow))) : [el("p", { className: "details-empty", textContent: "No phones yet. Scan this computer's code with a phone to add one." })]));
+        el("span", {}, el("strong", { textContent: `${tr("Player")} ${p.player} · ${tr(MODES[p.mode])}` }),
+          el("small", { textContent: [p.connected ? p.routeText : tr("Not connected"), p.app, p.network, p.pingMs === null ? null : p.pingMs + " ms"].filter(Boolean).join(" · ") }))),
+      ...p.codes.map(codeRow))) : [el("p", { className: "details-empty", textContent: tr("No phones yet. Scan this computer's code with a phone to add one.") })]));
     const log = $("details-log"), top = log.scrollTop;
     log.replaceChildren(...(d.entries.length ? d.entries.slice().reverse().map((e) => el("li", { className: "log-entry " + e.level },
       el("time", { dateTime: e.at, textContent: time(e.at) }), e.code ? el("b", { className: "code-chip " + e.level, textContent: e.code }) : el("i", { className: "code-gap" }),
-      el("span", { textContent: e.text }))) : [el("li", { className: "log-entry info" }, el("span", { textContent: "No steps yet." }))]));
+      el("span", { textContent: e.text }))) : [el("li", { className: "log-entry info" }, el("span", { textContent: tr("No steps yet.") }))]));
     log.scrollTop = top;
   }
   async function refresh() {
@@ -58,7 +59,7 @@ export function mountConnectionDetails({ request, root = document, timers = glob
       render(await (await request("/api/diagnostics")).json());
       $("details-message").textContent = "";
     } catch (error) {
-      $("details-message").textContent = error.message || "Could not read the details. Try again.";
+      $("details-message").textContent = error.message || tr("Could not read the details. Try again.");
     } finally {
       refreshing = false;
       timers.clearTimeout(timer);
@@ -76,9 +77,9 @@ export function mountConnectionDetails({ request, root = document, timers = glob
         host.append(field); field.select();
         const done = root.execCommand("copy");
         field.remove(); focus?.focus?.();
-        if (!done) throw new Error("Could not copy. Select the report text and copy it yourself.");
+        if (!done) throw new Error(tr("Could not copy. Select the report text and copy it yourself."));
       }
-      status.textContent = "Copied. Paste it into an email to hello@controller.plus.";
+      status.textContent = tr("Copied. Paste it into an email to hello@controller.plus.");
       return true;
     } catch (error) { status.textContent = error.message; return false; }
   }
@@ -99,10 +100,10 @@ export function mountConnectionDetails({ request, root = document, timers = glob
       count("report-open");
       // The cursor waits under the first question.
       $("report-body").focus({ preventScroll: true });
-      $("report-body").setSelectionRange("What happened?\n".length, "What happened?\n".length);
+      $("report-body").setSelectionRange(tr("What happened?\n").length, tr("What happened?\n").length);
       $("report-body").scrollTop = 0;
     } catch (error) {
-      (details.open ? $("details-message") : $("error") || $("details-message")).textContent = error.message || "Could not prepare the report. Try again.";
+      (details.open ? $("details-message") : $("error") || $("details-message")).textContent = error.message || tr("Could not prepare the report. Try again.");
     }
   }
   details.addEventListener("close", () => timers.clearTimeout(timer));
@@ -122,9 +123,9 @@ export function mountConnectionDetails({ request, root = document, timers = glob
   // mail app; the dialog keeps Copy report for them.
   $("report-email").addEventListener("click", (event) => {
     $("report-email").href = mailLink(subject, $("report-body").value);
-    if (navigator.webdriver) { event.preventDefault(); $("report-message").textContent = "Email is off in this test browser. Use Copy report."; return; }
+    if (navigator.webdriver) { event.preventDefault(); $("report-message").textContent = tr("Email is off in this test browser. Use Copy report."); return; }
     count("report-email");
-    $("report-message").textContent = "Your email app opens with this report. If it does not, use Copy report.";
+    $("report-message").textContent = tr("Your email app opens with this report. If it does not, use Copy report.");
   });
   for (const id of ["details-open", "status-details"]) $(id)?.addEventListener("click", () => { root.getElementById("settings-dialog")?.close?.(); openDetails(); });
   $("report-open")?.addEventListener("click", () => { root.getElementById("settings-dialog")?.close?.(); void openReport(); });

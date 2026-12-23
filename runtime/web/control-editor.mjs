@@ -1,3 +1,4 @@
+import { tr } from './locale.mjs';
 // The control editor: the panel under the picture. With nothing selected it shows one line and
 // the profile's whole table; with a control selected, four large tiles (Gamepad button, Key,
 // Mouse, Nothing) and the picture, key field or tiles of the one that is chosen.
@@ -56,14 +57,14 @@ export function createControlEditor({host,phone,profile,backend,selected=-1,sele
   state.listening=openDirection(side,stick,j);state.auto=state.listening!==null;state.armed=null;state.refused=null;state.mods.clear();
   const done=commit(c=>{const s=c.sticks[side];if(s.mode!=='keys'){s.mode='keys';s.directions=[null,null,null,null];}s.directions[j]=t;});render();return done;};
  // A key this computer cannot press is never ignored silently while the field listens.
- const refusedText=()=>'This computer cannot press '+keyLabel(state.refused)+'. Press another key.';
+ const refusedText=()=>tr('This computer cannot press ')+keyLabel(state.refused)+'. Press another key.';
  // Every part of the editor carries its own ? beside its name.
  const labelled=(title,content,id)=>{const label=el('span',{className:'option-label',textContent:title});label.append(helpButton(id));const f=el('div',{className:'inspector-field editor-field'},label,content);f.dataset.helpOption=id;f.dataset.helpLinked=id;return f;};
  const note=(text,cls='editor-note')=>el('p',{className:cls,textContent:text});
  function dispose(){mounts.length=0;for(const stop of stops.splice(0))stop();}
  // The same four tiles for a button and for a stick; the words change, the places do not.
  function kindTiles(i,current,names,choose){
-  const group=el('div',{className:'target-kinds',role:'radiogroup',ariaLabel:'What '+controlName(i,type)+' sends'});
+  const group=el('div',{className:'target-kinds',role:'radiogroup',ariaLabel:tr('What ')+controlName(i,type)+' sends'});
   // A profile games see no controller for has no gamepad button or stick to choose.
   for(const [kind,title,sub]of names){
    if(noPad&&kind==='pad')continue;
@@ -87,7 +88,7 @@ export function createControlEditor({host,phone,profile,backend,selected=-1,sele
     if(index===-1||sticksOnly&&!stick)continue;
     let b=hits.get(index);
     if(!b){
-     const name=sticksOnly?(index==='left'?'Left stick':'Right stick'):padLabel(index,type),on=chosen===index;
+     const name=sticksOnly?(index==='left'?tr('Left stick'):tr('Right stick')):padLabel(index,type),on=chosen===index;
      b=el('button',{type:'button',className:'pad-target'+(stick?' pad-target-stick':'')+(on?' on':''),disabled:!canPad,onclick:()=>pick(index)});
      b.dataset.pad=String(index);b.dataset.focusKey='pad:'+index;b.setAttribute('aria-label',name);b.setAttribute('aria-pressed',String(on));b.title=name;
      art.append(b);hits.set(index,b);
@@ -105,20 +106,20 @@ export function createControlEditor({host,phone,profile,backend,selected=-1,sele
   if(!canPad){
    // The sentence and the way out sit above the editor when this profile already sends gamepad
    // buttons; a profile of keys says it here, where a gamepad button would be chosen.
-   const line=el('div',{className:'row-note pad-unavailable',role:'status'},el('b',{textContent:phone.inputProblem?.code==='gamepad'?'Gamepad buttons cannot be chosen on this computer yet.':noGamepadText(backend.os)}));
+   const line=el('div',{className:'row-note pad-unavailable',role:'status'},el('b',{textContent:phone.inputProblem?.code==='gamepad'?tr('Gamepad buttons cannot be chosen on this computer yet.'):noGamepadText(backend.os)}));
    if(fix&&phone.inputProblem?.code!=='gamepad')for(const f of fix)line.append(button(f.label,f.action,'btn small'));
    wrap.append(line);
-  }else wrap.append(note(sticksOnly?'Click the stick this one should move.':'Click the button this one should press.'));
+  }else wrap.append(note(sticksOnly?tr('Click the stick this one should move.'):tr('Click the button this one should press.')));
   return wrap;
  }
  // "Press any key now": listens, shows the key as a keycap, takes modifiers, and can be cleared.
  function keyField(i,current,{small=false,label}={}){
   const listening=state.listening===i,has=current?.type==='key';
   const b=el('button',{type:'button',className:'key-target'+(small?' small':'')+(listening?' listening':'')+(has?' has-key':''),onclick:()=>{state.listening=listening&&!state.auto?null:i;state.auto=false;state.armed=null;state.refused=null;state.mods.clear();render();}});
-  b.dataset.focusKey='key-target:'+i;b.dataset.keyTarget=String(i);b.setAttribute('aria-label',(label||controlName(i,type))+' · '+(listening?'press any key now':has?'sends '+targetLabel(current)+'. Press Enter to change':'press Enter, then any key'));
-  if(listening){b.append(el('span',{className:'key-prompt',textContent:'Press any key now'}));if(state.mods.size)b.append(keycaps({code:'…',mods:MODIFIERS.filter(m=>state.mods.has(m))}));}
-  else if(has)b.append(keycaps(current),el('small',{textContent:small?'':'Click to change'}));
-  else b.append(el('span',{className:'key-prompt',textContent:small?'Press a key':'Press any key now'}));
+  b.dataset.focusKey='key-target:'+i;b.dataset.keyTarget=String(i);b.setAttribute('aria-label',(label||controlName(i,type))+' · '+(listening?'press any key now':has?'sends '+targetLabel(current)+'. Press Enter to change':tr('press Enter, then any key')));
+  if(listening){b.append(el('span',{className:'key-prompt',textContent:tr('Press any key now')}));if(state.mods.size)b.append(keycaps({code:'…',mods:MODIFIERS.filter(m=>state.mods.has(m))}));}
+  else if(has)b.append(keycaps(current),el('small',{textContent:small?'':tr('Click to change')}));
+  else b.append(el('span',{className:'key-prompt',textContent:small?tr('Press a key'):tr('Press any key now')}));
   return b;
  }
  // While held: what a key does for as long as its button or stick stays held. One choice for a
@@ -127,21 +128,21 @@ export function createControlEditor({host,phone,profile,backend,selected=-1,sele
   // A Linux desktop repeats held keys itself, at its own pace: nothing to choose there.
   const able=targets.filter(canRepeat);if(!id||!able.length||backend.os==='Linux')return null;
   const current=REPEAT_MODES.includes(profile.repeat?.[id])?profile.repeat[id]:repeatDefault(able[0]);
-  const group=el('div',{className:'feel-choices held-choices',role:'radiogroup',ariaLabel:'While held'});
+  const group=el('div',{className:'feel-choices held-choices',role:'radiogroup',ariaLabel:tr('While held')});
   for(const mode of REPEAT_MODES){const on=mode===current,b=el('button',{type:'button',className:'chip-btn feel-choice'+(on?' on':''),textContent:REPEAT_NAMES[mode],tabIndex:on?0:-1,onclick:()=>on||commit(c=>{c.repeat={...(c.repeat||{}),[id]:mode};})});b.dataset.held=mode;b.dataset.focusKey='held:'+id+':'+mode;b.setAttribute('role','radio');b.setAttribute('aria-checked',String(on));group.append(b);}
-  const words={faster:stick?'The keys stay down while you push, and repeat faster the longer you hold and the further you push.':'The key stays down while you hold, and repeats faster the longer you hold.',
-   steady:(stick?'The keys stay':'The key stays')+' down and '+(stick?'repeat':'repeats')+' at one pace, like a held key on a keyboard.',
-   none:(stick?'The keys stay':'The key stays')+' down without repeating. A game or list that moves one step per key press takes one step.'}[current];
-  const field=labelled('While held',group,'key-repeat');field.append(note(words));return field;
+  const words={faster:stick?tr('The keys stay down while you push, and repeat faster the longer you hold and the further you push.'):tr('The key stays down while you hold, and repeats faster the longer you hold.'),
+   steady:(stick?tr('The keys stay'):tr('The key stays'))+tr(' down and ')+(stick?'repeat':'repeats')+tr(' at one pace, like a held key on a keyboard.'),
+   none:(stick?tr('The keys stay'):tr('The key stays'))+tr(' down without repeating. A game or list that moves one step per key press takes one step.')}[current];
+  const field=labelled(tr('While held'),group,'key-repeat');field.append(note(words));return field;
  }
  function keyPanel(i,current){
   const panel=el('div',{className:'key-capture'}),has=current?.type==='key';
   // Clear empties the field and keeps the Key tile open for the next key.
-  const clear=button('Clear',()=>{state.listening=null;state.armed=null;state.mods.clear();state.kinds.set(i,'key');commit(c=>table.set(c,i,null));},'chip-btn key-clear');clear.disabled=!has;
+  const clear=button(tr('Clear'),()=>{state.listening=null;state.armed=null;state.mods.clear();state.kinds.set(i,'key');commit(c=>table.set(c,i,null));},'chip-btn key-clear');clear.disabled=!has;
   panel.append(el('div',{className:'key-row'},keyField(i,current),clear));
-  const hint=state.armed===i?'Press Esc again to use the Esc key itself.':state.listening===i&&state.refused?refusedText():'Hold Ctrl, Alt, Shift or Cmd with the key to send both. Esc stops listening; press Esc twice to use the Esc key itself.';
+  const hint=state.armed===i?tr('Press Esc again to use the Esc key itself.'):state.listening===i&&state.refused?refusedText():tr('Hold Ctrl, Alt, Shift or Cmd with the key to send both. Esc stops listening; press Esc twice to use the Esc key itself.');
   panel.append(el('p',{className:'editor-note key-hint'+(state.listening===i&&state.refused?' warn':''),role:'status',textContent:hint}));
-  if(has&&!keys.includes(current.code))panel.append(note('This computer cannot press '+keyLabel(current.code)+'.','editor-note warn'));
+  if(has&&!keys.includes(current.code))panel.append(note(tr('This computer cannot press ')+keyLabel(current.code)+'.','editor-note warn'));
   const held=has?heldChoice(table.slot(i),[current]):null;if(held)panel.append(held);
   return panel;
  }
@@ -155,85 +156,85 @@ export function createControlEditor({host,phone,profile,backend,selected=-1,sele
  const mouseOf=id=>id==='double'?{type:'double-click'}:id.startsWith('wheel:')?wheelTarget(id.slice(6)):mouseTarget(Number(id.slice(6)));
  function heading(i,now){
   const title=el('h3',{},el('b',{textContent:controlName(i,type)}),' sends'),tag=el('div',{className:'now-sends'},now);
-  const head=el('div',{className:'inspect-title editor-title'},el('div',{},title),tag,button('Done',()=>select(-1),'quiet-key editor-done'));
+  const head=el('div',{className:'inspect-title editor-title'},el('div',{},title),tag,button(tr('Done'),()=>select(-1),'quiet-key editor-done'));
   return head;
  }
  function renderControl(i){
   const current=target(i),kind=shownKind(state.kinds.get(i)||(state.listening===i?'key':kindOf(current)));
   host.append(heading(i,targetTag(current,{type,off:!canPad})));
-  host.append(labelled('Choose what it sends',kindTiles(i,kind,[['pad','Gamepad button','What a game controller sends'],['key','Key','A key on the keyboard'],['mouse','Mouse','A click or the wheel'],['none','Nothing','This button is off']],choice=>{
+  host.append(labelled(tr('Choose what it sends'),kindTiles(i,kind,[['pad',tr('Gamepad button'),tr('What a game controller sends')],['key',tr('Key'),tr('A key on the keyboard')],['mouse',tr('Mouse'),tr('A click or the wheel')],['none',tr('Nothing'),tr('This button is off')]],choice=>{
    if(choice==='none'){state.kinds.delete(i);return current?assign(i,null):render();}
    state.kinds.set(i,choice);state.listening=choice==='key'?i:null;state.auto=choice==='key';state.armed=null;state.mods.clear();render();
   }),'sends'));
   const body=el('div',{className:'target-body'});host.append(body);
-  if(kind==='pad')body.append(labelled('Gamepad button',padPicker('Gamepad button for '+controlName(i,type),current?.type==='pad'?current.button:null,b=>assign(i,padTarget(b))),'sends-pad'));
-  else if(kind==='key')body.append(labelled('Key',keyPanel(i,current),'record-key'));
-  else if(kind==='mouse')body.append(labelled('Mouse',mouseTiles([['click:0','Left click','left'],['click:1','Right click','right'],['click:2','Middle click','middle'],['wheel:up','Scroll up','up'],['wheel:down','Scroll down','down'],['double','Double click','left']],mouseId(current),id=>assign(i,mouseOf(id)),'Mouse action'),'mouse-click'),note('The mouse needs the phone app on this Wi-Fi.'));
-  else body.append(note('This button does nothing.'));
+  if(kind==='pad')body.append(labelled(tr('Gamepad button'),padPicker(tr('Gamepad button for {0}',controlName(i,type)),current?.type==='pad'?current.button:null,b=>assign(i,padTarget(b))),'sends-pad'));
+  else if(kind==='key')body.append(labelled(tr('Key'),keyPanel(i,current),'record-key'));
+  else if(kind==='mouse')body.append(labelled(tr('Mouse'),mouseTiles([['click:0',tr('Left click'),'left'],['click:1',tr('Right click'),'right'],['click:2',tr('Middle click'),'middle'],['wheel:up',tr('Scroll up'),'up'],['wheel:down',tr('Scroll down'),'down'],['double',tr('Double click'),'left']],mouseId(current),id=>assign(i,mouseOf(id)),tr('Mouse action')),'mouse-click'),note(tr('The mouse needs the phone app on this Wi-Fi.')));
+  else body.append(note(tr('This button does nothing.')));
   if(built?.table.partOf.has(i))host.append(capFields(i,built.table.partOf.get(i)));
   const side=i===10||i===16?0:i===11||i===17?1:-1;
-  if(side>=0)host.append(button('Back to the '+(side?'right':'left')+' stick',()=>select(STICK+side),'quiet-key editor-back'));
+  if(side>=0)host.append(button(tr(side?'Back to the right stick':'Back to the left stick'),()=>select(STICK+side),'quiet-key editor-back'));
  }
  function renderStick(side){
   const i=STICK+side,stick=profile.sticks[side],kind=shownKind(state.kinds.get(i)||stickKind(stick)),name=controlName(i,type);
   const setMode=mode=>{state.kinds.delete(i);return commit(c=>{c.sticks[side].mode=mode;});};
   host.append(heading(i,stickTag(stick,{type,off:!canPad})));
-  host.append(labelled('Choose what it sends',kindTiles(i,kind,[['pad','Gamepad stick','A stick of a game controller'],['key','Keys','Four keys, like W A S D'],['mouse','Mouse','Move the pointer or scroll'],['none','Nothing','This stick is off']],choice=>{
+  host.append(labelled(tr('Choose what it sends'),kindTiles(i,kind,[['pad',tr('Gamepad stick'),tr('A stick of a game controller')],['key',tr('Keys'),tr('Four keys, like W A S D')],['mouse',tr('Mouse'),tr('Move the pointer or scroll')],['none',tr('Nothing'),tr('This stick is off')]],choice=>{
    if(choice==='none'){state.kinds.delete(i);return stick.mode==='off'?render():setMode('off');}
    state.kinds.set(i,choice);state.listening=choice==='key'?openDirection(side,stick,-1):null;state.auto=state.listening!==null;state.armed=null;state.mods.clear();render();
   }),'movement'));
   const body=el('div',{className:'target-body'});host.append(body);
   if(kind==='pad'){
-   body.append(labelled('Gamepad stick',padPicker('Gamepad stick for the '+name.toLowerCase(),['left','right'].includes(stick.mode)?stick.mode:null,mode=>setMode(mode),true),'sends-stick'));
+   body.append(labelled(tr('Gamepad stick'),padPicker(tr('Gamepad stick for the ')+name.toLowerCase(),['left','right'].includes(stick.mode)?stick.mode:null,mode=>setMode(mode),true),'sends-stick'));
    if(['left','right'].includes(stick.mode)){
-    const zone=el('input',{type:'range',min:0,max:.400,step:.010,value:stick.deadzone||0}),out=el('output',{textContent:Math.round((stick.deadzone||0)*100)+'%'});zone.setAttribute('aria-label',name+' dead zone');zone.dataset.focusKey='deadzone:'+side;
+    const zone=el('input',{type:'range',min:0,max:.400,step:.010,value:stick.deadzone||0}),out=el('output',{textContent:Math.round((stick.deadzone||0)*100)+'%'});zone.setAttribute('aria-label',name+tr(' dead zone'));zone.dataset.focusKey='deadzone:'+side;
     zone.oninput=()=>out.textContent=Math.round(zone.value*100)+'%';zone.onchange=()=>commit(c=>{const v=Number(zone.value);if(v)c.sticks[side].deadzone=v;else delete c.sticks[side].deadzone;});
-    const invert=el('button',{type:'button',className:'switch'+(stick.invertY?' on':''),onclick:()=>commit(c=>{if(c.sticks[side].invertY)delete c.sticks[side].invertY;else c.sticks[side].invertY=true;})});invert.setAttribute('role','switch');invert.setAttribute('aria-checked',String(!!stick.invertY));invert.setAttribute('aria-label',name+' invert up and down');invert.dataset.focusKey='invert:'+side;
-    body.append(el('div',{className:'stick-feel'},labelled('Dead zone',el('span',{className:'range-line'},zone,out),'deadzone'),labelled('Invert up / down',invert,'invert')));
+    const invert=el('button',{type:'button',className:'switch'+(stick.invertY?' on':''),onclick:()=>commit(c=>{if(c.sticks[side].invertY)delete c.sticks[side].invertY;else c.sticks[side].invertY=true;})});invert.setAttribute('role','switch');invert.setAttribute('aria-checked',String(!!stick.invertY));invert.setAttribute('aria-label',name+tr(' invert up and down'));invert.dataset.focusKey='invert:'+side;
+    body.append(el('div',{className:'stick-feel'},labelled(tr('Dead zone'),el('span',{className:'range-line'},zone,out),'deadzone'),labelled(tr('Invert up / down'),invert,'invert')));
    }
   }else if(kind==='key'){
    const directions=stick.mode==='keys'?stick.directions:[null,null,null,null];
-   const quick=el('div',{className:'key-sets',role:'group',ariaLabel:'Quick sets'});
-   for(const [label,codes]of [['W A S D',WASD],['Arrow keys',ARROWS]]){const on=stick.mode==='keys'&&directions.every((t,j)=>t?.type==='key'&&!t.mods&&t.code===codes[j]);const b=el('button',{type:'button',className:'key-set'+(on?' on':''),onclick:()=>{state.listening=null;state.auto=false;state.armed=null;state.refused=null;state.mods.clear();return commit(c=>{c.sticks[side].mode='keys';c.sticks[side].directions=codes.map(code=>keyTarget(code));});}},keycaps({code:codes[0]}),keycaps({code:codes[2]}),keycaps({code:codes[1]}),keycaps({code:codes[3]}),el('b',{textContent:label}));b.dataset.keys=label==='W A S D'?'wasd':'arrows';b.dataset.focusKey='keyset:'+b.dataset.keys;b.setAttribute('aria-pressed',String(on));quick.append(b);}
+   const quick=el('div',{className:'key-sets',role:'group',ariaLabel:tr('Quick sets')});
+   for(const [label,codes]of [['W A S D',WASD],[tr('Arrow keys'),ARROWS]]){const on=stick.mode==='keys'&&directions.every((t,j)=>t?.type==='key'&&!t.mods&&t.code===codes[j]);const b=el('button',{type:'button',className:'key-set'+(on?' on':''),onclick:()=>{state.listening=null;state.auto=false;state.armed=null;state.refused=null;state.mods.clear();return commit(c=>{c.sticks[side].mode='keys';c.sticks[side].directions=codes.map(code=>keyTarget(code));});}},keycaps({code:codes[0]}),keycaps({code:codes[2]}),keycaps({code:codes[1]}),keycaps({code:codes[3]}),el('b',{textContent:label}));b.dataset.keys=label==='W A S D'?'wasd':'arrows';b.dataset.focusKey='keyset:'+b.dataset.keys;b.setAttribute('aria-pressed',String(on));quick.append(b);}
    const grid=el('div',{className:'direction-keys'});
    ['Up','Down','Left','Right'].forEach((d,j)=>grid.append(el('div',{className:'direction-key'},el('span',{textContent:d}),keyField(30+side*4+j,directions[j],{small:true,label:name+' '+d.toLowerCase()}))));
    const refused=state.refused&&panelOf(state.listening)===i,armed=state.armed!==null&&panelOf(state.armed)===i,now=panelOf(state.listening)===i?(state.listening-30)%4:-1;
    const rest=now<0?[]:[now+1,now+2,now+3].filter(k=>k<4&&!directions[k]).map(k=>DIRECTIONS[k]);
-   const words=refused?refusedText():armed?'Press Esc again to use the Esc key itself.':now>=0?'Press the key for '+DIRECTIONS[now]+'.'+(rest.length?' Then '+(rest.length>1?rest.slice(0,-1).join(', ')+' and '+rest.at(-1):rest[0])+'.':'')+' Esc stops listening.':'Or click a direction and press its key. Esc stops listening; press Esc twice to use the Esc key itself.';
+   const words=refused?refusedText():armed?tr('Press Esc again to use the Esc key itself.'):now>=0?tr('Press the key for {0}.',tr(DIRECTIONS[now]))+(rest.length?tr(' Then ')+(rest.length>1?rest.slice(0,-1).join(', ')+' and '+rest.at(-1):rest[0])+'.':'')+tr(' Esc stops listening.'):tr('Or click a direction and press its key. Esc stops listening; press Esc twice to use the Esc key itself.');
    const hint=note(words,'editor-note key-hint'+(refused?' warn':''));hint.setAttribute('role','status');
-   body.append(labelled('Keys',el('div',{className:'stick-keys'},quick,grid),'stick-keys'),hint);
+   body.append(labelled(tr('Keys'),el('div',{className:'stick-keys'},quick,grid),'stick-keys'),hint);
    const held=stick.mode==='keys'?heldChoice('s'+side,directions,true):null;if(held)body.append(held);
   }else if(kind==='mouse'){
-   body.append(labelled('Mouse',mouseTiles([['mouse','Move the pointer','move'],['scroll','Scroll','scroll']],['mouse','scroll'].includes(stick.mode)?stick.mode:'',mode=>setMode(mode),'Mouse movement'),'stick-mouse'));
-   if(['mouse','scroll'].includes(stick.mode)){const speed=el('input',{type:'range',min:.250,max:3,step:.250,value:stick.speed||1}),out=el('output',{textContent:(stick.speed||1)+'×'});speed.setAttribute('aria-label',name+' speed');speed.dataset.focusKey='speed:'+side;speed.oninput=()=>out.textContent=speed.value+'×';speed.onchange=()=>commit(c=>{c.sticks[side].speed=Number(speed.value);});body.append(labelled('Speed',el('span',{className:'range-line'},speed,out),'speed'));}
-   body.append(note('The mouse needs the phone app on this Wi-Fi.'));
-  }else body.append(note('This stick does nothing when you move it.'));
+   body.append(labelled(tr('Mouse'),mouseTiles([['mouse',tr('Move the pointer'),'move'],['scroll',tr('Scroll'),'scroll']],['mouse','scroll'].includes(stick.mode)?stick.mode:'',mode=>setMode(mode),tr('Mouse movement')),'stick-mouse'));
+   if(['mouse','scroll'].includes(stick.mode)){const speed=el('input',{type:'range',min:.250,max:3,step:.250,value:stick.speed||1}),out=el('output',{textContent:(stick.speed||1)+'×'});speed.setAttribute('aria-label',name+' speed');speed.dataset.focusKey='speed:'+side;speed.oninput=()=>out.textContent=speed.value+'×';speed.onchange=()=>commit(c=>{c.sticks[side].speed=Number(speed.value);});body.append(labelled(tr('Speed'),el('span',{className:'range-line'},speed,out),'speed'));}
+   body.append(note(tr('The mouse needs the phone app on this Wi-Fi.')));
+  }else body.append(note(tr('This stick does nothing when you move it.')));
   // Its tap and double tap, as before: each opens the same four tiles.
   const taps=el('div',{className:'stick-taps'});
-  for(const [index,label,id]of [[10+side,'Tap','stick-tap'],[16+side,'Double tap','stick-double']]){const b=el('button',{type:'button',className:'tap-row',onclick:()=>select(index)},el('span',{textContent:label+' sends'}),targetTag(target(index),{type,off:!canPad}));b.dataset.control='b'+index;b.dataset.focusKey='tap:'+index;b.setAttribute('aria-label',controlName(index,type)+' · sends '+targetLabel(target(index),type));taps.append(b);}
-  host.append(labelled('Tap and double tap',taps,'stick-tap'));
+  for(const [index,label,id]of [[10+side,'Tap','stick-tap'],[16+side,tr('Double tap'),'stick-double']]){const b=el('button',{type:'button',className:'tap-row',onclick:()=>select(index)},el('span',{textContent:label+' sends'}),targetTag(target(index),{type,off:!canPad}));b.dataset.control='b'+index;b.dataset.focusKey='tap:'+index;b.setAttribute('aria-label',controlName(index,type)+' · sends '+targetLabel(target(index),type));taps.append(b);}
+  host.append(labelled(tr('Tap and double tap'),taps,'stick-tap'));
  }
  // A part button's own name (up to three characters) and its colour from the finish's four.
  function capFields(i,c){
   const wrap=el('div',{className:'cap-fields'}),parts=profile.parts||built.parts,id=c.id;
   const set=edit=>commit(d=>{const next=structuredClone(d.parts||built.parts);edit(next);for(const k of ['names','colors'])if(next[k]&&!Object.keys(next[k]).length)delete next[k];d.parts=next;});
   const labels=type==='nintendo'?CLASSIC_LABELS:STANDARD_LABELS,fallback=capName({...c,name:c.part==='buttons-6'||c.part==='buttons-9'?[...(c.part==='buttons-6'?'ABCXYZ':'123456789')][c.slot-1]:null},labels);
-  const input=el('input',{type:'text',maxLength:3,value:parts.names?.[id]||'',placeholder:fallback||'—',spellcheck:false,autocomplete:'off'});input.setAttribute('aria-label','Name on the '+controlName(i,type));input.dataset.focusKey='cap-name:'+i;
-  const warn=note('Use up to three letters, digits or signs, without spaces.','editor-note warn');warn.hidden=true;
+  const input=el('input',{type:'text',maxLength:3,value:parts.names?.[id]||'',placeholder:fallback||'—',spellcheck:false,autocomplete:'off'});input.setAttribute('aria-label',tr('Name on the {0}',controlName(i,type)));input.dataset.focusKey='cap-name:'+i;
+  const warn=note(tr('Use up to three letters, digits or signs, without spaces.'),'editor-note warn');warn.hidden=true;
   input.onchange=()=>{const v=input.value.trim();if(v&&!/^[!-~]{1,3}$/.test(v)){warn.hidden=false;return;}warn.hidden=true;set(next=>{next.names={...(next.names||{})};if(v)next.names[id]=v;else delete next.names[id];});};
   input.onkeydown=e=>{if(e.key==='Enter')input.blur();};
-  wrap.append(labelled('Name on the button',el('span',{className:'cap-name'},input,warn),'part-name'));
+  wrap.append(labelled(tr('Name on the button'),el('span',{className:'cap-name'},input,warn),'part-name'));
   // The finish's own four button colours: a finish's colours never change.
   const finish=phone.settings?.find(r=>r.id==='finish')?.value||'classic',theme=phone.settings?.some(r=>r.id==='look-body')?mixTheme(lookFromRows(phone.settings)):previewTheme(finish==='classic_dual'?'classic':finish);
-  const chosen=parts.colors?.[id]??c.color,swatches=el('div',{className:'cap-colours',role:'radiogroup',ariaLabel:'Colour of the '+controlName(i,type)});
-  ['Top button colour','Right button colour','Bottom button colour','Left button colour'].forEach((name,k)=>{const on=k===chosen,b=el('button',{type:'button',className:'cap-colour'+(on?' on':''),tabIndex:on?0:-1,onclick:()=>on||set(next=>{next.colors={...(next.colors||{})};next.colors[id]=k;})});b.style.setProperty('--swatch',theme.buttons[k]);b.style.setProperty('--ink',theme.labels?.[k]||'#fff');b.textContent=input.value||fallback||'';b.dataset.focusKey='cap-colour:'+i+':'+k;b.setAttribute('role','radio');b.setAttribute('aria-checked',String(on));b.setAttribute('aria-label',name);swatches.append(b);});
-  wrap.append(labelled('Colour',swatches,'part-colour'));
+  const chosen=parts.colors?.[id]??c.color,swatches=el('div',{className:'cap-colours',role:'radiogroup',ariaLabel:tr('Colour of the {0}',controlName(i,type))});
+  [tr('Top button colour'),tr('Right button colour'),tr('Bottom button colour'),tr('Left button colour')].forEach((name,k)=>{const on=k===chosen,b=el('button',{type:'button',className:'cap-colour'+(on?' on':''),tabIndex:on?0:-1,onclick:()=>on||set(next=>{next.colors={...(next.colors||{})};next.colors[id]=k;})});b.style.setProperty('--swatch',theme.buttons[k]);b.style.setProperty('--ink',theme.labels?.[k]||'#fff');b.textContent=input.value||fallback||'';b.dataset.focusKey='cap-colour:'+i+':'+k;b.setAttribute('role','radio');b.setAttribute('aria-checked',String(on));b.setAttribute('aria-label',name);swatches.append(b);});
+  wrap.append(labelled(tr('Colour'),swatches,'part-colour'));
   return wrap;
  }
  // Nothing selected: never an almost empty box. One line, and the whole table as a legend.
  function renderLegend(){
-  host.append(el('p',{className:'editor-hint',textContent:'Click any button on the picture to change what it does.'}));
-  const legend=el('div',{className:'legend',role:'group',ariaLabel:'What every control sends'});
+  host.append(el('p',{className:'editor-hint',textContent:tr('Click any button on the picture to change what it does.')}));
+  const legend=el('div',{className:'legend',role:'group',ariaLabel:tr('What every control sends')});
   const row=(i,tag)=>{const b=el('button',{type:'button',className:'legend-row',onclick:()=>select(i)},el('span',{textContent:controlName(i,type)}),tag);b.dataset.control='b'+i;b.dataset.focusKey='legend:'+i;b.setAttribute('aria-label',controlName(i,type)+' · sends '+tag.title);legend.append(b);};
   // A built controller lists the controls it has, its extra buttons last (each Off until given a target).
   const rows=built?built.table.rows:[0,1,2,3,4,5,6,7,8,9,12,13,14,15,STICK,10,STICK+1,11];

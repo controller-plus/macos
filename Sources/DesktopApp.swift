@@ -8,7 +8,9 @@ import WebKit
     private var buffer = Data()
     private var stopping = false
     private var joinAttentionRequest: Int?
-    private var normalTitle = "Controller+ — Your computer"
+    private var normalTitle = "Controller+"
+    private var joinTitle = "{0} wants to join"
+    private var stoppedMessage = "The companion stopped. Reopen the app, or check whether another copy is already running."
     // Integration harness only: keep the real core/quit lifecycle without opening a window.
     private static var updateTestHeadless: Bool {
         let env = ProcessInfo.processInfo.environment
@@ -45,7 +47,7 @@ import WebKit
         // The studio: phones on the left, the selected phone's look and keys on the right.
         let screen = NSScreen.main?.visibleFrame.size ?? NSSize(width:1440,height:900)
         window = NSWindow(contentRect: NSRect(x:0,y:0,width:min(1320,screen.width - 40),height:min(880,screen.height - 40)),styleMask:[.titled,.closable,.miniaturizable,.resizable,.fullSizeContentView],backing:.buffered,defer:false)
-        window.title = name + " — Your computer"
+        window.title = name
         normalTitle = window.title
         // A native dark app: the studio runs under a clear title bar and the window buttons float
         // over it (the page leaves them room); a thin strip along the top drags the window.
@@ -72,7 +74,7 @@ import WebKit
         window.contentView = container
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps:true)
-        web.loadHTMLString("<body style='background:#20202a;color:#e8dfcd;font:18px system-ui;padding:45px'>Starting the desktop companion…</body>",baseURL:nil)
+        web.loadHTMLString("<body style='background:#20202a;color:#e8dfcd;font:18px system-ui;padding:45px'>Controller+</body>",baseURL:nil)
         startCore()
     }
     private func startCore() {
@@ -83,6 +85,7 @@ import WebKit
         // This executable doubles as the input helper (--input-helper), so the virtual-gamepad
         // entitlement granted to the bundle applies to it.
         var environment = ProcessInfo.processInfo.environment
+        environment["CONTROLLER_PLUS_PREFERRED_LANGUAGES"] = Locale.preferredLanguages.prefix(16).joined(separator: ":")
         if Bundle.main.object(forInfoDictionaryKey: "ControllerPlusLocalPreview") as? Bool == true,
            let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
             environment["CONTROLLER_PLUS_STATE_DIR"] = environment["CONTROLLER_PLUS_STATE_DIR"]
@@ -100,7 +103,7 @@ import WebKit
             Task { @MainActor in self?.received(data) }
         }
         errors.fileHandleForReading.readabilityHandler = { handle in if handle.availableData.isEmpty { handle.readabilityHandler = nil } }
-        process.terminationHandler = { [weak self] _ in Task { @MainActor in guard let self, !self.stopping else { return };self.showError("The companion stopped. Reopen the app, or check whether another copy is already running.") } }
+        process.terminationHandler = { [weak self] _ in Task { @MainActor in guard let self, !self.stopping else { return };self.showError(self.stoppedMessage) } }
         service = process
         do { try process.run() } catch { showError("The companion could not start: " + error.localizedDescription) }
     }
@@ -111,10 +114,16 @@ import WebKit
             let line = buffer.prefix(upTo:newline)
             buffer.removeSubrange(...newline)
             guard let frame = try? JSONSerialization.jsonObject(with:Data(line)) as? [String:Any] else {continue}
+            if let labels = frame["labels"] as? [String:String] {
+                normalTitle = labels["title"] ?? "Controller+"
+                joinTitle = labels["join"] ?? "{0} wants to join"
+                stoppedMessage = labels["stopped"] ?? "The companion stopped. Reopen the app, or check whether another copy is already running."
+                if window?.titleVisibility == .hidden { window?.title = normalTitle }
+            }
             if frame["type"] as? String == "update-quit" { stopping = true; NSApp.terminate(nil); return }
             if frame["type"] as? String == "attention", frame["reason"] as? String == "join" { joinAttention(); continue }
             if frame["type"] as? String == "join-requests", let phones = frame["phones"] as? [[String:Any]] {
-                if let name = phones.first?["name"] as? String { window?.title = "● " + name + " wants to join" }
+                if let name = phones.first?["name"] as? String { window?.title = "● " + joinTitle.replacingOccurrences(of: "{0}", with: name) }
                 else { window?.title = normalTitle }
                 window?.titleVisibility = phones.isEmpty ? .hidden : .visible
                 if phones.isEmpty { cancelJoinAttention() }

@@ -12,6 +12,8 @@ Scan a game’s QR for its own controls. To play an installed game through the d
 
 ## By topic
 
+- [App language and phone keyboard layouts](reference.md#app-language-and-keyboard-layout)
+
 - [Signing a personal build](build.md#gamepad-mode-on-your-own-mac)
 - [Studio controls and layouts](reference.md#the-phone-studio)
 - [Input helper source](../Sources/InputHelper.swift)

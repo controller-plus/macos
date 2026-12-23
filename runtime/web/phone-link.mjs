@@ -1,3 +1,4 @@
+import { tr } from './locale.mjs';
 // Use the route carrying controls, never the signaling socket or the Wi-Fi name.
 export function describeLink(phone, os) {
   const local = ["local", "lan"].includes(phone.route);
@@ -6,37 +7,37 @@ export function describeLink(phone, os) {
   const cellular = (phone.connection?.network || phone.network) === "cellular";
   const measured = Number.isFinite(phone.pingMs) && phone.pingMs >= 0;
   const slow = measured && phone.pingMs >= 120;
-  const path = ({local:"Local connection", lan:"Direct on this network", p2p:"Peer to peer",
-    turn:"Via a nearby server", relay:"Via server"})[phone.route] || "Checking connection";
+  const path = ({local:tr("Local connection"), lan:tr("Direct on this network"), p2p:tr("Peer to peer"),
+    turn:tr("Via a nearby server"), relay:tr("Via server")})[phone.route] || tr("Checking connection");
   const steps = [];
   if (relayed) {
-    steps.push(cellular ? "This phone is using mobile data. Join the computer’s Wi-Fi to try a shorter route." :
-      "Use the same home network on both devices. Guest Wi-Fi can keep devices apart.");
-    if (os === "macOS") steps.push("On this Mac, open System Settings → Privacy & Security → Local Network. Allow Controller+.");
-    else if (os === "Windows") steps.push("On a trusted home network, check that Windows Firewall allows Controller+ on private networks.");
-    else steps.push("Check that your computer allows Controller+ to communicate on this local network.");
-    steps.push("If you use a VPN, check that it allows local connections.");
-  } else if (direct && slow) steps.push("Move closer to the Wi-Fi access point. Check for downloads using the connection.");
-  return {direct, relayed, path, steps, slow, ping:measured ? (phone.pingMs < 1 ? "<1" : Math.round(phone.pingMs))+" ms" : "Measuring…",
-    caption:relayed ? "Keep playing while you check the connection." :
-      local ? "Controls travel straight to this computer over your network." :
-      direct ? "Controls go straight from the phone to this computer." : "Waiting for the phone to report its route."};
+    steps.push(cellular ? tr("This phone is using mobile data. Join the computer’s Wi-Fi to try a shorter route.") :
+      tr("Use the same home network on both devices. Guest Wi-Fi can keep devices apart."));
+    if (os === "macOS") steps.push(tr("On this Mac, open System Settings → Privacy & Security → Local Network. Allow Controller+."));
+    else if (os === "Windows") steps.push(tr("On a trusted home network, check that Windows Firewall allows Controller+ on private networks."));
+    else steps.push(tr("Check that your computer allows Controller+ to communicate on this local network."));
+    steps.push(tr("If you use a VPN, check that it allows local connections."));
+  } else if (direct && slow) steps.push(tr("Move closer to the Wi-Fi access point. Check for downloads using the connection."));
+  return {direct, relayed, path, steps, slow, ping:measured ? (phone.pingMs < 1 ? "<1" : Math.round(phone.pingMs))+" ms" : tr("Measuring…"),
+    caption:relayed ? tr("Keep playing while you check the connection.") :
+      local ? tr("Controls travel straight to this computer over your network.") :
+      direct ? tr("Controls go straight from the phone to this computer.") : tr("Waiting for the phone to report its route.")};
 }
 
 export function mountPhoneLink({request}) {
   const make = (tag, cls, text = "") => Object.assign(document.createElement(tag),{className:cls,textContent:text});
   const panel = make("div","phone-route-popover");
   panel.id = "phone-route-popover"; panel.hidden = true;
-  panel.setAttribute("role","region"); panel.setAttribute("aria-label","Phone connection");
+  panel.setAttribute("role","region"); panel.setAttribute("aria-label",tr("Phone connection"));
   const who = make("span","pl-who"), close = make("button","pl-close","×");
-  close.type = "button"; close.setAttribute("aria-label","Close connection panel");
+  close.type = "button"; close.setAttribute("aria-label",tr("Close connection panel"));
   const line = make("div","pl-line"), route = make("strong","pl-route"), ping = make("strong","pl-ping");
   line.append(route,ping);
-  const diagram = make("div","pl-track"), phone = make("span","pl-phone","Phone"),
-    via = make("span","pl-via"), computer = make("span","pl-computer","Computer");
+  const diagram = make("div","pl-track"), phone = make("span","pl-phone",tr("Phone")),
+    via = make("span","pl-via"), computer = make("span","pl-computer",tr("Computer"));
   diagram.append(phone,via,computer);
   const caption = make("p","pl-caption"), steps = make("ol","pl-steps");
-  const footer = make("div","pl-footer"), retry = make("button","pl-retry","Retry direct connection"), details = make("button","pl-details","Details");
+  const footer = make("div","pl-footer"), retry = make("button","pl-retry",tr("Retry direct connection")), details = make("button","pl-details",tr("Details"));
   retry.type = details.type = "button"; details.dataset.openDetails = "";
   const note = make("p","pl-note"); note.setAttribute("role","status");
   footer.append(retry,details);
@@ -67,25 +68,25 @@ export function mountPhoneLink({request}) {
   }
   function clearRequest() {
     clearTimeout(cooldown); requesting = null; note.textContent = "";
-    retry.disabled = false; retry.textContent = "Retry direct connection";
+    retry.disabled = false; retry.textContent = tr("Retry direct connection");
   }
   retry.onclick = async () => {
     if (!current?.canRetryDirect || requesting) return;
     const ticket = requesting = {};
-    retry.disabled = true; retry.textContent = "Checking…";
+    retry.disabled = true; retry.textContent = tr("Checking…");
     try {
       const response = await request("/api/action",{action:"retry-direct",playerId:current.id});
       const result = await response.json();
       if (requesting !== ticket) return;
-      note.textContent = result.started ? "Waiting for the phone to connect directly…" : "A check may already be running. Keep the phone open.";
+      note.textContent = result.started ? tr("Waiting for the phone to connect directly…") : tr("A check may already be running. Keep the phone open.");
     } catch {
       if (requesting !== ticket) return;
-      note.textContent = "Couldn’t start a check. Make sure the phone is still connected.";
+      note.textContent = tr("Couldn’t start a check. Make sure the phone is still connected.");
     }
     place();
     cooldown = setTimeout(() => {
       if (requesting !== ticket) return;
-      clearRequest(); note.textContent = "Still using the server. Check the steps above and retry."; place();
+      clearRequest(); note.textContent = tr("Still using the server. Check the steps above and retry."); place();
     },8500);
   };
   close.onclick = () => { hide(); key?.focus({preventScroll:true}); };
@@ -109,12 +110,12 @@ export function mountPhoneLink({request}) {
     key.onclick = () => panel.hidden ? show(true) : hide();
     key.setAttribute("aria-controls",panel.id);
     key.setAttribute("aria-expanded",String(!panel.hidden));
-    key.title = "Connection details";
+    key.title = tr("Connection details");
     key.dataset.tone = panel.dataset.tone = !info.direct || info.slow ? "warning" : "direct";
     who.textContent = "P"+p.id.replace(/^p/,"")+" · "+p.name;
     route.textContent = info.path; ping.textContent = info.ping;
-    ping.title = p.route === "relay" ? "Phone to server round trip" : "Phone to computer round trip";
-    via.textContent = info.direct ? "Direct" : info.relayed ? "Server" : "Checking";
+    ping.title = p.route === "relay" ? tr("Phone to server round trip") : tr("Phone to computer round trip");
+    via.textContent = info.direct ? tr("Direct") : info.relayed ? tr("Server") : tr("Checking");
     caption.textContent = info.caption;
     const fingerprint = JSON.stringify(info.steps);
     if (steps.dataset.content !== fingerprint) {
@@ -124,7 +125,7 @@ export function mountPhoneLink({request}) {
     if (routeKey !== p.route) {
       const recovered = info.direct && !panel.hidden && routeKey && ["relay","turn"].includes(routeKey);
       clearTimeout(hintTimer); clearRequest();
-      if (recovered) note.textContent = "Connection restored.";
+      if (recovered) note.textContent = tr("Connection restored.");
       routeKey = p.route;
       if (info.relayed && !hintSeen) hintTimer = setTimeout(()=>{
         if (!document.hidden && !document.querySelector("dialog[open]") && key?.getBoundingClientRect().width) show(false);

@@ -1,3 +1,4 @@
+import { tr } from './locale.mjs';
 import {renderGame} from './bumper-circuit-render.mjs';
 
 export function mountPlayNow(host, {close, restart}) {
@@ -7,21 +8,21 @@ export function mountPlayNow(host, {close, restart}) {
   const name = document.createElement('h1');
   name.textContent = 'Bumper Circuit';
   const hint = document.createElement('p');
-  hint.textContent = 'Steer with the left stick. A boosts. Your car speeds up by itself.';
+  hint.textContent = tr('Steer with the left stick. A boosts. Your car speeds up by itself.');
   title.append(name, hint);
   const back = document.createElement('button');
-  back.type = 'button'; back.className = 'btn play-back'; back.textContent = 'Back to setup';
+  back.type = 'button'; back.className = 'btn play-back'; back.textContent = tr('Back to setup');
   back.onclick = close;
   header.append(title, back);
   const screen = document.createElement('div'); screen.className = 'play-screen';
   const canvas = document.createElement('canvas');
-  canvas.setAttribute('aria-label', 'Bumper Circuit race, controlled by the connected phones');
+  canvas.setAttribute('aria-label', tr('Bumper Circuit race, controlled by the connected phones'));
   screen.append(canvas);
   const foot = document.createElement('div'); foot.className = 'play-foot';
   const note = document.createElement('span');
-  note.textContent = 'Friends can scan the code and join this race.';
+  note.textContent = tr('Friends can scan the code and join this race.');
   const again = document.createElement('button');
-  again.type = 'button'; again.className = 'btn primary'; again.textContent = 'Race again'; again.hidden = true;
+  again.type = 'button'; again.className = 'btn primary'; again.textContent = tr('Race again'); again.hidden = true;
   again.onclick = restart;
   foot.append(note, again);
   host.replaceChildren(header, screen, foot);

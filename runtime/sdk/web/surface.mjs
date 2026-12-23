@@ -33,12 +33,20 @@ export function testViewportRect([x, y, w, h], bounds, turn = 0) {
   return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])];
 }
 
+function browserKeyboardLanguage() {
+  for (const tag of navigator.languages || []) {
+    const id = layoutFor(tag);
+    if (id !== "en" || /^en(?:[-_]|$)/i.test(tag)) return id;
+  }
+  return navigator.language || "en";
+}
+
 /**
  * createSurface({ element, skin, language, onEvent(name, payload), onMenu(), onPress(kind), insets })
  * returns { show(view), state(shared), resize(), destroy() }. `shared` is the room's public phone
  * state (for example the drawing's strokes), used when the phone joins mid-round.
  */
-export function createSurfaceView({ element, skin = "classic", theme: suppliedTheme = null, animation = false, language = () => navigator.language || "en", onEvent = () => {}, onButton = () => {}, onMenu = () => {}, onPress = () => {}, onDraw = () => {}, insets = null }) {
+export function createSurfaceView({ element, skin = "classic", theme: suppliedTheme = null, animation = false, language = browserKeyboardLanguage, onEvent = () => {}, onButton = () => {}, onMenu = () => {}, onPress = () => {}, onDraw = () => {}, insets = null }) {
   let theme = suppliedTheme || padTheme(skin);
   const reduced=matchMedia("(prefers-reduced-motion: reduce)");
   // `turn` is the page's rotation when a portrait phone shows the surface sideways (as the pad).
@@ -109,7 +117,20 @@ export function createSurfaceView({ element, skin = "classic", theme: suppliedTh
     padRoute(next.root);
     const fresh = !desc || desc.id !== next.id;
     const padChanged = [...pointers.values()].some(p=>p.kind==="pad"&&!padRoutes.some(n=>n.path===p.node.path&&n.event===p.node.event&&n.clickEvent===p.node.clickEvent&&n.scrollEvent===p.node.scrollEvent&&n.touchEvent===p.node.touchEvent));
-    if (fresh || padChanged) suspendInputs(true);
+    // A profile can change the layout without replacing the typing surface. Keep
+    // committed text, finish any composition and cancel touches on the old keys.
+    const layoutRequest = root => {
+      let language = null;
+      walk(root, n => { if (n.type === "keyboard") language = n.language; });
+      return language;
+    };
+    const changedLayout = !fresh && layoutRequest(desc.root) !== layoutRequest(next.root);
+    if (fresh || padChanged || changedLayout) suspendInputs(true);
+    if (changedLayout) {
+      local.layout = null;
+      local.page = "letters";
+      local.text = { text: textOf(local.text) };
+    }
     if (fresh) {
       local = freshLocal();
       // Tools start on the keys the game marked selected.

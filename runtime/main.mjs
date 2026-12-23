@@ -22,6 +22,7 @@ import { createJoinCode } from "./join-code.mjs";
 import { nodePeerConnection } from "./sdk/adapters/node-peer.mjs";
 import { findOjd, createOjdGamepads } from "./ojd.mjs";
 import { XBOX_DRIVER_ASSET, XBOX_DRIVER_FILE } from "./windows-driver.mjs";
+import { openLanguagePreference, preferredSystemLanguage, nativeMessages } from "./ui-language.mjs";
 import { openPhoneSettings } from "./phone-settings.mjs";
 import { createJoinAttention } from "./web/join-queue.mjs";
 async function main() {
@@ -174,6 +175,18 @@ async function main() {
     visitor: () => downloadVisitor(),
     ...usageTestTiming(),
   });
+  const localizedWindow = async language => {
+    const messages = await nativeMessages(asset,language);
+    return { title: messages.get("Controller+ · This computer") || "Controller+",
+      join: messages.get("{0} wants to join") || "{0} wants to join",
+      stopped: messages.get("The companion stopped. Reopen the app, or check whether another copy is already running.") };
+  };
+  const languagePreference = await openLanguagePreference(stateDirectory(), {
+    system: preferredSystemLanguage(),
+    onChange: async tag => {
+      if (process.argv.includes("--json")) console.log(JSON.stringify({ type:"language", labels:await localizedWindow(tag) }));
+    },
+  });
   const service = createCompanion({
     usage,
     onJoinRequests: createJoinAttention(line => { if (process.argv.includes("--json")) process.stdout.write(line); }),
@@ -193,6 +206,7 @@ async function main() {
     gameLinks: await openGameLinks(stateDirectory()),
     ownApps: isSea ? await ownAppIds().catch(() => []) : [],
     // New phones wait in the studio until the owner lets them in (a setting there turns it off).
+    languagePreference,
     phoneSettings: await openPhoneSettings(stateDirectory()),
     decks: await openDecks(stateDirectory()),
     deckDirectory: stateDirectory(),
@@ -229,6 +243,7 @@ async function main() {
     console.log(
       JSON.stringify({
         type: "ready",
+        labels: await localizedWindow(languagePreference.effective),
         ownerURL: ready.ownerURL,
         port: ready.port,
       }),

@@ -1,3 +1,4 @@
+import { tr } from './locale.mjs';
 import {helpButton} from './help.mjs';
 import {OPTION_HELP,optionHelpId} from './option-help.mjs';
 export const OPTION_SELECTOR='.inspector input:not([hidden]),.inspector select,.inspector textarea,.inspector button:not(.help):not([role=radio]),.inspector summary,.inspector [role=radiogroup],.page-settings input:not([hidden]),.page-settings select,.page-settings [role=radiogroup],.mix-panel [role=radiogroup],.mix-panel h5,.mix-panel input:not([hidden]),.mix-panel button:not(.help):not([role=radio]),.profile-side input:not([hidden]),.profile-side select,.profile-side button:not(.help):not([role=radio]),.profile-side summary,.deck-page-tabs button:not(.help),.finish-shelf h5,#settings-dialog input,#settings-dialog select,#settings-dialog button:not(.help),#rotate,#phone-link,#away';
@@ -9,7 +10,7 @@ function install(){
   const id=optionHelpId(n);if(!OPTION_HELP[id])continue;
   const field=n.closest('.inspector-field')||n.closest('label'),owner=field||n;
   if(owner.dataset.helpLinked){n.dataset.helpLinked=id;continue;}
-  const b=helpButton(id);b.setAttribute('aria-label','Help: '+(n.getAttribute('aria-label')||field?.firstElementChild?.textContent||n.textContent.trim()));b._option=owner;
+  const b=helpButton(id);b.setAttribute('aria-label',tr('Help: ')+(n.getAttribute('aria-label')||field?.firstElementChild?.textContent||n.textContent.trim()));b._option=owner;
   // Reveal the whole option before positioning its help, including the names below its tiles.
   if(owner.closest('.inspector'))b.addEventListener('click',()=>owner.scrollIntoView({block:'nearest',inline:'nearest'}),{capture:true});
   n.dataset.helpLinked=id;owner.dataset.helpLinked=id;

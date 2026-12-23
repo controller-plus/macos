@@ -1,3 +1,4 @@
+import { tr } from './locale.mjs';
 // Build your own controller in the studio (qa/parts/CONTRACT.md): which parts a phone shows, the
 // rows of the one table a built controller has, and the picture tiles that choose its left side,
 // right side and the keys on top. The parts themselves are the SDK's (gamepad-parts.mjs).
@@ -72,7 +73,7 @@ export function partPickers({current,change,stops=[]}){
  // from what was saved when the page was drawn (a second choice used to undo the first).
  let latest={...current};
  const pick=next=>{if(!next)return;latest=next;return change(latest);},out=[];
- for(const [side,title] of [['left','Left side'],['right','Right side']]){
+ for(const [side,title] of [['left',tr('Left side')],['right',tr('Right side')]]){
   const holder=document.createElement('div');let drawn=null;
   holder.sync=()=>{
    const now=sideChoice(latest,side),below=under(now.first);
@@ -88,17 +89,17 @@ export function partPickers({current,change,stops=[]}){
    change:value=>{const done=pick(withSide(latest,side,value,sideChoice(latest,side).second));holder.sync();return done;}});
   stops.push(first.dispose);out.push([side,title,first],[side+'-2',title+', second part',holder]);
  }
- const shoulders=pictureChoices({id:'part-shoulders',title:'Shoulders',options:SHOULDER_IDS.map(id=>[id,SHOULDER_NAMES[id]]),value:current.shoulders,change:value=>pick(normalizeParts({...latest,shoulders:value}))});
- stops.push(shoulders.dispose);out.push(['shoulders','Shoulders',shoulders]);
+ const shoulders=pictureChoices({id:'part-shoulders',title:tr('Shoulders'),options:SHOULDER_IDS.map(id=>[id,SHOULDER_NAMES[id]]),value:current.shoulders,change:value=>pick(normalizeParts({...latest,shoulders:value}))});
+ stops.push(shoulders.dispose);out.push(['shoulders',tr('Shoulders'),shoulders]);
  return out;
 }
 /** One line under the pickers when a combination needs saying something; or null. */
 export function partsNote(phone,parts,knows){
- if(phone?.settings?.length&&!knows)return 'This phone’s app shows the nearest built-in layout until it is updated. Every button still sends what the table says.';
+ if(phone?.settings?.length&&!knows)return tr('This phone’s app shows the nearest built-in layout until it is updated. Every button still sends what the table says.');
  // Two parts on a side: a phone app from before them ignores the combination as a whole.
- if(phone?.settings?.length&&needsTwoParts(parts)&&!knowsTwoParts(phone.settings))return 'This phone’s app cannot draw two parts on one side yet. It shows the nearest built-in layout until it is updated, and every button still sends what the table says.';
+ if(phone?.settings?.length&&needsTwoParts(parts)&&!knowsTwoParts(phone.settings))return tr('This phone’s app cannot draw two parts on one side yet. It shows the nearest built-in layout until it is updated, and every button still sends what the table says.');
  // The small phones: a home-button phone (667 x 375) and a notched one (812 x 375, its safe area kept).
- if(partsFit(parts,667,375).scaled||partsFit(parts,812,375,{insets:{left:50,right:50,bottom:21}}).scaled)return 'On small phones these parts are drawn a little smaller, so every button stays at least 44 points wide.';
+ if(partsFit(parts,667,375).scaled||partsFit(parts,812,375,{insets:{left:50,right:50,bottom:21}}).scaled)return tr('On small phones these parts are drawn a little smaller, so every button stays at least 44 points wide.');
  return null;
 }
 export {normalizeParts,namedLayout};

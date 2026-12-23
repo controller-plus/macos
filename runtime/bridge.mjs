@@ -1,3 +1,4 @@
+import { validChoice } from "./web/locale.mjs";
 import { noUsage } from "./usage.mjs";
 import { knownFeature, PHONE_SETTINGS, MODES as USAGE_MODES } from "./web/usage-catalog.mjs";
 import { createConnectionLog, createStateWatcher, diagnosticSnapshot, problemReport, phoneCodes, computerCodes, codeInfo, PROBLEM_CODES } from "./diagnostics.mjs";
@@ -16,6 +17,7 @@ import QRCode from "qrcode";
 import {
   parseFrame,
   validateHello,
+  compareVersions,
   applyInput,
   VERSION,
   MAX_FRAME_BYTES,
@@ -162,6 +164,7 @@ export function createCompanion({
   installDriver = () => installXboxDriver({ asset, platform }),
   gamepadFallback = null,
   pairings = null,
+  languagePreference = null,
   // Whether a new phone waits for the owner to let it in (the app passes its saved choice).
   phoneSettings = memoryPhoneSettings(),
   presets = createPresetStore(),
@@ -745,6 +748,9 @@ export function createCompanion({
           drawsScreens: supportsSurfaces(p.app),
           // The Controller+ app (where Pro is sold) or a phone browser.
           inApp: ["ios", "android"].includes(p.app?.platform),
+          // Keep the version on the host. Only the owner needs a compatibility hint.
+          ...(owner && ["ios", "android"].includes(p.app?.platform) && compareVersions(p.app?.version,"1.26.0") < 0
+            ? { legacyKeyboards: true } : {}),
           presetName: activePreset(p).name,
           mode: studioMode(p),
           studioProfileId: studioProfile(p)?.id,
@@ -2338,6 +2344,8 @@ export function createCompanion({
           !equal(req.headers.authorization, "Bearer " + ownerToken)
         )
           return json(res, 403, { error: "owner_required" });
+        if (url.pathname === "/api/ui-language" && req.method === "GET")
+          return json(res, 200, { language: languagePreference?.value ?? "auto", system: languagePreference?.system ?? null });
         if (url.pathname === "/api/updates" && req.method === "GET")
           return json(res, 200, updates?.status() || { enabled: false, channel: "development", currentVersion: null });
         if (url.pathname === "/api/updates/check" && req.method === "POST") {
@@ -2426,7 +2434,7 @@ export function createCompanion({
           if (removed) usage.feature("deck", "delete");
           return json(res, removed ? 200 : 404, { ok: removed });
         }
-        if (["/api/action", "/api/decks", "/api/events"].includes(url.pathname) && req.method === "POST") {
+        if (["/api/action", "/api/decks", "/api/events", "/api/ui-language"].includes(url.pathname) && req.method === "POST") {
           if (
             !String(req.headers["content-type"]).startsWith("application/json")
           )
@@ -2434,7 +2442,7 @@ export function createCompanion({
           let raw = "";
           for await (const chunk of req) {
             raw += chunk;
-            if (Buffer.byteLength(raw) > (url.pathname === "/api/decks" ? 1048576 : url.pathname === "/api/events" ? 32768 : 131072))
+            if (Buffer.byteLength(raw) > (url.pathname === "/api/ui-language" ? 256 : url.pathname === "/api/decks" ? 1048576 : url.pathname === "/api/events" ? 32768 : 131072))
               return json(res, 413, { error: "too_large" });
           }
           let body;
@@ -2445,6 +2453,13 @@ export function createCompanion({
           }
           if (!body || typeof body !== "object")
             return json(res, 400, { error: "invalid_action" });
+          if (url.pathname === "/api/ui-language") {
+            if (Array.isArray(body) || Object.keys(body).length !== 1 || !validChoice(body.language))
+              return json(res, 400, { error: "invalid_language" });
+            if (!languagePreference) return json(res, 503, { error: "preference_unavailable" });
+            await languagePreference.set(body.language);
+            return json(res, 200, { language: languagePreference.value });
+          }
           if (url.pathname === "/api/events") {
             const accepted = studioEvents(body);
             if (accepted === null) return json(res, 400, { error: "invalid_events" });

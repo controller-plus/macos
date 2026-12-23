@@ -1,12 +1,13 @@
+import { tr } from './locale.mjs';
 import {OPTION_HELP} from './option-help.mjs';
 import { createJoinQueue } from './join-queue.mjs';
 import { helpButton, closeHelp } from './help.mjs';
 
-export const joinHelp = p => OPTION_HELP.join.replace('{code}', p.pairingCode || 'the same code');
+export const joinHelp = p => tr(OPTION_HELP.join).replace('{code}', p.pairingCode || 'the same code');
 
 export function createJoinPrompt({ request, picture, select }) {
   const $ = id => document.getElementById(id), dialog = $('join-dialog'), queue = createJoinQueue();
-  const originalTitle = document.title;
+  const originalTitle = () => tr('Controller+ · This computer');
   let current = null, details = '', restore = null, composing = false, busy = false;
 
   function rememberFocus() {
@@ -35,7 +36,7 @@ export function createJoinPrompt({ request, picture, select }) {
   function render() {
     const state = queue.current(), p = state.phone;
     const title = state.waiting[0];
-    document.title = title ? '● ' + title.name + ' wants to join' : originalTitle;
+    document.title = title ? '● ' + tr('{0} wants to join',title.name) : originalTitle();
     if (!p) { close(); return; }
     if (!dialog.open && blocked()) return;
     const changed = current !== p.id;
@@ -44,15 +45,15 @@ export function createJoinPrompt({ request, picture, select }) {
       busy = false;
       $('join-error').textContent = '';
     }
-    const nextDetails = JSON.stringify([p.name, p.pairingCode, p.controller, p.settings]);
+    const nextDetails = JSON.stringify([document.documentElement.lang, p.name, p.pairingCode, p.controller, p.settings]);
     if (changed || details !== nextDetails) {
       details = nextDetails;
-      $('join-title').textContent = p.name + " wants to join";
+      $('join-title').textContent = tr('{0} wants to join',p.name);
       $('join-code').textContent = p.pairingCode || '—';
       $('join-picture').replaceChildren(picture(p));
       $('join-help').dataset.help = joinHelp(p);
     }
-    $('join-count').textContent = state.position + ' of ' + state.total;
+    $('join-count').textContent = state.position + (document.documentElement.lang === 'en' ? ' of ' : ' / ') + state.total;
     for (const id of ['join-let-in', 'join-remove']) $(id).disabled = busy;
     if (!dialog.open) {
       restore = rememberFocus();
@@ -79,7 +80,7 @@ export function createJoinPrompt({ request, picture, select }) {
       if (current === id) { busy = false; $('join-error').textContent = error.message; render(); }
     }
   }
-  const help = helpButton(''); help.id = 'join-help'; help.setAttribute('aria-label', 'Help with letting a phone in');
+  const help = helpButton(''); help.id = 'join-help'; help.setAttribute('aria-label', tr('Help with letting a phone in'));
   $('join-help-slot').append(help);
   $('join-let-in').addEventListener('click', () => answer('let-in'));
   $('join-remove').addEventListener('click', () => answer('remove'));

@@ -1,3 +1,4 @@
+import { tr } from './locale.mjs';
 // The Button deck editor. The picture is the deck exactly as this phone draws it; above it, one
 // key per page (app pages wear their apps' icons); under it, the selected key and the key shelf:
 // every action drawn as the key it makes. Nothing selected: a click on the shelf adds that key.
@@ -27,23 +28,23 @@ const MOD_KEYS = ['Meta', 'Control', 'Alt', 'Shift'];
 
 /** The words for what an action does, as the key card prints them. */
 function doesText(a, platform, d) {
-  if (!a) return 'Nothing';
+  if (!a) return tr('Nothing');
   switch (a.type) {
-    case 'hotkey': return a.keys.length ? (shortcutEntry(a.keys, platform)?.name ? shortcutEntry(a.keys, platform).name + ' · ' : '') + shortcutText(a.keys, platform) : 'A shortcut not recorded yet';
-    case 'text': return a.text ? 'Types “' + short(a.text, 40) + (a.text.length > 40 ? '…' : '') + '”' : 'Types text you write below';
-    case 'media': return {'play-pause': 'Play or pause', next: 'Next track', previous: 'Previous track'}[a.key];
-    case 'volume': return {up: 'Volume up', down: 'Volume down', mute: 'Mutes or unmutes the sound', set: 'Sets the volume to ' + Math.round((a.value ?? 0) * 100) + '%'}[a.op];
-    case 'mic': return {toggle: 'Mutes or unmutes the microphone', mute: 'Mutes the microphone', unmute: 'Unmutes the microphone'}[a.op];
-    case 'open': return a.target.kind === 'app' ? (a.target.value ? 'Opens ' + (appsList?.find(x => x.value === a.target.value)?.name || Object.values(APPS).find(x => [x.mac, x.windows, x.linux].includes(a.target.value))?.name || 'an app') : 'Opens an app you choose below') : a.target.kind === 'url' ? (a.target.value ? 'Opens ' + a.target.value : 'Opens a website you write below') : 'Opens a file';
-    case 'steam': return a.op === 'launch' ? 'Starts a Steam game' : a.op === 'bigpicture' ? 'Opens Steam Big Picture' : 'Opens your Steam library';
-    case 'page': return 'Shows the page “' + (d?.pages.find(p => p.id === a.page)?.name || 'Page') + '”';
+    case 'hotkey': return a.keys.length ? (shortcutEntry(a.keys, platform)?.name ? shortcutEntry(a.keys, platform).name + ' · ' : '') + shortcutText(a.keys, platform) : tr('A shortcut not recorded yet');
+    case 'text': return a.text ? 'Types “' + short(a.text, 40) + (a.text.length > 40 ? '…' : '') + '”' : tr('Types text you write below');
+    case 'media': return {'play-pause': tr('Play or pause'), next: tr('Next track'), previous: tr('Previous track')}[a.key];
+    case 'volume': return {up: tr('Volume up'), down: tr('Volume down'), mute: tr('Mutes or unmutes the sound'), set: tr('Sets the volume to ') + Math.round((a.value ?? 0) * 100) + '%'}[a.op];
+    case 'mic': return {toggle: tr('Mutes or unmutes the microphone'), mute: tr('Mutes the microphone'), unmute: tr('Unmutes the microphone')}[a.op];
+    case 'open': return a.target.kind === 'app' ? (a.target.value ? tr('Opens ') + (appsList?.find(x => x.value === a.target.value)?.name || Object.values(APPS).find(x => [x.mac, x.windows, x.linux].includes(a.target.value))?.name || tr('an app')) : tr('Opens an app you choose below')) : a.target.kind === 'url' ? (a.target.value ? tr('Opens ') + a.target.value : tr('Opens a website you write below')) : tr('Opens a file');
+    case 'steam': return a.op === 'launch' ? tr('Starts a Steam game') : a.op === 'bigpicture' ? tr('Opens Steam Big Picture') : tr('Opens your Steam library');
+    case 'page': return tr('Shows the page “{0}”',d?.pages.find(p => p.id === a.page)?.name || tr('Page'));
     case 'multi': return a.steps.length + (a.steps.length === 1 ? ' step' : ' steps') + ', in order';
-    case 'obs': return 'OBS: ' + ({scene: 'switch to ' + a.scene, 'mute-toggle': 'mute ' + a.input, 'stream-start': 'go live', 'stream-stop': 'stop the stream', 'stream-toggle': 'start or stop the stream', 'record-toggle': 'start or stop recording', 'record-pause': 'pause recording', 'replay-save': 'save the replay', chapter: 'add a chapter', 'virtualcam-toggle': 'virtual camera', 'studio-transition': 'transition', 'source-toggle': 'show or hide ' + a.source}[a.op] || a.op);
-    case 'counter': return 'Counter “' + a.id + '”: ' + ({add: 'add ' + (a.step ?? 1), sub: 'take ' + (a.step ?? 1) + ' off', reset: 'back to 0'}[a.op]);
+    case 'obs': return 'OBS: ' + ({scene: tr('switch to ') + a.scene, 'mute-toggle': 'mute ' + a.input, 'stream-start': tr('go live'), 'stream-stop': tr('stop the stream'), 'stream-toggle': tr('start or stop the stream'), 'record-toggle': tr('start or stop recording'), 'record-pause': tr('pause recording'), 'replay-save': tr('save the replay'), chapter: tr('add a chapter'), 'virtualcam-toggle': tr('virtual camera'), 'studio-transition': 'transition', 'source-toggle': tr('show or hide ') + a.source}[a.op] || a.op);
+    case 'counter': return 'Counter “' + a.id + '”: ' + ({add: 'add ' + (a.step ?? 1), sub: 'take ' + (a.step ?? 1) + ' off', reset: tr('back to 0')}[a.op]);
     case 'timer': return 'Timer “' + a.id + '”: ' + ({start: 'start' + (a.seconds ? ' ' + Math.round(a.seconds / 60) + ' min' : ''), stop: 'pause', reset: 'reset'}[a.op]);
     case 'streamerbot': return 'Streamer.bot: ' + a.name;
     case 'light': return 'Key Light: ' + a.op;
-    case 'sound': return 'Plays a sound';
+    case 'sound': return tr('Plays a sound');
     default: return '';
   }
 }
@@ -100,7 +101,7 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
   // ------------------------------------------------------------------------------------------
   // The picture: the phone's own surface, painted with this phone's finish.
   const wrap = el('div', {className: 'deck-studio'}), pages = el('div', {className: 'deck-pages', role: 'group'}), art = el('div', {className: 'deck-art'});
-  pages.setAttribute('aria-label', 'Pages');
+  pages.setAttribute('aria-label', tr('Pages'));
   const canvas = el('canvas', {width: 1000, height: 470}), targets = el('div', {className: 'deck-targets'}), ctx = canvas.getContext('2d');
   art.append(canvas, targets); wrap.append(pages, art); host.append(wrap);
   // The glow behind the deck, as on the phone: its own layer under the picture, painted only when
@@ -160,7 +161,7 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
     const b = el('button', {type: 'button', className: nav ? 'deck-nav' : 'deck-hit' + (add ? ' add-key' : '') + (saved?.id === state.key ? ' selected' : '')});
     b.dataset.key = nav ? k.id : add ? 'add' : saved.id;
     b.dataset.focusKey = 'deck-hit:' + b.dataset.key;
-    b.setAttribute('aria-label', nav ? (k.payload.delta < 0 ? 'Previous page' : 'Next page') : add ? 'Add a key to ' + page().name : saved.label + ': ' + doesText(saved.action, platform, d));
+    b.setAttribute('aria-label', nav ? (k.payload.delta < 0 ? tr('Previous page') : tr('Next page')) : add ? tr('Add a key to ') + page().name : saved.label + ': ' + doesText(saved.action, platform, d));
     Object.assign(b.style, {left: (offset[0] + r[0] * fit.scale) / 10 + '%', top: (offset[1] + r[1] * fit.scale) / 4.7 + '%', width: r[2] * fit.scale / 10 + '%', height: r[3] * fit.scale / 4.7 + '%'});
     b.addEventListener('click', () => {
       if (nav) return showPage((state.page + k.payload.delta + d.pages.length) % d.pages.length);
@@ -211,7 +212,7 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
       const b = el('button', {type: 'button', className: 'deck-page' + (on ? ' on' : '') + (apps.length ? ' follows' : '') + (open ? '' : ' locked')});
       b.dataset.page = p.id; b.dataset.focusKey = 'deck-page:' + p.id;
       b.setAttribute('aria-pressed', String(on));
-      b.setAttribute('aria-label', p.name + (apps.length ? ', shows while ' + apps.map(appName).join(' or ') + ' is in front' : i === 0 ? ', the first page' : ''));
+      b.setAttribute('aria-label', p.name + (apps.length ? tr(', shows while ') + apps.map(appName).join(' or ') + tr(' is in front') : i === 0 ? tr(', the first page') : ''));
       const art = el('span', {className: 'page-art'});
       if (apps.length) for (const id of apps.slice(0, 3)) art.append(appIcon(id, 20));
       else art.append(el('span', {className: 'page-glyph', textContent: i === 0 ? '⌂' : String(i + 1)}));
@@ -220,19 +221,19 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
       b.addEventListener('click', () => showPage(i));
       pages.append(b);
     });
-    const add = el('button', {type: 'button', className: 'deck-page add'}, el('span', {className: 'page-glyph', textContent: '+'}), el('span', {className: 'page-name', textContent: 'Page'}));
-    add.dataset.focusKey = 'deck-page:add'; add.setAttribute('aria-label', 'Add a page');
+    const add = el('button', {type: 'button', className: 'deck-page add'}, el('span', {className: 'page-glyph', textContent: '+'}), el('span', {className: 'page-name', textContent: tr('Page')}));
+    add.dataset.focusKey = 'deck-page:add'; add.setAttribute('aria-label', tr('Add a page'));
     if (!pro) add.append(el('span', {className: 'pro-tag', textContent: 'PRO'}));
     add.disabled = d.pages.length >= 12;
     add.addEventListener('click', () => {
-      if (!pro) return needPro('Pages you add come with Pro: a page for any app or game that shows by itself, or a page you flip to.');
+      if (!pro) return needPro(tr('Pages you add come with Pro: a page for any app or game that shows by itself, or a page you flip to.'));
       state.panel = {kind: 'new-page'}; state.key = null; renderEditor(); reveal();
     });
     pages.append(add, helpButton('deck-pages'));
   }
   function showPage(i) {
     const target = d.pages[i];
-    if (!pageOpen(target)) return needPro('This page was added on a Pro phone. Pages you add come with Pro.');
+    if (!pageOpen(target)) return needPro(tr('This page was added on a Pro phone. Pages you add come with Pro.'));
     stopRecording();
     state.page = i; state.key = null; state.gesture = 'action'; state.panel = null; state.pro = '';
     renderPages(); draw(); renderEditor();
@@ -261,9 +262,9 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
   }
   function proNote() {
     const note = el('div', {className: 'deck-pro-note', role: 'status'}, el('span', {className: 'pro-tag', textContent: 'PRO'}), el('span', {textContent: state.pro}));
-    if (openPro) { const b = el('button', {type: 'button', className: 'btn primary small deck-pro-open', textContent: 'Open Pro on ' + phone.name}); b.addEventListener('click', () => Promise.resolve(openPro()).catch(reportError)); note.append(b); }
-    else note.append(el('span', {className: 'deck-pro-where', textContent: 'Get Pro in the Controller+ app on this phone.'}));
-    const close = el('button', {type: 'button', className: 'deck-pro-close editor-done', textContent: 'OK'}); close.addEventListener('click', () => { state.pro = ''; renderEditor(); });
+    if (openPro) { const b = el('button', {type: 'button', className: 'btn primary small deck-pro-open', textContent: tr('Open Pro on {0}',phone.name)}); b.addEventListener('click', () => Promise.resolve(openPro()).catch(reportError)); note.append(b); }
+    else note.append(el('span', {className: 'deck-pro-where', textContent: tr('Get Pro in the Controller+ app on this phone.')}));
+    const close = el('button', {type: 'button', className: 'deck-pro-close editor-done', textContent: tr('OK')}); close.addEventListener('click', () => { state.pro = ''; renderEditor(); });
     note.append(close);
     return note;
   }
@@ -271,23 +272,23 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
   function pageBar() {
     const p = page(), apps = appsOf(p), first = state.page === 0;
     const bar = el('div', {className: 'deck-page-bar'});
-    const name = typed(el('input', {value: p.name, maxLength: 24, className: 'lcd-input', ariaLabel: 'Page name'}), v => { const value = v.trim().slice(0, 24); if (value && value !== p.name) edit(x => { x.pages[state.page].name = value; }, {redraw: false}).then(live => { if (live) { renderPages(); draw(); } }); });
+    const name = typed(el('input', {value: p.name, maxLength: 24, className: 'lcd-input', ariaLabel: tr('Page name')}), v => { const value = v.trim().slice(0, 24); if (value && value !== p.name) edit(x => { x.pages[state.page].name = value; }, {redraw: false}).then(live => { if (live) { renderPages(); draw(); } }); });
     name.dataset.focusKey = 'deck-page-name'; name.dataset.helpOption = 'page-name';
-    bar.append(el('label', {className: 'inspector-field page-name-field'}, el('span', {textContent: 'Page'}), name));
+    bar.append(el('label', {className: 'inspector-field page-name-field'}, el('span', {textContent: tr('Page')}), name));
     const follow = el('div', {className: 'page-follow'});
     if (apps.length) {
       const icons = el('span', {className: 'follow-icons'}); for (const id of apps) icons.append(appIcon(id, 24));
-      follow.append(el('span', {className: 'follow-text', textContent: 'Shows by itself while'}), icons, el('span', {className: 'follow-text', textContent: (apps.length > 1 ? 'one of these is' : appName(apps[0]) + ' is') + ' in front.'}));
-    } else follow.append(el('span', {className: 'follow-text', textContent: first ? 'Your phone’s main page.' : 'A page you flip to with the arrows on your phone.'}));
-    const change = el('button', {type: 'button', className: 'chip-btn follow-change', textContent: apps.length ? 'Change apps' : 'Follow an app'});
+      follow.append(el('span', {className: 'follow-text', textContent: tr('Shows by itself while')}), icons, el('span', {className: 'follow-text', textContent: (apps.length > 1 ? tr('one of these is') : appName(apps[0]) + ' is') + tr(' in front.')}));
+    } else follow.append(el('span', {className: 'follow-text', textContent: first ? tr('Your phone’s main page.') : tr('A page you flip to with the arrows on your phone.')}));
+    const change = el('button', {type: 'button', className: 'chip-btn follow-change', textContent: apps.length ? tr('Change apps') : tr('Follow an app')});
     change.dataset.focusKey = 'deck-follow'; change.dataset.helpOption = 'page-follow';
     change.addEventListener('click', () => { state.panel = {kind: 'follow'}; state.key = null; renderEditor(); });
     follow.append(change);
     bar.append(follow);
     const tools = el('div', {className: 'page-tools'});
-    const style = el('div', {className: 'deck-style', role: 'radiogroup', ariaLabel: 'Keys'});
+    const style = el('div', {className: 'deck-style', role: 'radiogroup', ariaLabel: tr('Keys')});
     style.dataset.helpOption = 'deck-style';
-    for (const [id, title] of [['bright', 'Bright'], ['glass', 'Glass']]) {
+    for (const [id, title] of [['bright', tr('Bright')], ['glass', tr('Glass')]]) {
       // The choice this phone shows: a free phone shows a glass deck (from a Pro phone) as Bright.
       const on = (glass() ? 'glass' : 'bright') === id, b = el('button', {type: 'button', className: 'style-choice' + (on ? ' on' : ''), tabIndex: on ? 0 : -1});
       b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(on)); b.dataset.style = id; b.dataset.focusKey = 'deck-style:' + id;
@@ -295,14 +296,14 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
       if (id === 'glass' && !pro) b.append(el('span', {className: 'pro-tag', textContent: 'PRO'}));
       b.addEventListener('click', () => {
         if (on) return;
-        if (id === 'glass' && !pro) return needPro(d.style === 'glass' ? 'This deck has glass keys on Pro phones. This phone shows them bright until it has Pro.' : 'Glass keys come with Pro: dark glass keys with lit icons, like a studio deck.');
+        if (id === 'glass' && !pro) return needPro(d.style === 'glass' ? tr('This deck has glass keys on Pro phones. This phone shows them bright until it has Pro.') : tr('Glass keys come with Pro: dark glass keys with lit icons, like a studio deck.'));
         edit(x => { if (id === 'glass') x.style = 'glass'; else delete x.style; });
       });
       style.append(b);
     }
     tools.append(style);
     if (!first) {
-      const remove = el('button', {type: 'button', className: 'chip-btn danger page-remove', textContent: 'Remove page'});
+      const remove = el('button', {type: 'button', className: 'chip-btn danger page-remove', textContent: tr('Remove page')});
       remove.dataset.focusKey = 'deck-page-remove'; remove.dataset.helpOption = 'remove-page';
       remove.addEventListener('click', removePage);
       tools.append(remove);
@@ -324,48 +325,48 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
   // The selected key: as it looks on the phone, its name, colour, icon, what each gesture does.
   function keyCard(k) {
     const card = el('section', {className: 'deck-keycard'});
-    card.setAttribute('aria-label', 'Selected key');
+    card.setAttribute('aria-label', tr('Selected key'));
     const preview = el('canvas', {className: 'key-preview', width: 240, height: 240});
     paintTile(preview, k, 120);
     const fields = el('div', {className: 'keycard-fields'});
-    const name = typed(el('input', {value: k.label, maxLength: 14, className: 'lcd-input', ariaLabel: 'Key name', placeholder: 'No name'}), v => {
+    const name = typed(el('input', {value: k.label, maxLength: 14, className: 'lcd-input', ariaLabel: tr('Key name'), placeholder: tr('No name')}), v => {
       const value = short(v.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, ''));
       if (value !== k.label) edit(x => { const target = x.pages[state.page].keys.find(y => y.id === k.id); if (target) target.label = value; }, {redraw: false}).then(live => { if (live) { draw(); paintTile(preview, key() || k, 120); } });
     });
     name.dataset.focusKey = 'deck-key-name'; name.dataset.helpOption = 'key-name';
     const does = el('p', {className: 'key-does', textContent: doesText(k.action, platform, d)});
-    fields.append(el('div', {className: 'keycard-top'}, el('label', {className: 'inspector-field key-name-field'}, el('span', {textContent: 'Name'}), name), does));
+    fields.append(el('div', {className: 'keycard-top'}, el('label', {className: 'inspector-field key-name-field'}, el('span', {textContent: tr('Name')}), name), does));
     // Text to type, or a website: written here, saved as you type.
     const a = k[state.gesture];
     if (a?.type === 'text') {
-      const box = typed(el('textarea', {value: a.text, maxLength: 1024, className: 'key-text', ariaLabel: 'Text to type', placeholder: 'Write what this key types, such as your email address'}), v => edit(x => { const t = x.pages[state.page].keys.find(y => y.id === k.id); if (!t?.[state.gesture] || t[state.gesture].type !== 'text') return; t[state.gesture].text = v; if (state.gesture === 'action' && (!t.label || t.label === 'Text' || t.label === short(a.text))) t.label = short(v) || 'Text'; }, {redraw: false}).then(live => { if (live) { draw(); does.textContent = doesText(key()?.[state.gesture], platform, d); } }));
+      const box = typed(el('textarea', {value: a.text, maxLength: 1024, className: 'key-text', ariaLabel: tr('Text to type'), placeholder: tr('Write what this key types, such as your email address')}), v => edit(x => { const t = x.pages[state.page].keys.find(y => y.id === k.id); if (!t?.[state.gesture] || t[state.gesture].type !== 'text') return; t[state.gesture].text = v; if (state.gesture === 'action' && (!t.label || t.label === 'Text' || t.label === short(a.text))) t.label = short(v) || tr('Text'); }, {redraw: false}).then(live => { if (live) { draw(); does.textContent = doesText(key()?.[state.gesture], platform, d); } }));
       box.dataset.focusKey = 'deck-key-text'; box.dataset.helpOption = 'key-text';
-      fields.append(el('label', {className: 'inspector-field key-text-field'}, el('span', {textContent: 'Types'}), box));
+      fields.append(el('label', {className: 'inspector-field key-text-field'}, el('span', {textContent: tr('Types')}), box));
     } else if (a?.type === 'open' && a.target.kind === 'url') {
-      const box = typed(el('input', {value: a.target.value, maxLength: 300, className: 'key-url', ariaLabel: 'Website address', placeholder: 'youtube.com/@yourchannel', spellcheck: false}), v => {
+      const box = typed(el('input', {value: a.target.value, maxLength: 300, className: 'key-url', ariaLabel: tr('Website address'), placeholder: 'youtube.com/@yourchannel', spellcheck: false}), v => {
         let value = v.trim(); if (value && !/^[a-z][a-z0-9+.-]*:/i.test(value)) value = 'https://' + value;
         let url = null; try { url = value ? new URL(value) : null; } catch {}
-        if (value && (!url || !['http:', 'https:'].includes(url.protocol) || !url.hostname)) { does.textContent = 'Write a website address, such as youtube.com'; return; }
+        if (value && (!url || !['http:', 'https:'].includes(url.protocol) || !url.hostname)) { does.textContent = tr('Write a website address, such as youtube.com'); return; }
         edit(x => { const t = x.pages[state.page].keys.find(y => y.id === k.id), s = t?.[state.gesture]; if (s?.type !== 'open') return; s.target.value = url ? url.href : ''; if (state.gesture === 'action' && url && ['Website', short(a.target.value.replace(/^https?:\/\/(www\.)?/, '').split('/')[0])].includes(t.label)) t.label = short(url.hostname.replace(/^www\./, '')); }, {redraw: false}).then(live => { if (live) { draw(); does.textContent = doesText(key()?.[state.gesture], platform, d); } });
       });
       box.dataset.focusKey = 'deck-key-url'; box.dataset.helpOption = 'key-website';
-      fields.append(el('label', {className: 'inspector-field key-url-field'}, el('span', {textContent: 'Website'}), box));
+      fields.append(el('label', {className: 'inspector-field key-url-field'}, el('span', {textContent: tr('Website')}), box));
     } else if (a?.type === 'multi') fields.append(stepsEditor(k, a));
     // Colours and icons: lit LEDs and little keycaps, not lists.
-    const colours = el('div', {className: 'key-colours', role: 'radiogroup', ariaLabel: 'Colour'});
+    const colours = el('div', {className: 'key-colours', role: 'radiogroup', ariaLabel: tr('Colour')});
     colours.dataset.helpOption = 'key-colour';
     for (const c of DECK_COLORS) {
       const on = (k.color || '').toLowerCase() === c, b = el('button', {type: 'button', className: 'colour-led' + (on ? ' on' : ''), tabIndex: on ? 0 : -1});
-      b.style.setProperty('--led', c); b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(on)); b.setAttribute('aria-label', 'Colour ' + c); b.dataset.focusKey = 'deck-colour:' + c;
+      b.style.setProperty('--led', c); b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(on)); b.setAttribute('aria-label', tr('Colour ') + c); b.dataset.focusKey = 'deck-colour:' + c;
       b.addEventListener('click', () => edit(x => { const t = x.pages[state.page].keys.find(y => y.id === k.id); if (t) t.color = c; }));
       colours.append(b);
     }
-    const icons = el('div', {className: 'key-icons', role: 'radiogroup', ariaLabel: 'Picture'});
+    const icons = el('div', {className: 'key-icons', role: 'radiogroup', ariaLabel: tr('Picture')});
     icons.dataset.helpOption = 'key-icon';
     // Only pictures this phone draws: an older phone has no copy or screenshot picture yet.
     for (const icon of [null, ...DECK_ICONS.filter(i => phoneIcon(i, newIcons) === i)]) {
       const on = (k.icon || null) === icon, b = el('button', {type: 'button', className: 'icon-cap' + (on ? ' on' : ''), tabIndex: on ? 0 : -1});
-      b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(on)); b.setAttribute('aria-label', icon ? 'Picture: ' + icon.replaceAll('-', ' ') : 'No picture, a big name'); b.dataset.focusKey = 'deck-icon:' + icon;
+      b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(on)); b.setAttribute('aria-label', icon ? tr('Picture: ') + icon.replaceAll('-', ' ') : tr('No picture, a big name')); b.dataset.focusKey = 'deck-icon:' + icon;
       const c = el('canvas', {width: 64, height: 64}); b.append(c);
       paintIcon(c, icon, k.color);
       b.addEventListener('click', () => edit(x => { const t = x.pages[state.page].keys.find(y => y.id === k.id); if (!t) return; if (icon) t.icon = icon; else delete t.icon; }));
@@ -373,36 +374,36 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
     }
     fields.append(el('div', {className: 'keycard-looks'}, colours, icons));
     // Tap, hold, double tap: which gesture the shelf below sets.
-    const gestures = el('div', {className: 'key-gestures', role: 'radiogroup', ariaLabel: 'When you'});
+    const gestures = el('div', {className: 'key-gestures', role: 'radiogroup', ariaLabel: tr('When you')});
     gestures.dataset.helpOption = 'key-gesture';
-    for (const [slot, title] of [['action', 'Tap'], ['hold', 'Hold'], ['double', 'Double tap']]) {
+    for (const [slot, title] of [['action', tr('Tap')], ['hold', tr('Hold')], ['double', tr('Double tap')]]) {
       const on = state.gesture === slot, b = el('button', {type: 'button', className: 'gesture' + (on ? ' on' : '') + (slot !== 'action' && k[slot] ? ' set' : ''), tabIndex: on ? 0 : -1});
       b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(on)); b.dataset.gesture = slot; b.dataset.focusKey = 'deck-gesture:' + slot;
-      b.append(el('b', {textContent: title}), el('small', {textContent: k[slot] ? doesText(k[slot], platform, d) : 'Nothing'}));
+      b.append(el('b', {textContent: title}), el('small', {textContent: k[slot] ? doesText(k[slot], platform, d) : tr('Nothing')}));
       b.addEventListener('click', () => { stopRecording(); state.gesture = slot; renderEditor(); });
       gestures.append(b);
     }
     const tools = el('div', {className: 'keycard-tools'});
     if (state.gesture !== 'action' && k[state.gesture]) {
-      const clear = el('button', {type: 'button', className: 'chip-btn gesture-clear', textContent: (state.gesture === 'hold' ? 'Hold' : 'Double tap') + ' does nothing'});
+      const clear = el('button', {type: 'button', className: 'chip-btn gesture-clear', textContent: (state.gesture === 'hold' ? tr('Hold') : tr('Double tap')) + tr(' does nothing')});
       clear.dataset.helpOption = 'key-gesture-clear';
       clear.addEventListener('click', () => edit(x => { const t = x.pages[state.page].keys.find(y => y.id === k.id); if (t) delete t[state.gesture]; }));
       tools.append(clear);
     }
     const i = page().keys.findIndex(x => x.id === k.id);
     const left = el('button', {type: 'button', className: 'chip-btn key-move', textContent: '◀'}), right = el('button', {type: 'button', className: 'chip-btn key-move', textContent: '▶'});
-    left.setAttribute('aria-label', 'Move the key left'); right.setAttribute('aria-label', 'Move the key right');
+    left.setAttribute('aria-label', tr('Move the key left')); right.setAttribute('aria-label', tr('Move the key right'));
     left.dataset.focusKey = 'deck-move-left'; right.dataset.focusKey = 'deck-move-right';
     left.disabled = i <= 0; right.disabled = i >= page().keys.length - 1;
     left.addEventListener('click', () => moveKeyBy(k.id, -1)); right.addEventListener('click', () => moveKeyBy(k.id, 1));
-    const back = el('button', {type: 'button', className: 'chip-btn key-done', textContent: '+ Add a new key instead'});
+    const back = el('button', {type: 'button', className: 'chip-btn key-done', textContent: tr('+ Add a new key instead')});
     back.dataset.focusKey = 'deck-key-done';
     back.addEventListener('click', () => { stopRecording(); state.key = null; state.gesture = 'action'; draw(); renderEditor(); });
-    const remove = el('button', {type: 'button', className: 'chip-btn danger key-remove', textContent: 'Remove key'});
+    const remove = el('button', {type: 'button', className: 'chip-btn danger key-remove', textContent: tr('Remove key')});
     remove.dataset.focusKey = 'deck-key-remove'; remove.dataset.helpOption = 'remove-button';
     remove.addEventListener('click', () => removeKey(k.id));
     // One explanation for the pair of move keys.
-    const moves = el('div', {className: 'inspector-field key-moves'}, el('span', {textContent: 'Move'}), left, right);
+    const moves = el('div', {className: 'inspector-field key-moves'}, el('span', {textContent: tr('Move')}), left, right);
     moves.dataset.helpOption = 'key-move';
     tools.append(moves, remove, back);
     fields.append(el('div', {className: 'keycard-bottom'}, el('div', {className: 'gesture-field'}, gestures), tools));
@@ -412,24 +413,24 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
   // Several steps on one key (Pro): the steps in order, each with its wait.
   function stepsEditor(k, a) {
     const box = el('div', {className: 'key-steps'});
-    box.append(el('p', {className: 'steps-hint', textContent: a.steps.length ? 'One press runs these in order. Click keys below to add more steps.' : 'Click keys below to add them as steps. One press runs them in order.'}));
+    box.append(el('p', {className: 'steps-hint', textContent: a.steps.length ? tr('One press runs these in order. Click keys below to add more steps.') : tr('Click keys below to add them as steps. One press runs them in order.')}));
     const list = el('ol', {className: 'step-list'});
     a.steps.forEach((step, i) => {
       const c = el('canvas', {width: 72, height: 72}); paintTile(c, {...stepKey(step.action), id: 'step'}, 36);
-      const wait = el('input', {type: 'number', min: 0, max: 10, step: 0.1, value: step.delay / 1000, className: 'step-wait', ariaLabel: 'Wait before step ' + (i + 1) + ' (seconds)'});
+      const wait = el('input', {type: 'number', min: 0, max: 10, step: 0.1, value: step.delay / 1000, className: 'step-wait', ariaLabel: tr('Wait before step ') + (i + 1) + ' (seconds)'});
       wait.dataset.helpOption = 'step-wait'; wait.dataset.focusKey = 'deck-step-wait:' + i;
       typed(wait, v => edit(x => { const s = x.pages[state.page].keys.find(y => y.id === k.id)?.[state.gesture]?.steps?.[i]; if (s) s.delay = Math.max(0, Math.min(10000, Math.round(Number(v) * 1000) || 0)); }, {redraw: false}));
-      const remove = el('button', {type: 'button', className: 'step-remove', textContent: '×'}); remove.setAttribute('aria-label', 'Remove step ' + (i + 1)); remove.dataset.helpOption = 'remove-step';
+      const remove = el('button', {type: 'button', className: 'step-remove', textContent: '×'}); remove.setAttribute('aria-label', tr('Remove step ') + (i + 1)); remove.dataset.helpOption = 'remove-step';
       remove.addEventListener('click', () => edit(x => { x.pages[state.page].keys.find(y => y.id === k.id)?.[state.gesture]?.steps.splice(i, 1); }));
-      list.append(el('li', {className: 'step'}, el('span', {className: 'step-wait-line'}, 'Wait ', wait, ' s'), c, el('span', {className: 'step-name', textContent: doesText(step.action, platform, d)}), remove));
+      list.append(el('li', {className: 'step'}, el('span', {className: 'step-wait-line'}, tr('Wait '), wait, ' s'), c, el('span', {className: 'step-name', textContent: doesText(step.action, platform, d)}), remove));
     });
-    const single = el('button', {type: 'button', className: 'chip-btn steps-off', textContent: 'Make it one action again'});
+    const single = el('button', {type: 'button', className: 'chip-btn steps-off', textContent: tr('Make it one action again')});
     single.dataset.helpOption = 'key-steps';
     single.addEventListener('click', () => edit(x => { const t = x.pages[state.page].keys.find(y => y.id === k.id); if (!t) return; if (state.gesture === 'action') t.action = a.steps[0]?.action || {type: 'hotkey', keys: []}; else delete t[state.gesture]; }));
     box.append(list, single);
     return box;
   }
-  const stepKey = action => { const e = shelfEntries.find(x => JSON.stringify(x.key.action) === JSON.stringify(action)); return e ? e.key : {label: action.type === 'hotkey' ? shortcutText(action.keys, platform) : action.type === 'text' ? 'Text' : action.type, icon: action.type === 'hotkey' ? 'keyboard' : action.type === 'text' ? 'chat' : 'dot', color: COLORS.dark}; };
+  const stepKey = action => { const e = shelfEntries.find(x => JSON.stringify(x.key.action) === JSON.stringify(action)); return e ? e.key : {label: action.type === 'hotkey' ? shortcutText(action.keys, platform) : action.type === 'text' ? tr('Text') : action.type, icon: action.type === 'hotkey' ? 'keyboard' : action.type === 'text' ? 'chat' : 'dot', color: COLORS.dark}; };
 
   // ------------------------------------------------------------------------------------------
   // The shelf: pick a key. Search covers every shelf.
@@ -442,15 +443,18 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
       {id: 'multi', name: 'Several steps, one press', pro: true, key: {label: 'Steps', icon: 'right', color: '#f59e0b'}, group: 'streaming'},
     ];
   }
+  // The library contains fixed labels. Dynamic titles already contain a
+  // game, page or device name and must never be translated as a whole.
+  const tileName = entry => /^(?:steam|page|obs-scene|obs-mute):/.test(entry.id) ? entry.name : tr(entry.name);
   function shelfList() {
     const p = page(), recipe = appsOf(p).length ? recipeForApp(appsOf(p)[0], platform) : state.page === 0 ? 'home' : 'editing';
     const onPage = new Set(p.keys.map(k => JSON.stringify(k.action)));
-    const pageTiles = d.pages.length > 1 ? d.pages.filter(q => q.id !== p.id).map(q => ({id: 'page:' + q.id, name: 'Show the page “' + q.name + '”', group: 'pages', key: {label: short(q.name), icon: 'right', color: COLORS.page, action: {type: 'page', page: q.id}}})) : [];
+    const pageTiles = d.pages.length > 1 ? d.pages.filter(q => q.id !== p.id).map(q => ({id: 'page:' + q.id, name: tr('Show the page “{0}”',q.name), group: 'pages', key: {label: short(q.name), icon: 'right', color: COLORS.page, action: {type: 'page', page: q.id}}})) : [];
     const steam = (steamList || []).map(g => ({id: 'steam:' + g.appId, name: g.name, group: 'steam', key: {label: short(g.name), icon: 'gamepad', color: COLORS.steam, action: {type: 'steam', op: 'launch', appId: String(g.appId)}}}));
-    const obs = obsState?.connected ? [...(obsState.scenes || []).map(scene => ({id: 'obs-scene:' + scene, name: 'OBS: switch to “' + scene + '”', group: 'streaming', pro: true, key: {label: short(scene), icon: 'camera', color: '#ef4444', light: 'obs-scene:' + scene, action: {type: 'obs', op: 'scene', scene}}})), ...(obsState.inputs || []).map(input => ({id: 'obs-mute:' + input, name: 'OBS: mute “' + input + '”', group: 'streaming', pro: true, key: {label: short(input), icon: 'mic-off', color: COLORS.talk, light: 'obs-mute:' + input, action: {type: 'obs', op: 'mute-toggle', input}}}))] : [];
+    const obs = obsState?.connected ? [...(obsState.scenes || []).map(scene => ({id: 'obs-scene:' + scene, name: tr('OBS: switch to “{0}”',scene), group: 'streaming', pro: true, key: {label: short(scene), icon: 'camera', color: '#ef4444', light: 'obs-scene:' + scene, action: {type: 'obs', op: 'scene', scene}}})), ...(obsState.inputs || []).map(input => ({id: 'obs-mute:' + input, name: tr('OBS: mute “{0}”',input), group: 'streaming', pro: true, key: {label: short(input), icon: 'mic-off', color: COLORS.talk, light: 'obs-mute:' + input, action: {type: 'obs', op: 'mute-toggle', input}}}))] : [];
     const all = [...specialTiles(), ...shelfEntries, ...pageTiles, ...steam, ...obs];
     const q = state.search.trim().toLowerCase();
-    if (q) return all.filter(e => e.name.toLowerCase().includes(q) || String(e.key.label).toLowerCase().includes(q) || (e.app || '').toLowerCase().includes(q));
+    if (q) return all.filter(e => tileName(e).toLowerCase().includes(q) || e.name.toLowerCase().includes(q) || String(e.key.label).toLowerCase().includes(q) || (e.app || '').toLowerCase().includes(q));
     if (state.shelf === 'suggested') {
       const fromRecipe = recipeKeys(recipe, platform).map(k => shelfEntries.find(e => e.id === k.id)).filter(Boolean);
       const popular = ['play-pause', 'mute', 'mic', 'screenshot', 'copy', 'paste', 'undo', 'search', 'lock'].map(id => shelfEntries.find(e => e.id === id)).filter(Boolean);
@@ -464,20 +468,24 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
   function shelf(k) {
     const p = page(), full = !k && p.keys.length >= capacity(), multi = k?.[state.gesture]?.type === 'multi';
     const box = el('section', {className: 'deck-shelf' + (full ? ' full' : '')});
-    box.setAttribute('aria-label', 'Keys to pick from');
-    const title = multi ? 'Add a step to “' + (k.label || 'this key') + '”' : k ? (state.gesture === 'action' ? 'Change what “' + (k.label || 'this key') + '” does' : 'Choose what ' + (state.gesture === 'hold' ? 'holding' : 'a double tap on') + ' “' + (k.label || 'this key') + '” does') : 'Add a key to “' + p.name + '”';
-    const sub = multi ? 'Each key you click is added as the next step.' : k ? 'Click a key below. Your phone changes at once.' : full ? '“' + p.name + '” is full: ' + p.keys.length + ' of ' + capacity() + ' keys. Remove one, or add a page.' : 'Click a key below to put it on this page. To change a key instead, click it on the picture.';
+    box.setAttribute('aria-label', tr('Keys to pick from'));
+    const keyName = k?.label || tr('this key');
+    const title = multi ? tr('Add a step to “{0}”',keyName) : k
+      ? tr(state.gesture === 'action' ? 'Change what “{0}” does' : state.gesture === 'hold'
+        ? 'Choose what holding “{0}” does' : 'Choose what a double tap on “{0}” does',keyName)
+      : tr('Add a key to “{0}”',p.name);
+    const sub = multi ? tr('Each key you click is added as the next step.') : k ? tr('Click a key below. Your phone changes at once.') : full ? tr('“{0}” is full: {1} of {2} keys. Remove one, or add a page.',p.name,p.keys.length,capacity()) : tr('Click a key below to put it on this page. To change a key instead, click it on the picture.');
     box.append(el('div', {className: 'shelf-head'}, el('h3', {textContent: title}), el('p', {textContent: sub})));
     // What Pro adds, said right where it was asked for.
     if (state.pro) box.append(proNote());
-    const search = el('input', {type: 'search', value: state.search, className: 'shelf-search', placeholder: 'Find a key: copy, mute, screenshot…', ariaLabel: 'Find a key', spellcheck: false});
+    const search = el('input', {type: 'search', value: state.search, className: 'shelf-search', placeholder: tr('Find a key: copy, mute, screenshot…'), ariaLabel: tr('Find a key'), spellcheck: false});
     search.dataset.focusKey = 'deck-search'; search.dataset.helpOption = 'deck-search';
     search.addEventListener('input', () => { state.search = search.value; renderTiles(); });
     const chips = el('div', {className: 'deck-chips', role: 'group'});
-    chips.setAttribute('aria-label', 'Shelves');
+    chips.setAttribute('aria-label', tr('Shelves'));
     const shelves = [...SHELVES, ...(d.pages.length > 1 ? [['pages', 'Pages']] : [])];
     for (const [id, name] of shelves) {
-      const on = state.shelf === id && !state.search, b = el('button', {type: 'button', className: 'deck-chip' + (on ? ' on' : ''), textContent: name});
+      const on = state.shelf === id && !state.search, b = el('button', {type: 'button', className: 'deck-chip' + (on ? ' on' : ''), textContent: tr(name)});
       b.dataset.shelf = id; b.dataset.focusKey = 'deck-shelf:' + id; b.setAttribute('aria-pressed', String(on));
       if (id === 'streaming' && !pro) b.append(el('span', {className: 'pro-tag', textContent: 'PRO'}));
       b.addEventListener('click', () => { state.shelf = id; state.search = ''; if (id === 'steam') loadSteam(); if (id === 'streaming') loadObs(); renderEditor(); });
@@ -489,7 +497,7 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
     function renderTiles() {
       tiles.replaceChildren();
       const list = shelfList();
-      if (!list.length) tiles.append(el('p', {className: 'shelf-empty', textContent: state.shelf === 'steam' && !state.search ? (steamList ? 'No installed Steam games were found on this computer.' : 'Looking for your Steam games…') : state.shelf === 'streaming' && !state.search ? 'Connect OBS to see your scenes here.' : 'No key matches “' + state.search + '”.'}));
+      if (!list.length) tiles.append(el('p', {className: 'shelf-empty', textContent: state.shelf === 'steam' && !state.search ? (steamList ? tr('No installed Steam games were found on this computer.') : tr('Looking for your Steam games…')) : state.shelf === 'streaming' && !state.search ? tr('Connect OBS to see your scenes here.') : tr('No key matches “') + state.search + '”.'}));
       for (const e of list) tiles.append(tile(e, k, full && !k));
       if (state.shelf === 'streaming' && !state.search) tiles.append(obsConnect());
     }
@@ -504,7 +512,7 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
     b.dataset.entry = e.id; b.dataset.focusKey = 'deck-tile:' + e.id; b.setAttribute('role', 'listitem');
     const c = el('canvas', {width: 144, height: 144});
     paintTile(c, e.key, 72);
-    b.append(c, el('span', {className: 'tile-name', textContent: e.name}));
+    b.append(c, el('span', {className: 'tile-name', textContent: tileName(e)}));
     if (locked) b.append(el('span', {className: 'pro-tag', textContent: 'PRO'}));
     b.addEventListener('click', () => pick(e).catch(reportError));
     if (e.id === 'record') b.addEventListener('keydown', ev => {
@@ -515,12 +523,12 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
   }
   function obsConnect() {
     const saved = obsState?.saved || {};
-    const box = el('div', {className: 'obs-connect'}, el('b', {textContent: obsState?.connected ? 'OBS is connected' : 'Connect OBS'}), el('p', {textContent: obsState?.connected ? 'Your scenes and audio are on the shelf above.' : 'In OBS: Tools › WebSocket Server Settings › Enable. Copy the port and password here.'}));
+    const box = el('div', {className: 'obs-connect'}, el('b', {textContent: obsState?.connected ? tr('OBS is connected') : tr('Connect OBS')}), el('p', {textContent: obsState?.connected ? tr('Your scenes and audio are on the shelf above.') : tr('In OBS: Tools › WebSocket Server Settings › Enable. Copy the port and password here.')}));
     if (!obsState?.connected) {
-      const host = el('input', {value: saved.host || '127.0.0.1', ariaLabel: 'OBS Studio address'}), port = el('input', {type: 'number', value: saved.port || 4455, ariaLabel: 'OBS Studio port'}), pass = el('input', {type: 'password', placeholder: saved.hasPassword ? 'Saved' : 'Password, if set', ariaLabel: 'OBS Studio password', autocomplete: 'off'});
-      const go = el('button', {type: 'button', className: 'btn small', textContent: 'Connect'});
+      const host = el('input', {value: saved.host || '127.0.0.1', ariaLabel: tr('OBS Studio address')}), port = el('input', {type: 'number', value: saved.port || 4455, ariaLabel: tr('OBS Studio port')}), pass = el('input', {type: 'password', placeholder: saved.hasPassword ? tr('Saved') : tr('Password, if set'), ariaLabel: tr('OBS Studio password'), autocomplete: 'off'});
+      const go = el('button', {type: 'button', className: 'btn small', textContent: tr('Connect')});
       go.addEventListener('click', async () => {
-        go.disabled = true; go.textContent = 'Connecting…';
+        go.disabled = true; go.textContent = tr('Connecting…');
         try { await request('/api/obs', {host: host.value.trim(), port: Number(port.value), ...(pass.value ? {password: pass.value} : {})}); for (let i = 0; i < 10 && !obsState?.connected; i++) { await new Promise(r => setTimeout(r, 500)); await loadObs(true, false); } }
         catch (error) { reportError(error); }
         if (!dead) renderEditor();
@@ -530,7 +538,7 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
     return box;
   }
   async function pick(e) {
-    if (e.pro && !pro) return needPro(e.id === 'multi' ? 'Several steps on one key come with Pro: one press can switch a scene, mute the mic and start a timer.' : 'Streaming keys come with Pro: OBS scenes, going live, recording, replays, counters and timers.');
+    if (e.pro && !pro) return needPro(e.id === 'multi' ? tr('Several steps on one key come with Pro: one press can switch a scene, mute the mic and start a timer.') : tr('Streaming keys come with Pro: OBS scenes, going live, recording, replays, counters and timers.'));
     state.pro = '';
     const k = key(), slot = state.gesture;
     if (e.id === 'record') { state.recording ? stopRecording() : startRecording(); return; }
@@ -565,7 +573,7 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
         } else t[slot] = made.action;
       });
     }
-    if (page().keys.length >= capacity()) return needPro(pro ? 'This page is full. Remove a key, or add a page.' : 'This page is full. Remove a key first. Pages you add come with Pro.');
+    if (page().keys.length >= capacity()) return needPro(pro ? tr('This page is full. Remove a key, or add a page.') : tr('This page is full. Remove a key first. Pages you add come with Pro.'));
     const id = uid();
     if (select) { state.key = id; state.gesture = 'action'; state.focus = made.action.type === 'text' ? 'deck-key-text' : made.action.type === 'open' ? 'deck-key-url' : null; }
     else { state.flash = id; setTimeout(() => { if (state.flash === id) { state.flash = null; state.redraw?.(); } }, 900); }
@@ -626,28 +634,28 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
   function panel() {
     const kind = state.panel.kind, p = page(), following = new Set(appsOf(p));
     const box = el('section', {className: 'deck-apps'});
-    const title = kind === 'key-app' ? 'Choose the app this key opens' : kind === 'follow' ? 'Choose the apps “' + p.name + '” shows for' : 'Choose an app for the new page';
-    const sub = kind === 'key-app' ? 'Click an app. Its key opens it on this ' + computer + '.' : kind === 'follow' ? 'Click to tick or untick. The page shows by itself while a ticked app is in front.' : 'You get a page of that app’s own keys, which shows by itself while the app is in front.';
-    const done = el('button', {type: 'button', className: 'btn light small editor-done', textContent: kind === 'follow' ? 'Done' : 'Cancel'});
+    const title = kind === 'key-app' ? tr('Choose the app this key opens') : kind === 'follow' ? tr('Choose the apps “{0}” shows for',p.name) : tr('Choose an app for the new page');
+    const sub = kind === 'key-app' ? tr('Click an app. Its key opens it on this ') + computer + '.' : kind === 'follow' ? tr('Click to tick or untick. The page shows by itself while a ticked app is in front.') : tr('You get a page of that app’s own keys, which shows by itself while the app is in front.');
+    const done = el('button', {type: 'button', className: 'btn light small editor-done', textContent: kind === 'follow' ? tr('Done') : tr('Cancel')});
     done.addEventListener('click', () => { state.panel = null; renderEditor(); });
     box.append(el('div', {className: 'shelf-head'}, el('div', {}, el('h3', {textContent: title}), el('p', {textContent: sub})), done));
-    const search = el('input', {type: 'search', className: 'shelf-search', placeholder: 'Find an app', ariaLabel: 'Find an app', value: state.panel.search || '', spellcheck: false});
+    const search = el('input', {type: 'search', className: 'shelf-search', placeholder: tr('Find an app'), ariaLabel: tr('Find an app'), value: state.panel.search || '', spellcheck: false});
     search.dataset.focusKey = 'deck-app-search'; search.dataset.helpOption = 'deck-apps-search';
     const grid = el('div', {className: 'app-grid', role: 'list'});
-    const front = el('button', {type: 'button', className: 'chip-btn pick-front', textContent: 'Not listed? Switch to it'});
+    const front = el('button', {type: 'button', className: 'chip-btn pick-front', textContent: tr('Not listed? Switch to it')});
     front.dataset.helpOption = 'pick-front-app';
     front.addEventListener('click', () => pickFront(front, kind));
     box.append(el('div', {className: 'shelf-tools'}, search, kind === 'key-app' ? null : front), grid);
     // "Just a page" is drawn once and never redrawn: the computer's apps arrive a moment after the
     // chooser opens, and redrawing it then would lose a click that had already started on it.
-    const blank = kind === 'new-page' ? el('button', {type: 'button', className: 'deck-app blank'}, el('span', {className: 'app-icon blank', textContent: '+'}), el('span', {className: 'app-name', textContent: 'Just a page'})) : null;
+    const blank = kind === 'new-page' ? el('button', {type: 'button', className: 'deck-app blank'}, el('span', {className: 'app-icon blank', textContent: '+'}), el('span', {className: 'app-name', textContent: tr('Just a page')})) : null;
     if (blank) { blank.setAttribute('role', 'listitem'); blank.addEventListener('click', () => addPage(null)); grid.append(blank); }
     const show = () => {
       const q = search.value.trim().toLowerCase(); state.panel.search = search.value;
       while (grid.lastChild && grid.lastChild !== blank) grid.lastChild.remove();
-      if (!appsList) { grid.append(el('p', {className: 'shelf-empty', textContent: 'Looking for your apps…'})); return; }
+      if (!appsList) { grid.append(el('p', {className: 'shelf-empty', textContent: tr('Looking for your apps…')})); return; }
       const list = appsList.filter(a => !q || a.name.toLowerCase().includes(q));
-      if (!list.length) grid.append(el('p', {className: 'shelf-empty', textContent: appsList.length ? 'No app matches “' + search.value + '”.' : 'No apps were found on this ' + computer + '.'}));
+      if (!list.length) grid.append(el('p', {className: 'shelf-empty', textContent: appsList.length ? tr('No app matches “') + search.value + '”.' : tr('No apps were found on this ') + computer + '.'}));
       for (const app of list.slice(0, 120)) {
         const on = following.has(app.value), b = el('button', {type: 'button', className: 'deck-app' + (on ? ' on' : '')});
         b.setAttribute('role', 'listitem'); b.dataset.app = app.value; b.dataset.focusKey = 'deck-app:' + app.value;
@@ -696,10 +704,10 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
   async function pickFront(button, kind) {
     const pageId = page().id;
     button.disabled = true;
-    for (let s = 3; s > 0; s--) { button.textContent = 'Switch to the app now… ' + s; await new Promise(r => setTimeout(r, 1000)); if (dead || page().id !== pageId) return; }
+    for (let s = 3; s > 0; s--) { button.textContent = tr('Switch to the app now… ') + s; await new Promise(r => setTimeout(r, 1000)); if (dead || page().id !== pageId) return; }
     try {
       const front = await (await request('/api/front-app')).json();
-      if (!front?.supported || !front.id) { button.textContent = 'This ' + computer + ' cannot tell which app is in front'; return; }
+      if (!front?.supported || !front.id) { button.textContent = tr('This ') + computer + tr(' cannot tell which app is in front'); return; }
       if (kind === 'new-page') addPage(front.id, front.name);
       else if (!appsOf(page()).includes(front.id)) toggleFollow(front.id);
       if (!appsList?.some(a => a.value === front.id)) appsList = [...(appsList || []), {id: 'front-' + uid(), name: front.name || front.id, value: front.id, icon: null}];

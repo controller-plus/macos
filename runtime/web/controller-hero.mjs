@@ -1,3 +1,4 @@
+import { tr } from './locale.mjs';
 // The live picture of the phone's controller, with a tag on every control saying what it sends.
 import {mountLookPreview} from './look-preview.mjs';
 import {phonePreview} from './look-options.mjs';
@@ -15,12 +16,12 @@ export const STICK=20;
 // a button of a built controller that has a name of its own (the six's C, the nine's 5) is called by it.
 export function controlName(i,type='xbox',names=null){
  if(names?.has(i))return names.get(i);
- if(i>=EXTRA)return 'Extra button';
- const face=type==='nintendo'?['B','A','Y','X']:type==='playstation'?['Cross','Circle','Square','Triangle']:['A','B','X','Y'];
+ if(i>=EXTRA)return tr('Extra button');
+ const face=type==='nintendo'?['B','A','Y','X']:type==='playstation'?[tr('Cross'),tr('Circle'),tr('Square'),tr('Triangle')]:['A','B','X','Y'];
  if(i>=30)return (i<34?'Left':'Right')+' stick '+['up','down','left','right'][(i-30)%4];
- if(i>=STICK)return i===STICK?'Left stick':'Right stick';
- if(i>=16)return (i===16?'Left':'Right')+' stick double tap';
- return i<4?face[i]+' button':['Left shoulder','Right shoulder','Left trigger','Right trigger','Select','Start','Left stick tap','Right stick tap','D-pad up','D-pad down','D-pad left','D-pad right'][i-4];
+ if(i>=STICK)return i===STICK?tr('Left stick'):tr('Right stick');
+ if(i>=16)return (i===16?'Left':'Right')+tr(' stick double tap');
+ return i<4?face[i]+' button':[tr('Left shoulder'),tr('Right shoulder'),tr('Left trigger'),tr('Right trigger'),'Select','Start',tr('Left stick tap'),tr('Right stick tap'),tr('D-pad up'),tr('D-pad down'),tr('D-pad left'),tr('D-pad right')][i-4];
 }
 /**
  * Reads and writes one control's target in a profile's table (through the phone's own A/B swap).
@@ -53,7 +54,7 @@ export function createControllerHero({host,phone,profile,backend,selected=-1,onS
  // lower edge of its own button, like the caption a phone prints under a button.
  const under=new Map(),packed=(g,t)=>!!t.cap&&/^buttons-[69]$/.test(g.l.controls?.find(c=>c.id===t.control)?.part||'');
  const art=el('div',{className:'controller-art pad-picture'});host.append(art);
- const options={...phonePreview(phone),...overrides,interactive:false,name:profile.name.toUpperCase(),route:'CONTROLLER',onLayout:layout};
+ const options={...phonePreview(phone),...overrides,interactive:false,name:profile.name.toUpperCase(),route:tr('CONTROLLER'),onLayout:layout};
  // The shape the profile names; a profile made from an old key layout names none and the phone keeps its own.
  options.mode=overrides.mode||profile.shape||options.mode;
  // Draw what the phone draws: its letters follow the family games see, shapes only if it can draw them.
@@ -62,9 +63,10 @@ export function createControllerHero({host,phone,profile,backend,selected=-1,onS
  options.view={...options.view,completeControls:profile.parts&&normalizeParts(profile.parts)?partsView(profile.parts).completeControls:true,labels:presetLabelSet(profile,!!phone.labelShapes),...(labels?{faceLabels:labels}:{}),...(captions&&!tags?{captions}:{})};
  // A controller built from parts is drawn from them (the phone draws the same).
  options.parts=built?.parts||null;
- const stop=mountLookPreview(art,options);
- function layout(g,size){
-  const next=JSON.stringify([size,g.v,g.targets.map(t=>[t.id,t.center])]);if(next===geometryKey){live();return;}geometryKey=next;
+ // A resize may replace the buttons while a key is down.
+ function layout(g,size){rebuild(g,size);live();}
+ function rebuild(g,size){
+  const next=JSON.stringify([size,g.v,g.targets.map(t=>[t.id,t.center])]);if(next===geometryKey)return;geometryKey=next;
   for(const h of hits.values())h.remove();hits.clear();under.clear();if(!tags)return;
   for(const t of g.targets){let i=BUTTONS.indexOf(t.id);if(t.id==='stick.left')i=STICK;if(t.id==='stick.right')i=STICK+1;
    const extra=built?.table.extras.find(e=>e.id===t.id);if(extra)i=extra.index;
@@ -107,7 +109,7 @@ export function createControllerHero({host,phone,profile,backend,selected=-1,onS
   const b=el('button',{type:'button',className:'control-hit'+(current===i?' selected':'')+(stick?' stick-hit':'')+(key?' key-hit':''),onclick:()=>onSelect(i)});
   const tag=stick?stickTag(profile.sticks[i-STICK],{type,off}):targetTag(table.get(profile,i),{type,off});
   b.dataset.control='b'+i;b.dataset.focusKey='control:'+i;b.setAttribute('aria-pressed',String(current===i));
-  b.setAttribute('aria-label',controlName(i,type,names)+' · sends '+(stick?stickLabel(profile.sticks[i-STICK],type):targetLabel(table.get(profile,i),type))+(off&&tag.classList.contains('tag-pad')?' · gamepad buttons do nothing on this computer yet':''));
+  b.setAttribute('aria-label',controlName(i,type,names)+' · sends '+(stick?stickLabel(profile.sticks[i-STICK],type):targetLabel(table.get(profile,i),type))+(off&&tag.classList.contains('tag-pad')?tr(' · gamepad buttons do nothing on this computer yet'):''));
   b.style.left=x+'%';b.style.top=y+'%';b.append(tag);art.append(b);hits.set(i,b);
  }
  // Each tag sits on the nearest clear piece of the body: never over another tag, a control's own
@@ -160,6 +162,8 @@ export function createControllerHero({host,phone,profile,backend,selected=-1,onS
    Object.assign(line.style,{left:'calc(50% + '+Math.cos(angle)*radius+'px)',top:'calc(50% + '+Math.sin(angle)*radius+'px)',width:Math.max(0,Math.hypot(dx,dy)-radius-edge)+'px',transform:'rotate('+angle+'rad)'});h.prepend(line);
   }
  }
+ // The first layout runs synchronously and needs the live input handlers.
+ const stop=mountLookPreview(art,options);
  return {
   /** Moves the highlight to the control being edited (a stick's tap and double tap light the stick). */
   select(i){current=i>=EXTRA?i:i>=30?(hits.has(i)?i:STICK+((i-30)>>2)):i===10||i===16?STICK:i===11||i===17?STICK+1:i;for(const [id,h]of hits){h.classList.toggle('selected',id===current);h.setAttribute('aria-pressed',String(id===current));}},

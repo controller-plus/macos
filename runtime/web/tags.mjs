@@ -1,3 +1,4 @@
+import { tr } from './locale.mjs';
 // What a control sends, as the small tag beside it: a gamepad glyph, a keycap or a mouse mark.
 import {keyLabel, modifierLabel, targetLabel, typeOf, stickLabel, PAD_NAMES} from './preset-model.mjs';
 import {SHAPE_STROKE} from '../sdk/web/face-shapes.mjs';
@@ -35,7 +36,7 @@ export function keycaps(target){
  */
 export function targetTag(target,{type='xbox',off=false}={}){
  const tag=el('kbd',{className:'tag'});
- if(!target){tag.classList.add('off');tag.textContent='Off';tag.dataset.sends='nothing';}
+ if(!target){tag.classList.add('off');tag.textContent=tr('Off');tag.dataset.sends='nothing';}
  else if(target.type==='pad'){tag.classList.add('tag-pad');if(off)tag.classList.add('unavailable');tag.dataset.sends='pad:'+target.button;tag.append(padGlyph(target.button,type));}
  else if(target.type==='key'){tag.classList.add('tag-key');tag.dataset.sends='key:'+[...(target.mods||[]),target.code].join('+');tag.textContent=[...(target.mods||[]).map(modifierLabel),keyLabel(target.code)].join('+');}
  else {tag.classList.add('tag-mouse');tag.dataset.sends=target.type==='wheel'?'wheel:'+target.step:target.type==='double-click'?'double-click':'mouse:'+target.button;tag.append(mouseIcon(mousePart(target)),el('span',{textContent:targetLabel(target)}));}
@@ -47,8 +48,8 @@ export function stickTag(stick,{type='xbox',off=false}={}){
  const tag=el('kbd',{className:'tag'});
  if(['left','right'].includes(stick.mode)){tag.classList.add('tag-pad');if(off)tag.classList.add('unavailable');tag.dataset.sends='stick:'+stick.mode;tag.append(el('i',{className:'pad-dot pad-wide',textContent:stick.mode==='left'?'L stick':'R stick'}));}
  else if(stick.mode==='keys'&&stick.directions.some(Boolean)){tag.classList.add('tag-key');tag.dataset.sends='keys';tag.textContent=stickLabel(stick,type);}
- else if(stick.mode==='mouse'||stick.mode==='scroll'){tag.classList.add('tag-mouse');tag.dataset.sends=stick.mode==='mouse'?'pointer':'scroll';tag.append(mouseIcon(stick.mode==='mouse'?'move':'scroll'),el('span',{textContent:stick.mode==='mouse'?'Pointer':'Scroll'}));}
- else {tag.classList.add('off');tag.textContent='Off';tag.dataset.sends='nothing';}
+ else if(stick.mode==='mouse'||stick.mode==='scroll'){tag.classList.add('tag-mouse');tag.dataset.sends=stick.mode==='mouse'?'pointer':'scroll';tag.append(mouseIcon(stick.mode==='mouse'?'move':'scroll'),el('span',{textContent:stick.mode==='mouse'?tr('Pointer'):tr('Scroll')}));}
+ else {tag.classList.add('off');tag.textContent=tr('Off');tag.dataset.sends='nothing';}
  tag.title=stickLabel(stick,type);
  return tag;
 }

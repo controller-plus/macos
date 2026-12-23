@@ -1,6 +1,10 @@
+import { tr } from './locale.mjs';
 import {LOOK_HELP} from "../sdk/web/look-mix.mjs";
 // Every studio option's explanation lives here. IDs are stable; labels may change.
 export const OPTION_HELP = {
+ 'app-language':'Choose a language for this computer. This does not change the phone keyboard.',
+ 'settings-version':'Select the version number to copy it when reporting a problem.',
+ 'copy-email':'Copy the Controller+ support address to paste into your email app.',
  ...LOOK_HELP,
  "mix-match":"Choose the body, buttons, screen and effect separately. Mixes need Pro on this phone.",
  "my-looks":"Your saved looks live on this phone. Choose one to use it again.",
@@ -162,10 +166,12 @@ export function optionHelpId(node){
  if(node.dataset.kind)return node.dataset.kind;
  if(node.dataset.give)return 'give-profile';
  if(node.dataset.profile)return 'profiles';
- const ids={'ask-new':'ask-new','default-profile':'default-profile','update-check':'updates','update-install':'install-update','usage-data':'usage-data','details-open':'connection-details','report-open':'report-problem','rotate':'new-code','phone-link':'try-phone','away':'network','backend-help':'status'};
+ if(node.matches('[data-copy-email]'))return 'copy-email';
+ const ids={'settings-language':'app-language','settings-version':'settings-version','ask-new':'ask-new','default-profile':'default-profile','update-check':'updates','update-install':'install-update','usage-data':'usage-data','details-open':'connection-details','report-open':'report-problem','rotate':'new-code','phone-link':'try-phone','away':'network','backend-help':'status'};
  if(ids[node.id])return ids[node.id];
  const label=node.getAttribute('aria-label')||node.closest('.inspector-field')?.firstElementChild?.textContent?.trim()||node.textContent?.trim()||'';
- if(OPTION_LABELS[label])return OPTION_LABELS[label];
+ if(Object.hasOwn(OPTION_LABELS,label))return OPTION_LABELS[label];
+ for(const [original,id] of Object.entries(OPTION_LABELS))if(tr(original)===label)return id;
  if(/^Step \d+ /.test(label))return 'step-'+({'delay':'delay','action':'action','text':'text','website':'website'}[label.split(' ').at(-1)]||'action');
  if(/^Page follow /.test(label))return 'page-follow';
  if(/^(OBS Studio|Streamer.bot) (address|port|password)$/.test(label))return label.split(' ').at(-1);
@@ -178,7 +184,8 @@ export function optionHelpId(node){
  if(node.matches('.picture-choices'))return node.dataset.choice==='remote-hand'?'remote-hand':node.dataset.choice;
  if(node.matches('.deck-page-tabs button'))return label==='+ Page'?'add-page':'choose-page';
  const names={'Reset to starter':'reset-profile','Save to a file':'export-profile','Load from a file':'import-profile','Delete':'delete-profile','Page settings':'page-settings','Remove page':'remove-page','Label, icon and colour':'button-details','Remove button':'remove-button','Add light':'add-light','Connect':'connection','Connect OBS Studio':'connection','Connect Streamer.bot':'connection','+ Add a step':'add-step','Remove':'remove-step'};
- if(names[label])return names[label];
+ if(Object.hasOwn(names,label))return names[label];
+ for(const [original,id] of Object.entries(names))if(tr(original)===label)return id;
  if(/^Press a shortcut/.test(label))return 'shortcut';
  if(node.matches('.cartridge-load'))return 'profiles';
  return null;

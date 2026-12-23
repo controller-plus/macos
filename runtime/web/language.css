@@ -1,0 +1,86 @@
+/* Translations never mirror the hands, hardware, diagrams, typed keys or join code. */
+html[data-loading-language] .studio { animation:desk-wait 0s 2s both }
+@keyframes desk-wait { from{visibility:hidden} to{visibility:visible} }
+.rail-brand { justify-content:space-between; gap:5px; flex-wrap:wrap }
+.rail .language-key, .settings-dialog .language-row {
+  font:600 12px/1.2 system-ui,sans-serif; color:#f5f2ff; display:inline-flex; align-items:center;
+  padding:7px 9px; gap:6px; min-height:32px; border-radius:9px; background:#272237;
+  border:1px solid #ffffff24; box-shadow:inset 0 1px 0 #ffffff0a; cursor:pointer;
+}
+.rail .language-key:hover,.settings-dialog .language-row:hover { background:#39314e; border-color:#c9bdff }
+.language-key svg { width:16px;height:16px; color:#e0daf3 }
+.language-key b { font:700 12px/1 system-ui }
+.settings-dialog .language-row { width:100%; margin:0 0 12px; padding:11px 14px; justify-content:space-between; font-size:14px; text-align:start }
+#settings-language-current { color:#c6ed95; text-align:end; font-size:13px; overflow-wrap:anywhere }
+#language-dialog {
+  border:1px solid #655780; border-radius:20px; color:#f7f4ff; background:#191623;
+  padding:20px; width:min(94vw,572px); max-height:90dvh; box-shadow:0 24px 88px #000a;
+  font:500 15px/1.4 system-ui,sans-serif; text-align:start;
+}
+#language-dialog::backdrop { background:#04030bb5 }
+#language-dialog .language-head { display:flex;justify-content:space-between;align-items:center;gap:12px;margin-block-end:14px }
+#language-dialog h2 { font:700 21px/1.2 system-ui; text-align:start; color:#f7f4ff;margin:0 }
+#language-close { border-radius:50%; min-width:36px; height:36px; padding:0; border:1px solid #ffffff20; background:#29253b; color:white; font:24px/1 system-ui }
+#language-search,.keyboard-language :is(input,select) { border:1px solid #ffffff32; color:#fbfaff; border-radius:9px; background:#100f19; padding:10px 12px; font:500 15px/1.4 system-ui; width:100%; min-width:0; text-overflow:ellipsis; }
+#language-search::placeholder,.keyboard-language input::placeholder {color:#aea9c4}
+#language-options { max-height:min(54vh,490px); overflow:auto; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); margin-block-start:13px; gap:6px; padding:3px; scrollbar-gutter:stable }
+#language-options .language-option {
+  display:grid; align-content:center; gap:1px; background:#242033; color:inherit; min-height:57px;
+  padding:8px 12px; border:1px solid transparent; border-radius:10px; text-align:start;
+  font:600 15px/1.36 system-ui,sans-serif; overflow-wrap:anywhere; cursor:pointer; position:relative;
+}
+.language-option small { font:450 12px/1.33 system-ui; color:#b8b3cf }
+#language-options .language-option:hover { background:#322d44; border-color:#887ca4 }
+#language-options .language-option[data-tag=auto] { grid-column:1/-1 }
+#language-options .language-option[aria-pressed=true] { background:#283423; color:#dbffa6; border-color:#aacf7f; padding-inline-end:33px }
+#language-options .language-option[aria-pressed=true]::after { content:'✓'; position:absolute;inset-inline-end:12px;top:calc(50% - 10px);color:#c5f28d }
+#language-dialog [aria-busy=true],#language-dialog[aria-busy=true] { cursor:progress }
+#language-error:not(:empty) {color:#ffb2bf;font-weight:550;margin-top:12px}
+.keyboard-language { display:grid; gap:9px;min-width:0;margin-block:10px }
+.keyboard-language select option { color:#f3f0ff; background:#17141f; padding:6px }
+.keyboard-language .btn { white-space:normal; overflow-wrap:anywhere; line-height:1.3; height:auto }
+html:not([lang=en]) .studio :is(.btn,.settings-key,.inspector-field,.add-copy h2,.add-copy p,.page-section h2,.settings-key,.profile-name,.usage-notice p) { overflow-wrap:anywhere; text-wrap:pretty }
+html:not([lang=en]) .studio :is(.btn,.settings-key,.mode-tile,.chip-btn,.choice-label) { white-space:normal; line-height:1.25; height:auto }
+html:not([lang=en]) :is(.settings-dialog,.details-dialog,.report-dialog,.join-dialog) :is(button,p,h2,label) { white-space:normal;overflow-wrap:anywhere;line-height:1.3 }
+html:not([lang=en]) .studio :is(.add-copy h2,.phones-card h2) { line-height:1.18; text-wrap:balance }
+html:not([lang=en]) :is(.settings-dialog,.join-dialog) { max-height:92dvh; overflow:auto }
+html:not([lang=en]) .studio .add-tools { flex-wrap:wrap }
+html[dir=rtl] :is(.studio,.stage,.hero,.controller-art,.pad-picture,.code,.qr-wrap,.contact-mail,.contact-link,canvas,input[type=range],.parts-preview,.input-test,.brand,.code-chip,#join-code,#usage-id) { direction:ltr;unicode-bidi:isolate }
+html[dir=rtl] :is(.rail,.inspector,.add-copy,.profile-side,.stage-notices,.settings-dialog,.details-dialog,.report-dialog,.join-dialog,.language-dialog,.editor-heading,.stage-name,.mode-bar,.keyboard-language) {direction:rtl}
+html[dir=rtl] :is(.qr-wrap,.contact-mail,.brand,.input-test,.code,.pad-picture,.code-chip,#join-code,#usage-id) { direction:ltr }
+html[dir=rtl] :is(.rail,.inspector,.join-dialog,.settings-lcd,.help-balloon,.deck-editor) :is(label,p,h2,h3,h4) { text-align:start; letter-spacing:normal }
+html[dir=rtl] :is(.add-copy p,.add-copy h2,.rail .add .btn) { text-align:center }
+html[dir=rtl] :is(button,h2,h3,h4,p,small,select) {letter-spacing:normal}
+@media(max-width:1050px){.rail-brand .brand{font-size:19px}.rail .language-key{padding:6px 7px;gap:4px}}
+@media(max-width:450px){#language-options{grid-template-columns:1fr}}
+
+.rail-tools { display:flex; align-items:center; justify-content:space-between; gap:8px; flex:none }
+.rail-tools .settings-key { padding:4px; border:0; flex:1; min-width:0; font-size:14px }
+.rail-tools .language-key { flex:none }
+.rail .rail-brand, .seat-count, #seat-count, .phone-delay, .loaded-tag, .player-tag, .avatar, .phone-route {direction:ltr;unicode-bidi:isolate}
+.rail .status-card:has(#lamp.ready) strong { overflow-wrap:anywhere; max-width:82px; white-space:normal; line-height:1.12 }
+html[dir=rtl] .status-card:has(#lamp.ready) {direction:ltr}
+html[dir=rtl] :is(.pc-text,.input-mode-note,.input-summary,.help-popup,.page-label,.connection-details,.stage-title) {text-align:start; direction:rtl; letter-spacing:normal}
+html[dir=rtl] :is(.pc-text strong,.stage-title h1,.cartridge-load b) { unicode-bidi:plaintext }
+html:not([lang=en]) .studio :is(.mode-copy b,.mode-copy small,.cartridge-load b,.cartridge-load small,.mode-fix,.mode-copy,.profile-side h4) {white-space:normal;overflow-wrap:anywhere;line-height:1.22}
+html:not([lang=en]) .studio .mode-tile {min-height:64px}
+html:not([lang=en]) .studio :is(.profile-side,.stage-title,.stage-head,.mode-copy,.pc-text,.mode-slot) {min-width:0}
+html[dir=rtl] :is(.mode-copy small,.mode-copy b,.phone-route,.pc-text) { text-align:start }
+html[dir=rtl] .phone-route {direction:rtl}
+
+/* Avoid clipped instructions and prevent codes from changing order in RTL. */
+html:not([lang=en]) .studio .mode-copy small {max-height:none;overflow:visible;text-overflow:clip;white-space:normal}
+html:not([lang=en]) .studio .mode-copy {overflow:visible; text-overflow:clip;white-space:normal}
+html:not([lang=en]) .studio .mode-slot {min-height:max-content}
+html:not([lang=en]) .studio .mode-slot .mode-tile {height:100%}
+html:not([lang=en]) .studio .mode-slot:has(.mode-fix) .mode-tile {height:auto}
+html:not([lang=en]) .studio .settings-lcd .ask-row label {line-height:1.48}
+html:not([lang=en]) .studio :is(.computer-check,.add-copy,.keyboard-language) {min-width:0;max-width:100%}
+#language-dialog .language-option[aria-pressed=true] {outline-offset:-3px}
+.language-option:focus-visible {outline:2px solid #ffe39e}
+#language-options .language-option small {font-size:12px}
+
+.settings-dialog .option-with-help:has(.language-row) { display:flex;min-width:0;width:100%;margin-bottom:12px }
+.settings-dialog .option-with-help .language-row { margin-bottom:0 }
+.keyboard-language .layout-warning { color:#f2d593; line-height:1.4; overflow-wrap:anywhere }
+.keyboard-language option:disabled { color:#b3a8c2 }
