@@ -194,6 +194,8 @@ function syncFirstMinuteDismissal(p){
  if(header&&p.connected&&p.approved&&p.firstPressAt!=null&&!header.querySelector('.play-again'))
   header.insertBefore(button(tr('Play now'),safely(()=>action({action:'play-now-open',playerId:p.id})),'btn light small play-again'),header.lastChild);
 }
+// The lines around the picture (what to press, the offered race) change its size. Its tags follow at once.
+const fitPicture=()=>stageMap?.fit?.();
 function firstMinute(p,hero,strip,normal){
  hero.dataset.firstPress=String(p.firstPressAt??'');
  clearTimeout(firstMinuteTimer);
@@ -204,7 +206,7 @@ function firstMinute(p,hero,strip,normal){
  if(remaining>0){
   lcd.textContent=tr('IT WORKS. PLAYER {0} IS READY.',p.id.replace('p',''));
   if(!celebrated.has(stamp)){hero.classList.add('first-press');celebrated.add(stamp);}
-  firstMinuteTimer=setTimeout(()=>{if(lcd.isConnected)lcd.textContent=normal;hero.classList.remove('first-press');},remaining);
+  firstMinuteTimer=setTimeout(()=>{if(lcd.isConnected)lcd.textContent=normal;hero.classList.remove('first-press');fitPicture();},remaining);
  }
  // The offer sits under the phone's name, seen without scrolling, and hides nothing: every control stays usable.
  if(p.firstMinuteDismissed||p.inputProblem||document.querySelector('.play-offer'))return;
@@ -252,7 +254,7 @@ function renderStage(){
   renderCodes(p);
   const hero=document.querySelector('.hero');
   if(hero&&hero.dataset.firstPress!==String(p.firstPressAt??''))firstMinute(p,hero,hero.querySelector('.hero-strip'),lcdText());
-  stageOverdue=false;syncFirstMinuteDismissal(p);return;
+  stageOverdue=false;syncFirstMinuteDismissal(p);fitPicture();return;
  }
  // The phones (state) and the profiles they use (desktop-status) come as two frames of one revision.
  // A page drawn between them would show the profile as it was before the change for a moment, and
@@ -354,6 +356,7 @@ function renderStage(){
  // A switch to a game's profile, or back, shows on the LCD over the picture for a moment.
  const flash=gameFlash.get(p.id);
  if(flash&&flash.until>Date.now()&&p.firstPressAt!=null&&Date.now()-p.firstPressAt>2000){const lcd=strip.querySelector('.lcdbar');lcd.textContent=flash.text;lcd.classList.add('game-flash');setTimeout(()=>{if(lcd.isConnected){lcd.textContent=lcdText();lcd.classList.remove('game-flash');}},flash.until-Date.now());}
+ fitPicture();
  // The page keeps its place, except when a problem has just appeared: the page goes up to it,
  // because it says why this phone stopped working and what to do.
  const problem=notices.childElementCount?p.inputProblem?.code||'notice':'',top=pageScroll.get(p.id);

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.21.2 (2026-12-24)
+
+- In the controller picture, the labels beside the buttons stay in place when the page changes. Before, they jumped for a moment.
+
 ## 1.21.1 (2026-12-23)
 
 - A stick set to scroll moves the page the way you push it. Left and right were swapped.

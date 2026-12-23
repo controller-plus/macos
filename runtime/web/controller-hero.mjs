@@ -168,6 +168,8 @@ export function createControllerHero({host,phone,profile,backend,selected=-1,onS
   /** Moves the highlight to the control being edited (a stick's tap and double tap light the stick). */
   select(i){current=i>=EXTRA?i:i>=30?(hits.has(i)?i:STICK+((i-30)>>2)):i===10||i===16?STICK:i===11||i===17?STICK+1:i;for(const [id,h]of hits){h.classList.toggle('selected',id===current);h.setAttribute('aria-pressed',String(id===current));}},
   monitor(f){lastInput=f.raw||f;levels(f);lastExtras=f.extras||[];stop.monitor({...(f.raw||f),extra:lastExtras});live();},
+  /** Draws for the picture's size right now, after the page around it has changed. */
+  fit(){stop.fit();},
   destroy(){stop();art.remove();},
  };
 }

@@ -30,3 +30,19 @@ test('labels clear each other and every control glyph at all sizes, shapes and p
  await fs.mkdir(process.env.STUDIO_FIXES_QA_DIR||root,{recursive:true});
  await fs.writeFile(path.join(process.env.STUDIO_FIXES_QA_DIR||root,'label-boxes.json'),JSON.stringify(results,null,2));
 });
+test('labels are in place the moment the page changes, not a frame later',{timeout:60000},async t=>{
+ const browser=await studioBrowser(t),c=await studioPage(t,browser,1280,900),page=c.page,p=await c.phone({name:'Label phone'});await c.phone({name:'Second phone'});
+ c.app.helperMessage({type:'capabilities',os:'macOS',gamepadAvailable:true,gamepadEntitled:true});c.app.helperMessage({type:'system-permission',enabled:true});
+ await page.waitForSelector('.controller-art[data-glyph-boxes]');await page.click('[data-phone="'+p.id+'"]');
+ // Looks at the picture right after each change of the page, before the browser shows it.
+ await page.evaluate(`window.labelAudit=${labelAudit};window.wrong=[];window.changes=0;new MutationObserver(()=>{
+  const art=document.querySelector('.hero .controller-art[data-glyph-boxes]');if(!art)return;changes++;
+  const drawn=Math.round(art.querySelector('canvas').width/Math.min(devicePixelRatio,2)),issues=labelAudit();
+  if(drawn!==art.clientWidth)issues.push('drawn '+drawn+' wide in a picture '+art.clientWidth+' wide');
+  if(issues.length)wrong.push([document.querySelector('.lcdbar').textContent,...issues]);
+ }).observe(document.querySelector('#stage-phone'),{subtree:true,childList:true})`);
+ const line=text=>page.waitForFunction(t=>document.querySelector('.lcdbar')?.textContent.startsWith(t),{},text);
+ for(const id of ['arrows','gamepad']){await c.api({action:'studio-select',playerId:p.id,mode:'gamepad',id});await page.waitForFunction(id=>document.querySelector('.cartridge.in [data-profile]')?.dataset.profile===id,{},id);}
+ await line('PRESS ANY');p.input([0]);await line('IT WORKS');await line('CONTROLLER');
+ const {wrong,changes}=await page.evaluate(()=>({wrong,changes}));assert(changes>=4,changes+' changes seen');assert.deepEqual(wrong,[]);
+});

@@ -125,11 +125,14 @@ export function mountLookPreview(host, options = {}) {
     paintFrame(time);
     if(options.time == null && (movingFinish()||burst))frame=requestAnimationFrame(animate);
   }
+  let drawn = "";
+  const size = () => host.clientWidth + "x" + host.clientHeight;
   function draw() {
     if (dead) return;
     if (!fontsReady()) return;
     const w = host.clientWidth, h = host.clientHeight;
     if (!w || !h) return;
+    drawn = size();
     const dpr = Math.min(devicePixelRatio || 1, 2);
     // A thumbnail is a scaled phone drawing. Keep the phone's text and light sizes in that
     // drawing; minimum CSS font sizes in the hardware renderer must not enlarge a tiny LCD.
@@ -195,8 +198,11 @@ export function mountLookPreview(host, options = {}) {
   media.addEventListener("change", refresh, { signal: events.signal });
   document.addEventListener("visibilitychange", refresh, { signal: events.signal });
   const fontsReady = watchPixelFonts(refresh, events.signal);
-  const observer = new ResizeObserver(refresh); observer.observe(host); draw(); refresh();
+  // Tags sit on the picture (onLayout): they move in the frame its size changes, never one later.
+  const fit = () => { if (dead || drawn === size()) return; cancelAnimationFrame(frame); draw(); };
+  const observer = new ResizeObserver(options.onLayout ? fit : refresh); observer.observe(host); draw(); refresh();
   const stop = () => { dead = true; cancelAnimationFrame(frame); events.abort(); observer.disconnect(); host.classList.remove("has-pixel-fx"); buttons.forEach(b => b.remove()); };
+  stop.fit = fit;
   stop.monitor = frame => { Object.assign(input, {menu:false,center:false}, frame.raw || frame); refresh(); };
   return stop;
 }
