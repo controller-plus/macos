@@ -2208,6 +2208,20 @@ export function createCompanion({
   function finishAccessibilityFix(state, message) {
     backend.accessibilityFix = { state, message };
   }
+  // A helper that stops by itself is started again, so phones keep playing without anyone going
+  // to the computer. One that stops again after three restarts within a minute cannot run here,
+  // and stays off.
+  const HELPER_RESTARTS = 3, HELPER_WINDOW = 60000;
+  let helperStops = [], helperRestartTimer;
+  function restartStoppedHelper() {
+    const now = clock();
+    helperStops = helperStops.filter(at => now - at < HELPER_WINDOW);
+    if (closing || helperStops.length >= HELPER_RESTARTS) return;
+    helperStops.push(now);
+    backend.phase = "starting";
+    helperRestartTimer = setTimeout(() => { if (!closing && !child) startNativeHelper(); }, 250 * 2 ** helperStops.length);
+    helperRestartTimer.unref?.();
+  }
   let restartForPermission = false, permissionProbe = null, permissionProbeAt = clock(), permissionRestartTimer;
   function startNativeHelper() {
     child = spawnHelper(helper, helperArgs, {
@@ -2279,6 +2293,7 @@ export function createCompanion({
         startNativeHelper();
         return;
       }
+      restartStoppedHelper();
       broadcast();
     });
   }
@@ -2424,7 +2439,8 @@ export function createCompanion({
           steamCache ??= await readSteamLibrary();
           const art = steamCache.find(g => g.appId === appId)?.art;
           if (!art || !path.isAbsolute(art) || !(await fs.stat(art)).isFile() || (await fs.stat(art)).size > 10 * 1024 * 1024) return json(res, 404, { error: "not_found" });
-          res.writeHead(200, { "Content-Type": "image/jpeg", "Cache-Control": "no-store" }); return res.end(await fs.readFile(art));
+          const picture = await fs.readFile(art);
+          res.writeHead(200, { "Content-Type": "image/jpeg", "Cache-Control": "no-store" }); return res.end(picture);
         }
         if (url.pathname.startsWith("/api/decks/") && req.method === "DELETE") {
           const id = url.pathname.slice("/api/decks/".length);
@@ -2440,6 +2456,7 @@ export function createCompanion({
           )
             return json(res, 415, { error: "json_required" });
           let raw = "";
+          req.setEncoding("utf8"); // a character can be split between two chunks
           for await (const chunk of req) {
             raw += chunk;
             if (Buffer.byteLength(raw) > (url.pathname === "/api/ui-language" ? 256 : url.pathname === "/api/decks" ? 1048576 : url.pathname === "/api/events" ? 32768 : 131072))
@@ -2778,6 +2795,8 @@ export function createCompanion({
       });
       res.end(req.method === "HEAD" ? undefined : data);
     } catch (error) {
+      // An answer that has started cannot start again: that error would have no handler.
+      if (res.headersSent) return res.destroy();
       json(res, error.code === "ENOENT" ? 404 : 500, {
         error: "request_failed",
       });
@@ -2807,6 +2826,9 @@ export function createCompanion({
   });
   let attempts = new Map();
   const upgrade = (req, socket, head) => {
+    // Node leaves an upgrade's errors to this listener, and one that nobody handles ends the app.
+    // An address or a host no URL parser accepts is an ordinary thing to receive on a network.
+    socket.on("error", () => {});
     const key = req.socket.remoteAddress,
       now = clock();
     let a = attempts.get(key);
@@ -2814,13 +2836,13 @@ export function createCompanion({
       a = { time: now, n: 0 };
       attempts.set(key, a);
     }
-    if (
-      ++a.n > 60 ||
-      clients.size >= 32 ||
-      !allowedHosts.has(new URL("http://" + req.headers.host).hostname) ||
-      !allowedOrigin(req.headers.origin) ||
-      new URL(req.url, "http://local").pathname !== "/ws"
-    ) {
+    let ours = false;
+    try {
+      ours = allowedHosts.has(new URL("http://" + req.headers.host).hostname) &&
+        allowedOrigin(req.headers.origin) &&
+        new URL(req.url, "http://local").pathname === "/ws";
+    } catch {}
+    if (++a.n > 60 || clients.size >= 32 || !ours) {
       socket.destroy();
       return;
     }
@@ -3334,6 +3356,7 @@ export function createCompanion({
       clearInterval(permissionTimer);
       permissionProbe?.kill();
       clearTimeout(permissionRestartTimer);
+      clearTimeout(helperRestartTimer);
       clearInterval(deckTicker);
       clearTimeout(liveTimer);
       await deckServices.close();

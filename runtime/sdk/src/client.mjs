@@ -33,6 +33,10 @@ export const PACING = Object.freeze({
 const PEER_ROUTE = { lan: "local", p2p: "peer", turn: "turn" };
 const FINAL_ERRORS = new Set(["invalid_resume", "unauthorized", "invalid_token", "token_rejected", "room_expired", "room_closed", "host_left", "closed", "kicked", "removed", "room_full", "pairing_revoked", "unpaired", "app_update_required", "invalid_hello", "version_unsupported", "version_mismatch", "computer_offline", "computer_not_found", "secure_phone_required", "approval_refused", "refused", "denied", "resumed_elsewhere", "seat_moved", "moved"]);
 const APPROVAL_ERRORS = new Set(["pending", "approval_required", "waiting_approval"]);
+// A socket can stop answering without closing: the Wi-Fi dropped, the computer slept. Its close
+// event may take minutes, so ping intervals with nothing heard are counted instead: after two the
+// connection is slow, after four (about eight seconds) it is replaced. Same rule as the apps.
+const QUIET_SLOW = 2, QUIET_LOST = 4;
 const ROUTE_RANK = { local: 0, peer: 1, developer: 2, turn: 3, relay: 3 };
 
 /**
@@ -98,6 +102,8 @@ export class Session {
     this.inputPath = "socket";
     this.jsonSeq = 0;
     this.pendingPings = new Map();
+    this.quiet = 0;
+    this.pingsAnswered = false;
     this.slowPingReplies = 0;
     this.nextPing = 0;
     this.readoutCommands = new ReadoutQueue((playerId, patch) => this.#sendJSON({ type: "command", command: "instruments", payload: { playerId, patch } }));
@@ -238,6 +244,7 @@ export class Session {
       });
       socket.addEventListener("message", (event) => {
         if (this.socket !== socket || this.closed || moving) return;
+        this.quiet = 0;
         let text = null;
         if (typeof event.data === "string") text = event.data;
         else {
@@ -345,6 +352,7 @@ export class Session {
           this.retryTimer = setTimeout(() => this.connect().catch((error) => this.emit("error", { code: error.code, message: error.message })), delay);
         }
       };
+      this.endSocket = finish;
     });
   }
   // Every JSON frame after the welcome, from the socket.
@@ -364,6 +372,7 @@ export class Session {
       return;
     }
     if (frame.type === "pong") {
+      this.pingsAnswered = true;
       this.#sample("s" + frame.at);
       return;
     }
@@ -442,13 +451,29 @@ export class Session {
     if (route === "turn" && this.tier === "premium") return PACING.turnPro;
     return PACING[route] || PACING.p2p;
   }
-  #startPings() {
+  #startPings(quiet = 0) {
     this.slowPingReplies = 0;
+    this.quiet = quiet;
     clearInterval(this.pingTimer);
     this.ping();
     const pacing = this.pacingFor();
-    this.pingTimer = setInterval(() => this.ping(), pacing.pingMs);
+    this.pingTimer = setInterval(() => this.#pingDue(), pacing.pingMs);
     this.pingTimer.unref?.();
+  }
+  // One ping interval passed. Only the socket is judged here: a direct link has its own checks,
+  // and a host that never answered a ping cannot be told from a silent one.
+  #pingDue() {
+    if (this.ready && this.inputPath !== "peer" && this.pingsAnswered) {
+      this.quiet++;
+      if (this.quiet >= QUIET_LOST && !this.playsDirectly?.()) {
+        const socket = this.socket;
+        this.endSocket(1006, "No answer");
+        try { socket.close(); } catch {}
+        return;
+      }
+      if (this.quiet >= QUIET_SLOW) this.updateConnection({ state: "degraded", roundTripMs: null });
+    }
+    this.ping();
   }
   updateConnection(change) {
     const onPeer = this.inputPath === "peer" && this.peer?.route;
@@ -477,7 +502,8 @@ export class Session {
       this.checkPath();
     };
     const online = () => {
-      if (this.ready) { this.ping(); this.checkPath(); }
+      // Coming back is when a silent connection is most likely: judge it within two intervals.
+      if (this.ready) { this.#startPings(QUIET_SLOW); this.checkPath(); }
       else if (!this.closed && this.reconnect && this.established && (!this.socket || this.socket.readyState > 1))
         this.connect().catch(error => this.emit("error", { message: error.message }));
     };
@@ -510,7 +536,8 @@ export class Session {
   ping() {
     if (!this.ready) return;
     const now = performance.now();
-    for (const [key, time] of this.pendingPings) if (now - time > 6000) this.pendingPings.delete(key);
+    const keep = this.pacingFor().pingMs * 3.5;
+    for (const [key, time] of this.pendingPings) if (now - time > keep) this.pendingPings.delete(key);
     if (this.pendingPings.size >= 3) this.updateConnection({ state: "degraded", roundTripMs: null });
     this.pingCount++;
     if (this.inputPath === "peer" && this.peer?.open) {
@@ -612,6 +639,8 @@ export class Session {
       this.#cancelHandoff(true);
       this.#discardProbe();
       if (refresh) this.#refreshInput();
+      // What ended the direct link may have ended the socket too: it has two intervals to answer.
+      this.quiet = QUIET_SLOW;
       if (!this.checkPath()) {
         clearTimeout(this.pathRetryTimer);
         this.pathRetryTimer = setTimeout(() => this.checkPath(), Math.max(1, Math.ceil(2000 - (performance.now() - this.lastPathCheck)) + 1));

@@ -7,14 +7,18 @@ import { unpackArchive } from './update-archive.mjs';
 import { inspectInstall, validateUnpacked, privateDirectory, normalizeReplacement, handoff } from './update-install.mjs';
 export const CHECK_INTERVAL = 6 * 60 * 60 * 1000;
 export const START_DELAY = 15000;
-export function createUpdater({ build, platform = process.platform, arch = process.arch, execPath = process.execPath, env = process.env, stateDirectory, requestQuit = () => {}, getManifest = fetchManifest, getResponse = response, handoffInstall = handoff, log = message => console.error('Updates:', message), timers = globalThis } = {}) {
+// The site keeps only recent releases, so an offer found hours ago can name a file that is
+// gone. An older offer is looked up again before its download starts.
+export const OFFER_FRESH = 10 * 60 * 1000;
+export function createUpdater({ build, platform = process.platform, arch = process.arch, execPath = process.execPath, env = process.env, stateDirectory, requestQuit = () => {}, getManifest = fetchManifest, getResponse = response, handoffInstall = handoff, log = message => console.error('Updates:', message), timers = globalThis, now = Date.now } = {}) {
   const enabled = directBuild(build, platform, arch);
   const resultFile = stateDirectory && path.join(stateDirectory, 'update-result.json');
   let state = { enabled, currentVersion: build?.version || null, channel: build?.channel || 'development', phase: 'idle', availableVersion: null, receivedBytes: 0, totalBytes: 0, message: '', downloadURL: new URL('/downloads', brand.publicBaseURL).href };
-  let offer = null, checking = null, installing = null, initialTimer, interval, stopped = false, handedOff = false;
+  let offer = null, offerAt = -Infinity, checking = null, installing = null, initialTimer, interval, stopped = false, handedOff = false;
   const abort = new AbortController();
   const status = () => ({ ...state });
   const set = changes => { state = { ...state, ...changes }; };
+  const fresh = () => { const age = now() - offerAt; return age >= 0 && age < OFFER_FRESH; };
   async function check(manual = false) {
     if (!enabled || stopped || installing || handedOff) return status();
     if (checking) return checking;
@@ -25,7 +29,7 @@ export function createUpdater({ build, platform = process.platform, arch = proce
         const source = updateSource(brand.publicBaseURL, env);
         const found = validateManifest(await getManifest(source, abort.signal), build, source);
         if (stopped) return status();
-        offer = found;
+        offer = found; offerAt = now();
         set({ phase: found ? 'available' : 'current', availableVersion: found?.version || null, message: manual && !found ? 'You have the latest version.' : '', receivedBytes: 0, totalBytes: found?.bytes || 0 });
       } catch (error) {
         log(error.code || error.message);
@@ -71,6 +75,7 @@ export function createUpdater({ build, platform = process.platform, arch = proce
       timers.setTimeout(() => requestQuit(), 200);
     } catch (error) {
       log(error.code || error.message);
+      offerAt = -Infinity;
       set({ phase: 'error', message: ['EACCES', 'EPERM', 'EROFS'].includes(error.code) ? 'This copy cannot be replaced here. Download the update and move it to a folder you can write to.' : 'The update could not be installed. Try again or download it from controller.plus.' });
     } finally {
       if (temporary) await fs.rm(temporary, { recursive: true, force: true }).catch(() => {});
@@ -84,6 +89,9 @@ export function createUpdater({ build, platform = process.platform, arch = proce
       // Keep the owner's click while a launch/scheduled check refreshes the offer.
       // Recheck after waiting: another caller may have installed, or the offer may be gone.
       if (checking) await checking;
+      // After ten minutes, or once a try has failed, ask the site what it offers now. Without
+      // an answer the known offer still gets its try.
+      else if (offer && !fresh()) await check();
       if (stopped || !offer || installing || handedOff) return false;
       set({ phase: 'downloading', receivedBytes: 0, totalBytes: offer.bytes, message: '' });
       installing = apply().finally(() => { installing = null; });

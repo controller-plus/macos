@@ -16,7 +16,9 @@ test('restored status table: every input problem agrees with the rail and has it
   const rec=recordingHelper(),c=await studioPage(t,browser,1024,700,{helperOptions:rec.options}),p=await c.phone({secure:code!=='direct',version:code==='old-app'?'0.1.0':'1.11.0'});
   await c.page.waitForSelector('.controller-art');
   if(code==='disconnected'){p.ws.terminate();await until(()=>!p.seat().ws);}
-  if(code.startsWith('helper-')){rec.process.exitCode=1;rec.process.emit(code==='helper-stopped'?'exit':'error',1);}
+  if(code==='helper-unavailable'){rec.process.exitCode=1;rec.process.emit('error',1);}
+  // The app starts a stopped helper again by itself. Only one that keeps stopping leaves a problem to read.
+  if(code==='helper-stopped')for(let stops=1;stops<=4;stops++){const p=rec.process;p.exitCode=1;p.emit('exit',1);if(stops<4)await until(()=>rec.process!==p,'helper '+(stops+1));}
   if(code==='accessibility')c.app.helperMessage({type:'system-permission',enabled:false});
   if(['direct','layout-approval'].includes(code)){await c.api({action:'studio-give',playerId:p.id,mode:'keys',id:'wasd',to:p.id});}
   if(code==='system'){c.app.helperMessage({type:'capabilities',os:'Linux'});c.app.helperMessage({type:'system-permission',enabled:false});}

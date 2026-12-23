@@ -13,7 +13,7 @@ import { gzipSync, deflateRawSync } from 'node:zlib';
 import { compareVersions, parseVersion, validateManifest, updateSource, directBuild, MAX_MANIFEST, MAX_DOWNLOAD, fetchManifest, response, saveDownload } from '../runtime/update-network.mjs';
 import { unpackArchive, safeEntry } from '../runtime/update-archive.mjs';
 import { inspectInstall, validateUnpacked, installPlan, handoff, privateDirectory, normalizeReplacement } from '../runtime/update-install.mjs';
-import { createUpdater, CHECK_INTERVAL, START_DELAY } from '../runtime/updates.mjs';
+import { createUpdater, CHECK_INTERVAL, OFFER_FRESH, START_DELAY } from '../runtime/updates.mjs';
 import { createCompanion } from '../runtime/bridge.mjs';
 const source = updateSource('https://controller.plus', {});
 const build = { version: '1.3.1', target: 'darwin-arm64', channel: 'direct' };
@@ -267,6 +267,32 @@ test('install waits for the running check, uses its latest offer once, and check
   await Promise.race([quitting,new Promise((_,reject)=>{const timer=setTimeout(()=>reject(Error('handoff did not finish')),5000);timer.unref();})]);
   assert.equal(handoffs,1);assert.equal(updater.status().phase,'restarting');
   await updater.check(true);await updater.check();assert.equal(checks,1);assert.equal(updater.status().phase,'restarting');assert.equal(await updater.install(),false);
+});
+
+test('an old offer, and one whose download failed, is looked up again before the next download',async t=>{
+  const dir=await temporary(t),state=path.join(dir,'state');await fs.mkdir(state);
+  const windows=process.platform==='win32',platform=windows?'win32':'linux',name=windows?'controller-plus.exe':'controller-plus';
+  const current={version:'1.3.1',target:windows?'win-x64':'linux-x64',channel:'direct'};
+  const install=path.join(dir,'app'),binary=path.join(install,name);await fs.mkdir(install);
+  await fs.writeFile(binary,executable(current.target),{mode:0o755});await fs.writeFile(path.join(install,'build.json'),JSON.stringify(current));
+  // The site: a newer release replaces the older one's file.
+  let clock=1e12,site='1.4.0',online=true,checks=0;const downloads=[];
+  const file=version=>`/downloads/app-${version}.${windows?'zip':'tar.gz'}`;
+  const updater=createUpdater({build:current,platform,arch:'x64',execPath:binary,stateDirectory:state,now:()=>clock,log:()=>{},
+    getManifest:async()=>{checks++;if(!online)throw Error('offline');return JSON.stringify({version:site,files:[{kind:current.target,url:file(site),bytes:9,sha256:'a'.repeat(64)}]});},
+    getResponse:async url=>{downloads.push(new URL(url).pathname);throw Error('update_http_error');}});
+  t.after(()=>updater.close());
+  const tried=async()=>{for(let i=0;i<500&&updater.status().phase!=='error';i++)await new Promise(r=>setTimeout(r,10));assert.equal(updater.status().phase,'error');};
+  await updater.check();clock+=OFFER_FRESH-1;
+  assert.equal(await updater.install(),true);await tried();assert.equal(checks,1,'a fresh offer needs no second look');assert.deepEqual(downloads,[file('1.4.0')]);
+  site='1.5.0';
+  assert.equal(await updater.install(),true);await tried();assert.equal(checks,2,'a failed try looks again');assert.equal(downloads.at(-1),file('1.5.0'));assert.equal(updater.status().availableVersion,'1.5.0');
+  await updater.check();clock+=OFFER_FRESH;site='1.6.0';
+  assert.deepEqual((await Promise.all([updater.install(),updater.install()])).sort(),[false,true],'two presses start one download');await tried();assert.equal(checks,4,'an old offer is looked up once');assert.equal(downloads.at(-1),file('1.6.0'));
+  online=false;
+  assert.equal(await updater.install(),true);await tried();assert.equal(downloads.at(-1),file('1.6.0'),'without an answer the known offer still gets its try');
+  online=true;site=current.version;
+  assert.equal(await updater.install(),false,'a withdrawn release is not installed');assert.equal(updater.status().phase,'current');assert.equal(downloads.length,4);
 });
 
 test('queued install respects a withdrawn offer and the API awaits refusals',async t=>{

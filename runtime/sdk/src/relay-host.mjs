@@ -192,6 +192,9 @@ export class RelayRoom {
       features,
     });
     const s = this.session;
+    // Phones on a direct link keep playing when only the relay stops answering; the socket is
+    // then left to close on its own.
+    s.playsDirectly = () => [...this.links.values()].some(entry => entry.link.open);
     const on = (type, callback) => s.on(type, value => this.#dispatch(() => callback(value)));
     on("welcome", (f) => {
       this.viewUpdates.close();

@@ -181,6 +181,11 @@ dialog .guide dd{margin:2px 0 0}
 .entry.entering-code .entry-actions{visibility:hidden}
 .entry-scroll-keys{grid-template-rows:repeat(4,44px);gap:8px}
 .entry-scroll-keys #open-camera,.entry-scroll-keys #entry-remote{font-size:8px;overflow-wrap:anywhere}
+/* Scanning from MENU during a game: BACK to that game takes the place of REMOTE. */
+#entry-back{display:none}
+.entry-scroll-keys #entry-back{font-size:8px}
+.entry.in-game #entry-remote{display:none}
+.entry.in-game:not(.entering-code) #entry-back{display:grid}
 .scan-frame{border:0;border-radius:0;box-shadow:none;background:linear-gradient(#d4f1af,#d4f1af) left top/24px 3px no-repeat,linear-gradient(#d4f1af,#d4f1af) left top/3px 24px no-repeat,linear-gradient(#d4f1af,#d4f1af) right top/24px 3px no-repeat,linear-gradient(#d4f1af,#d4f1af) right top/3px 24px no-repeat,linear-gradient(#d4f1af,#d4f1af) left bottom/24px 3px no-repeat,linear-gradient(#d4f1af,#d4f1af) left bottom/3px 24px no-repeat,linear-gradient(#d4f1af,#d4f1af) right bottom/24px 3px no-repeat,linear-gradient(#d4f1af,#d4f1af) right bottom/3px 24px no-repeat}
 
 .look-dialog{max-width:min(420px,90vw);border:1px solid #827b95;border-radius:18px;background:#211d2c;color:#f4efff;padding:24px;box-shadow:0 12px 60px #000a}

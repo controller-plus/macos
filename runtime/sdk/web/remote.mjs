@@ -75,7 +75,9 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onSta
   function paintLook(now=performance.now()) {
     cancelAnimationFrame(lookFrame);lookFrame=0;
     if(!lookTheme||!lookGeometry)return;
-    const {w,h,l,path}=lookGeometry,t=lookTheme,dpr=Math.min(devicePixelRatio||1,2),ctx=lookCanvas.getContext('2d');
+    const {w,h,l,path}=lookGeometry,t=lookTheme,moving=lookAnimation&&!reduced.matches&&t.fx!=='none',ctx=lookCanvas.getContext('2d');
+    // A still body is drawn at the screen's own density, up to 3x; one redrawn every frame at 2x.
+    const dpr=Math.min(devicePixelRatio||1,moving?2:3);
     lookCanvas.width=Math.round(w*dpr);lookCanvas.height=Math.round(h*dpr);ctx.scale(dpr,dpr);ctx.save();ctx.clip(path);
     const gradient=ctx.createLinearGradient(0,0,w*.85,h);gradient.addColorStop(0,t.top);gradient.addColorStop(1,t.bottom);ctx.fillStyle=gradient;ctx.fill(path);
     ctx.strokeStyle=t.rim;ctx.lineWidth=5;ctx.stroke(path);

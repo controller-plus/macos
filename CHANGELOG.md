@@ -1,5 +1,17 @@
 # Unreleased
 
+## 1.20.2 (2026-12-23)
+
+An update offer that has been waiting for hours is looked up again when you press it, so the download no longer fails after a newer release has replaced it. If a download fails, the next press looks again too.
+
+When the Wi-Fi drops or the computer sleeps, a phone playing in its browser notices within about ten seconds and reconnects. Before, it could look connected while its buttons did nothing. The Remote’s stick is round in iPhone browsers, and its outline is sharp.
+
+If the part of Controller+ that sends keys and buttons to your computer stops, it starts again by itself in a moment and your phones stay connected. Before, you had to quit and reopen the app.
+
+A malformed request from the network, or a game picture that cannot be read, no longer closes the app. Names with letters such as ş or 日 are always saved whole.
+
+On a phone in its browser, MENU › Scan QR code now has a BACK key to the controller. Before, closing the camera left the phone on the scan screen.
+
 ## 1.20.1 (2026-12-23)
 
 Your last keyboard choice wins even if you select another layout before the previous one finishes saving.
