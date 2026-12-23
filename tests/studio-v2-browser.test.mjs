@@ -1,4 +1,4 @@
-import {reach} from './support/studio-browser.mjs';
+import {reach,closeBrowser} from './support/studio-browser.mjs';
 // A phone's page scrolls under its picture: every target is scrolled to before it is clicked.
 const clickWhenReady=reach;
 import {labelAudit} from './support/label-audit.mjs';
@@ -25,7 +25,7 @@ export const settings=[
 ];
 test('studio: live controllers, cartridges, direct editing, Look and responsive platform fixtures',{timeout:600000},async t=>{
  const memory=execFileSync('/usr/bin/memory_pressure',[],{encoding:'utf8'}).trim().split('\n').at(-1);console.log(memory);if(Number(memory.match(/(\d+)%/)?.[1])<25)throw Error('Wait for at least 25% free memory before starting Chrome.');
- await fs.mkdir(out,{recursive:true});const browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true,pipe:true,userDataDir:await fs.mkdtemp(path.join(root,'tmp','studio-chrome-')),args:['--enable-automation','--disable-background-networking','--disable-component-update','--disable-sync','--no-first-run','--disable-gpu','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1']});t.after(()=>browser.close());
+ await fs.mkdir(out,{recursive:true});const browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true,pipe:true,userDataDir:await fs.mkdtemp(path.join(root,'tmp','studio-chrome-')),args:['--enable-automation','--disable-background-networking','--disable-component-update','--disable-sync','--no-first-run','--disable-gpu','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1']});t.after(()=>closeBrowser(browser));
  const c=await setup(t,{ask:false,assets:true}),page=await browser.newPage(),errors=[],shots=[],audits=[];
  page.on('pageerror',e=>{errors.push(e.message);console.log('PAGE ERROR',e.stack);});
  await page.setRequestInterception(true);page.on('request',r=>{const u=new URL(r.url());return u.origin===c.base||['data:','blob:'].includes(u.protocol)?r.continue():r.abort();});

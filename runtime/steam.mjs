@@ -57,7 +57,8 @@ export async function steamRoots({ platform = process.platform, home = os.homedi
     const found = String(stdout).match(/SteamPath\s+REG_SZ\s+([^\r\n]+)/i)?.[1].trim();
     return [found || "C:\\Program Files (x86)\\Steam"];
   }
-  return [path.join(home, ".steam/steam"), path.join(home, ".var/app/com.valvesoftware.Steam/.steam/steam")];
+  // Steam's own package, the Flatpak and Ubuntu's snap (what its App Center installs).
+  return [path.join(home, ".steam/steam"), path.join(home, ".var/app/com.valvesoftware.Steam/.steam/steam"), path.join(home, "snap/steam/common/.local/share/Steam")];
 }
 export async function steamLibrary(options = {}) {
   const roots = options.roots ?? await steamRoots(options), libraries = new Set(roots), games = new Map();

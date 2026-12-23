@@ -10,6 +10,7 @@ import { execSync } from 'node:child_process';
 import { WebSocket } from 'ws';
 import { createCompanion } from '../runtime/bridge.mjs';
 import { memoryPhoneSettings } from '../runtime/phone-settings.mjs';
+import { closeBrowser } from './support/studio-browser.mjs';
 
 const require = createRequire(import.meta.url);
 let puppeteer;
@@ -33,7 +34,7 @@ before(async () => {
     args: ['--enable-automation', '--disable-background-networking', '--disable-component-update', '--disable-sync', '--no-first-run', '--renderer-process-limit=2', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1'],
   });
 });
-after(async () => { await browser?.close(); if (directory) await fs.rm(directory, { recursive: true, force: true }); });
+after(async () => { if (browser) await closeBrowser(browser); if (directory) await fs.rm(directory, { recursive: true, force: true }); });
 
 async function setup(t, { width = 1280, height = 900, reduced = false } = {}) {
   const sockets = [], errors = [], actions = [], external = [];

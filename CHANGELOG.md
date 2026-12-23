@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.21.1 (2026-12-23)
+
+- A stick set to scroll moves the page the way you push it. Left and right were swapped.
+- **Type text** presses Enter at a line break and Tab at a tab. Messages with several lines arrive whole in chat apps and browsers.
+- With Hamachi, Radmin VPN or ZeroTier installed, the QR code names your Wi-Fi or Ethernet network. Phones then connect directly, so decks, the trackpad and the keyboard work.
+- The code people can type on a phone is back as soon as the Mac wakes.
+- The window fills again when macOS closed its page to free memory. Before, it stayed blank until you reopened the app.
+
 ## 1.21.0 (2026-12-23)
 
 The computer now shows every look a phone can wear, with new Camo, Metal and Mixes shelves. Pick Blue Camo, Solid Gold, Gunmetal, Cube Camo or 17 other new looks there and the phone changes with it. Before, a phone in one of these looks appeared in gray.

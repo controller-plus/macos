@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { createCompanion } from '../runtime/bridge.mjs';
 
-function fixture(t, capabilities = {}) {
+function fixture(t, capabilities = {}, platform = 'darwin') {
   let now = 10000, server;
   class SocketServer extends EventEmitter { constructor() { super(); server = this; } close(done) { done(); } }
   class Socket extends EventEmitter {
@@ -14,7 +14,7 @@ function fixture(t, capabilities = {}) {
   }
   const events = [], app = createCompanion({ port: 49490, host: '127.0.0.1', startHelper: false,
     asset: async () => Buffer.from('fixture'), WebSocketServerImpl: SocketServer, clock: () => now,
-    platform: 'darwin', onEvent: e => events.push(e) });
+    platform, onEvent: e => events.push(e) });
   t.after(() => app.close());
   app.helperMessage({ type: 'capabilities', pointerMode: 'position', trackpadFeel: { trackingSpeed: 0.875, naturalScroll: false }, ...capabilities });
   app.helperMessage({ type: 'system-permission', enabled: true });
@@ -39,6 +39,24 @@ test('bridge accelerates position-posting helpers, updates settings, and leaves 
   c.event('pointer', { dx: 17, dy: -9 }); c.event('scroll', { dx: -4, dy: 8 });
   assert.deepEqual(c.events.filter(e => e.action === 'move').at(-1), { type: 'system', action: 'move', x: 17, y: -9 });
   assert.deepEqual(c.events.filter(e => e.action === 'scroll').at(-1), { type: 'system', action: 'scroll', x: -4, y: 8 });
+});
+
+// The phone sends parts of a point when a finger moves slowly, and finger points x 1.7 / 3 for a
+// swipe with two fingers. Windows and Linux move and scroll in whole steps, so nothing may get lost.
+for (const [platform, system] of [['win32', 'Windows'], ['linux', 'Linux']]) test(system + ': a slow finger moves the pointer all the way, and a swipe scrolls by its length', t => {
+  const c = fixture(t, { os: system, pointerMode: 'relative' }, platform);
+  const sent = action => c.events.filter(e => e.action === action), sum = (action, field) => sent(action).reduce((n, e) => n + e[field], 0);
+  for (let i = 0; i < 120; i++) c.event('pointer', { dx: 0.425, dy: -0.425 });
+  assert(sent('move').every(e => Number.isInteger(e.x) && Number.isInteger(e.y) && (e.x || e.y)), 'whole steps only');
+  assert(Math.abs(sum('move', 'x') - 51) <= 1 && Math.abs(sum('move', 'y') + 51) <= 1, `moved ${sum('move', 'x')}, ${sum('move', 'y')}`);
+  c.events.length = 0;
+  for (let i = 0; i < 25; i++) c.event('scroll', { dx: 0, dy: 8 * 1.7 / 3 });
+  const notches = sum('scroll', 'y');
+  assert(Math.abs(notches - 5) <= (platform === 'linux' ? 1 : 0.02), `200 points of finger travel turned the wheel by ${notches} notches`);
+  assert(sent('scroll').every(e => e.x === 0 && (platform === 'linux' ? Number.isInteger(e.y) : Number.isInteger(Math.round(e.y * 120 * 1e6) / 1e6))), 'steps the system knows');
+  c.events.length = 0;
+  for (let i = 0; i < 25; i++) c.event('scroll', { dx: 8 * 1.7 / 3, dy: 0 });
+  assert(sum('scroll', 'x') < -3.9 && sum('scroll', 'y') === 0, 'the page follows a finger to the right: a wheel turned left');
 });
 
 test('bridge phases scroll and stops momentum on movement, clicks, revocation and reset', async t => {

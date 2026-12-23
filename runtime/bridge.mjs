@@ -1166,6 +1166,21 @@ export function createCompanion({
     for (const ws of [p.ws, p.handoff?.ws])
       if (ws?.remote) send(ws, { type: "view", view: { kind: "gamepad", desktop: true, ended } });
   }
+  // Windows and Linux take whole pointer steps and wheel notches. What a slow finger leaves over
+  // waits for its next movement. As on a stick, 40 points of finger travel are one notch (a phone
+  // sends 1.7/3 of a point, see pointer-feel.mjs), and Windows also scrolls by parts of a notch.
+  // The page follows the finger both ways: a wheel turned right moves the page left.
+  function relativeTrackpad(p, action, dx, dy) {
+    if (backend.os !== "Windows" && backend.os !== "Linux") return native({ type: "system", action, x: dx, y: dy });
+    const scroll = action === "scroll", parts = scroll && backend.os === "Windows" ? 120 : 1;
+    const units = scroll ? 3 / 1.7 / 40 * parts : 1, rest = scroll ? (p.trackpadScrollRest ||= [0, 0]) : (p.trackpadMoveRest ||= [0, 0]);
+    const whole = [scroll ? -dx : dx, dy].map((value, i) => { rest[i] += value * units; const n = Math.trunc(rest[i]); rest[i] -= n; return n; });
+    // One command moves the pointer by at most 200.
+    while (whole[0] || whole[1]) {
+      const [x, y] = whole.map((n, i) => { const part = Math.max(-200, Math.min(200, n)); whole[i] -= part; return part / parts || 0; });
+      native({ type: "system", action, x, y });
+    }
+  }
   // Turns a phone's latest input into gamepad, game-key or monitor output.
   // A gamepad button pressed for a moment (a stick tap that waited to see if a second tap
   // follows). It joins the phone's next gamepad frames and lets go by itself.
@@ -1759,7 +1774,7 @@ export function createCompanion({
           const delta = feel.pointer.move(d.dx*speed, d.dy*speed, now);
           if (delta.x || delta.y) native({ type: "system", action: "move", trackpad: true, ...delta });
         } else for (const frame of feel.scroll.move(d.dx, d.dy, now)) native(frame);
-      } else {const speed=f.event==='pointer'?studioProfile(p,'trackpad').config.speed:1;native({ type: "system", action: f.event === "pointer" ? "move" : "scroll", x: d.dx*speed, y: d.dy*speed });}
+      } else {const speed=f.event==='pointer'?studioProfile(p,'trackpad').config.speed:1;relativeTrackpad(p, f.event === "pointer" ? "move" : "scroll", d.dx*speed, d.dy*speed);}
     } else if (f.event === "trackpad-touch") {
       const shape = eventShape(d, ["fingers"]) || eventShape(d, ["fingers", "cancelled"]) && d.cancelled === true && d.fingers === 0;
       if (!shape || !Number.isInteger(d.fingers) || d.fingers < 0 || d.fingers > 5) return fail("invalid_action", "Invalid pointer movement.");
@@ -1884,6 +1899,7 @@ export function createCompanion({
         if (out.down) p[field].add(value); else p[field].delete(value);
         reconcile();
       } else if (out.action === "release") release(p);
+      else if (out.action === "move" || out.action === "scroll") relativeTrackpad(p, out.action, out.x, out.y);
       else native(out);
       return;
     }
@@ -3182,6 +3198,8 @@ export function createCompanion({
     const tick = performance.now();
     if (tick - watchdogTick > 1000) heardSince = clock();
     watchdogTick = tick;
+    // The code people type comes back right after this computer wakes.
+    joinCodeCtl?.sync();
     // An expired code is replaced at once, so the code on screen (small or large) always lets a
     // phone in. Before, it stayed on screen and refused every phone that scanned it.
     if (clock() > expiry) {
@@ -3286,9 +3304,10 @@ export function createCompanion({
       const output = presetOutput(preset, axes, buttons, true, elapsed);
       for (const [field, action] of [["movement", "move"], ["scroll", "scroll"]]) {
         const remainder = field === "movement" ? (p.mouseRemainder ||= [0, 0]) : (p.scrollRemainder ||= [0, 0]);
-        // macOS scrolls in pixels; the Windows/Linux helpers use wheel notches.
-        const units = field === "scroll" && backend.os !== "macOS" ? 1 / 40 : 1;
-        const delta = output[field].map((value, i) => { remainder[i] += value * units; const whole = Math.trunc(remainder[i]); remainder[i] -= whole; return whole; });
+        // macOS scrolls in pixels, and to the left for positive numbers; the Windows/Linux helpers
+        // use wheel notches, to the right.
+        const units = i => field !== "scroll" ? 1 : backend.os !== "macOS" ? 1 / 40 : i ? 1 : -1;
+        const delta = output[field].map((value, i) => { remainder[i] += value * units(i); const whole = Math.trunc(remainder[i]); remainder[i] -= whole; return whole; });
         if (delta[0] || delta[1]) native({ type: "system", action, x: delta[0], y: delta[1] });
       }
     }

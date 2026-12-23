@@ -510,8 +510,18 @@ actor Backend {
         for _ in 0..<max(0,min(64,deletes)) { tapKey(51) }
         typeText(text)
     }
+    /// Line breaks press Enter and tabs press Tab: chat apps ignore them as characters.
     func typeText(_ text: String) {
-        let chars=Array(text.prefix(1024).utf16);guard !chars.isEmpty else{return}
+        var line = ""
+        for character in text.prefix(1024) {
+            guard let key: CGKeyCode = character.isNewline ? 36 : character == "\t" ? 48 : nil else { line.append(character); continue }
+            typeLine(line); line = ""
+            if !heldKeys.contains(key) { postKey(key, true); postKey(key, false) }
+        }
+        typeLine(line)
+    }
+    func typeLine(_ text: String) {
+        let chars=Array(text.utf16);guard !chars.isEmpty else{return}
         // Unicode packets still carry a virtual code. Use an unheld one so their
         // keyUp cannot lift another phone's held A (the usual Unicode code is 0).
         guard let unicodeKey = (CGKeyCode(0)..<CGKeyCode(128)).first(where: { !heldKeys.contains($0) }) else { return }

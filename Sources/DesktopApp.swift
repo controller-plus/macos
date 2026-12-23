@@ -7,6 +7,7 @@ import WebKit
     private var service: Process?
     private var buffer = Data()
     private var stopping = false
+    private var studioURL: URL?
     private var joinAttentionRequest: Int?
     private var normalTitle = "Controller+"
     private var joinTitle = "{0} wants to join"
@@ -130,7 +131,17 @@ import WebKit
                 continue
             }
             guard frame["type"] as? String == "ready",let text = frame["ownerURL"] as? String,let url = URL(string:text),url.scheme == "http",url.host == "localhost" else {continue}
+            studioURL = url
             web?.load(URLRequest(url:url))
+        }
+    }
+    // macOS can end the page's own process, for example when memory runs short, and the window would
+    // stay blank. The phones are not affected: they talk to the companion, not to this page.
+    func webViewWebContentProcessDidTerminate(_ webView:WKWebView) {
+        Task { @MainActor in
+            try? await Task.sleep(for:.seconds(1))
+            guard let studioURL, !stopping else { return }
+            webView.load(URLRequest(url:studioURL))
         }
     }
     private func joinAttention() {

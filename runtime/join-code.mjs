@@ -171,10 +171,15 @@ export function createJoinCode({
       set("registering");
       schedule(0);
     },
-    /** Called whenever the studio's state is sent: registers the QR's link when it changed. */
+    /** Called whenever the studio's state is sent: registers the QR's link when it changed, and the
+     * code again when controller.plus has forgotten it (the computer slept: timers slept too). */
     sync() {
       if (!started || closed) return;
       const now = link();
+      if (registered && state === "ready" && !held() && dueAt !== Infinity) {
+        set("registering");
+        return schedule(settleMs);
+      }
       if (now === observed) return;
       observed = now;
       if (current()) return;

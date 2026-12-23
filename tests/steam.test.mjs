@@ -32,5 +32,5 @@ test("platform discovery uses the registry without a shell and has the documente
   assert.deepEqual(await steamRoots({ platform: "win32", execFile }), ["D:\\Steam"]); assert.equal(calls[0].file, "reg.exe"); assert.equal(calls[0].options.shell, false);
   assert.deepEqual(await steamRoots({ platform: "win32", execFile: (f, a, o, cb) => cb(new Error("missing")) }), ["C:\\Program Files (x86)\\Steam"]);
   assert.deepEqual(await steamRoots({ platform: "darwin", home: "/fixture" }), ["/fixture/Library/Application Support/Steam"]);
-  assert.deepEqual(await steamRoots({ platform: "linux", home: "/fixture" }), ["/fixture/.steam/steam", "/fixture/.var/app/com.valvesoftware.Steam/.steam/steam"]);
+  assert.deepEqual(await steamRoots({ platform: "linux", home: "/fixture" }), ["/fixture/.steam/steam", "/fixture/.var/app/com.valvesoftware.Steam/.steam/steam", "/fixture/snap/steam/common/.local/share/Steam"]);
 });

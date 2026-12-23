@@ -66,6 +66,11 @@ test('record mode reports audio writes, sound playback and gamepad creation with
   assert(!frames.some(f => ['device', 'sound-state', 'error'].includes(f.type)), 'no device, playback attempt or hardware write');
 });
 
+test('a line break and a tab in typed text press Enter and Tab, between the text around them', live, async () => {
+  const {sent} = await session([{type: 'system', action: 'text', text: 'ab\n\tc\r\n'}]);
+  assert.deepEqual(short(sent), ['down:0:"ab"', 'up:0:"ab"', 'down:36', 'up:36', 'down:48', 'up:48', 'down:0:"c"', 'up:0:"c"', 'down:36', 'up:36']);
+});
+
 test('a key goes down and up with its Mac key code, and anything still held is let go when the helper stops', live, async () => {
   const {sent} = await session([key('KeyA', true), key('KeyA', false), key('Space', true), {type: 'system', action: 'click', button: 1, down: true}]);
   const names = short(sent);

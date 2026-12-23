@@ -178,6 +178,29 @@ test("a failed renewal of a code the server still holds keeps showing it until i
   assert.match(c.status().code, CODE);
 });
 
+test("a computer that slept past the ten minutes registers its code again as soon as it wakes", async (t) => {
+  const s = await stub(t);
+  let slept = 0;
+  const { c } = controller(t, s, { clock: () => Date.now() + slept });
+  c.start();
+  await until(() => c.status().state === "ready", "registered");
+  const code = c.status().code;
+  for (let i = 0; i < 20; i++) c.sync();
+  await pause(60);
+  assert.equal(puts(s).length, 1, "nothing to do while controller.plus holds the code");
+  // Asleep for eleven minutes: controller.plus forgot the code, and the timer that renews it (60 s) slept too.
+  slept = 11 * 60000;
+  s.codes.clear();
+  c.sync(); c.sync();
+  assert.equal(c.status().code, null, "no code that controller.plus does not know");
+  assert.equal(c.status().state, "registering");
+  for (let i = 0; i < 20; i++) c.sync();
+  await until(() => c.status().state === "ready", "registered again");
+  assert.equal(c.status().code, code, "the same code");
+  assert.ok(s.codes.has(code));
+  assert.equal(puts(s).length, 2, "registered once");
+});
+
 test("quitting deletes the code; one still being registered is cancelled first", async (t) => {
   const s = await stub(t), { c } = controller(t, s);
   c.start();

@@ -118,6 +118,14 @@ test("the QR's address is the Wi-Fi or Ethernet one, never a VM bridge, VPN tunn
   assert.equal(pickLocalAddress({ en5: [v4("169.254.10.2")], tailscale0: [v4("100.101.1.2")], en0: [v4("10.0.0.5")] }), "10.0.0.5");
   assert.equal(pickLocalAddress({ "vEthernet (WSL)": [v4("172.29.80.1")], Ethernet: [v4("192.168.0.9")] }), "192.168.0.9", "Windows' WSL switch");
   assert.equal(pickLocalAddress({ docker0: [v4("172.17.0.1")], eth0: [v4("192.168.2.4")] }), "192.168.2.4", "Linux's Docker bridge");
+  // Networks for playing LAN games over the internet: Windows often lists them first.
+  assert.equal(pickLocalAddress({ "Radmin VPN": [v4("26.14.7.9")], "Wi-Fi": [v4("192.168.1.30")] }), "192.168.1.30");
+  assert.equal(pickLocalAddress({ Hamachi: [v4("25.3.4.5")], Ethernet: [v4("10.0.0.12")] }), "10.0.0.12");
+  assert.equal(pickLocalAddress({ "ZeroTier One [8056c2e21c000001]": [v4("10.147.17.5")], "Wi-Fi": [v4("192.168.178.20")] }), "192.168.178.20");
+  assert.equal(pickLocalAddress({ "Ethernet 3": [v4("26.14.7.9")], "Wi-Fi": [v4("192.168.1.30")] }), "192.168.1.30", "renamed: its address is no home network's");
+  assert.equal(pickLocalAddress({ "OpenVPN TAP-Windows6": [v4("10.8.0.6")], Ethernet: [v4("172.16.4.9")] }), "172.16.4.9");
+  assert.equal(pickLocalAddress({ "vEthernet (WSL)": [v4("172.29.80.1")], Ethernet: [v4("130.83.12.9")] }), "130.83.12.9", "a campus network with public addresses");
+  assert.equal(pickLocalAddress({ "Radmin VPN": [v4("26.14.7.9")] }), "26.14.7.9", "only that: better than nothing");
   assert.equal(pickLocalAddress({ bridge100: [v4("192.168.64.1")] }), "192.168.64.1", "only a bridge: better than nothing");
   assert.equal(pickLocalAddress({}), "127.0.0.1");
 });

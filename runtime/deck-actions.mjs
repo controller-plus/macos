@@ -1,9 +1,21 @@
 import path from "node:path";
-import { execFile as systemExecFile } from "node:child_process";
+import { execFile as systemExecFile, spawn } from "node:child_process";
 import { validateAction } from "./decks.mjs";
 
 export function executeFile(execFile, file, args) {
   return new Promise((resolve, reject) => execFile(file, args, { shell: false, windowsHide: true, timeout: 5000, maxBuffer: 1024 * 1024, encoding: "utf8", ...(file === "pactl" ? { env: { ...process.env, LC_ALL: "C" } } : {}) }, (error, stdout = "") => error ? reject(error) : resolve(String(stdout))));
+}
+// Opens something on Linux, called like execFile. The app that starts inherits this command's
+// output, so that is no pipe of ours: when a pipe closes, the app would end at its next message.
+// Without a desktop's own opener, xdg-open stays as long as the app does: after 2 seconds it is open.
+export function startDetached(file, args, options, done) {
+  const child = spawn(file, args, { detached: true, stdio: "ignore" });
+  let answered = false;
+  const answer = (error) => { if (answered) return; answered = true; clearTimeout(timer); done(error); };
+  const timer = setTimeout(answer, 2000, null);
+  child.on("error", answer);
+  child.on("exit", (code) => answer(code === 0 ? null : new Error("open_failed")));
+  child.unref();
 }
 export async function audioState({ execFile = systemExecFile, onState = () => {} } = {}) {
   const results = await Promise.allSettled([
@@ -21,7 +33,7 @@ export async function audioState({ execFile = systemExecFile, onState = () => {}
   onState(state); return state;
 }
 export async function run(action, context = {}) {
-  const { native, platform = process.platform, open, execFile = open ?? systemExecFile, onState = () => {}, obs, streamerbot, lights, sounds, decks, deckId, isCurrent = () => true, canRun = () => true, onChange = () => {}, onPage } = context;
+  const { native, platform = process.platform, open, execFile = open ?? systemExecFile, startFile = open ?? context.execFile ?? startDetached, onState = () => {}, obs, streamerbot, lights, sounds, decks, deckId, isCurrent = () => true, canRun = () => true, onChange = () => {}, onPage } = context;
   let a; try { a = validateAction(action); } catch { return { ok: false, error: "invalid_action" }; }
   if (!isCurrent()) return { ok: true, cancelled: true };
   if (!canRun(a)) return { ok: false, error: "system_not_authorized" };
@@ -39,8 +51,8 @@ export async function run(action, context = {}) {
     }
     if (target.value.startsWith("-") || (target.kind !== "url" && !path.isAbsolute(target.value))) throw new Error("absolute_path_required");
     // An app is its .desktop launcher; xdg-open would open that file in an editor instead.
-    if (target.kind === "app" && target.value.endsWith(".desktop")) return executeFile(execFile, "gio", ["launch", target.value]);
-    return executeFile(execFile, "xdg-open", [target.value]);
+    if (target.kind === "app" && target.value.endsWith(".desktop")) return executeFile(startFile, "gio", ["launch", target.value]);
+    return executeFile(startFile, "xdg-open", [target.value]);
   }
   // A key that is not set up yet does nothing.
   if ((a.type === "hotkey" && !a.keys.length) || (a.type === "text" && !a.text) || (a.type === "open" && !a.target.value) || (a.type === "steam" && a.op === "launch" && !a.appId)) return { ok: true, unset: true };
