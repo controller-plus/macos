@@ -36,6 +36,9 @@ export function resolveLanguage(preferred = [], fallback = 'en') {
   return fallback;
 }
 const markers = s => (s.match(/\{(?:\d+|code)\}/g) || []).sort().join(',');
+// Right-to-left text moves a sign that ends a Latin word to the word's other side, so the app's name
+// would read +Controller. A left-to-right mark after it keeps the plus in its place.
+const latinInOrder = value => value.replace(/controller\+/gi, '$&\u200e');
 export function dictionary(data, tag) {
   const entries = new Map();
   if (!tags.includes(tag) || data?.language !== tag || !data.messages || Array.isArray(data.messages)) return entries;
@@ -43,7 +46,7 @@ export function dictionary(data, tag) {
     if (typeof value !== 'string' || !value.trim() || value.length > 1600 ||
         /[\u0000-\u0008\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(value) ||
         /<\/?[a-z][^>]*>/i.test(value) || markers(value) !== markers(key)) continue;
-    entries.set(key,value);
+    entries.set(key,rtl.has(tag) ? latinInOrder(value) : value);
   }
   return entries;
 }

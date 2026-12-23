@@ -1,12 +1,65 @@
 import {paintFinish,paintEffects} from "./gamepad-paint.mjs";
 import {paintBodyGlow,bodyGlowColor,bodyGlowDensity,seeThroughBody} from "./body-glow.mjs";
-// Every MENU key opens this LCD list. The playing controller stays mounted underneath.
+// Every MENU key opens this LCD list, where the same key is BACK. The playing controller stays mounted underneath.
 import { createGamepad } from "./gamepad.mjs";
 import { CLASSIC_LABELS } from "../src/controls.mjs";
-import { fill, roundRect, text } from "./gamepad-paint.mjs";
+import { fill, roundRect, text, circle, shadow } from "./gamepad-paint.mjs";
 import { label } from "./surface-paint.mjs";
+import { MENU_ICONS, paintMenuIcon, menuIconSVG } from "./face-shapes.mjs";
+import { readableInk, opaque } from "./look-mix.mjs";
 
-export const menuHint = "▲▼ MOVE   ◀▶ CHANGE   A OK   B BACK";
+/** In the menu the console's two face keys say what they do in every finish (Kaan, 18 Dec 2026:
+ *  "don't have X O - have YES / BACK etc. - or maybe icons"): button 1 accepts, a green key with a
+ *  check mark; button 0 goes back, a red key with a back arrow. Their places do not change. */
+export const MENU_LABELS = Object.freeze({ ...CLASSIC_LABELS, "face.east": "confirm", "face.south": "back" });
+/** The menu's foot, in groups: the keys it names are drawn, never named by a letter. */
+export const MENU_HINT = Object.freeze([{ words: "▲▼ MOVE" }, { words: "◀▶ CHANGE" }, { key: "confirm", words: "OK" }, { key: "back", words: "BACK" }]);
+/** The same foot as text, a key as its mark (tests, logs and screen readers). */
+export const menuHint = MENU_HINT.map(g => (g.key ? { confirm: "✓", back: "↩" }[g.key] + " " : "") + g.words).join("   ");
+/** What the help line says for a row with no help of its own. */
+export const menuHelp = "Choose a row, then press OK.";
+/** A key's picture on the glass is this many times its words' size, with this much room after it (as in the apps). */
+export const LCD_KEY_SPAN = 1.3, LCD_KEY_GAP = .35;
+/** Two arrows side by side are drawn apart by this much of their words' size, a thin space:
+ *  touching, ◀▶ reads as one diamond. The upright Remote's hint keeps the same gap (remote.css). */
+export const HINT_ARROW_GAP = .15;
+/** A hint's words in the runs they are drawn in: split between two arrows that sit side by side. */
+export const hintRuns = words => words.split(/(?<=[▲▼◀▶])(?=[▲▼◀▶])/u);
+const mix = (a, b, f) => "#" + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - f) + parseInt(b.slice(i, i + 2), 16) * f).toString(16).padStart(2, "0")).join("");
+/** A key's colour as if printed under the glass: 15 % of the glass's own colour in it. */
+export const lcdKeyColor = (icon, glass) => mix(MENU_ICONS[icon].color, glass, .15);
+/** Paints a menu key's picture on the glass, `d` across and centred on (x, y): its colour printed
+ *  under the glass, a fine ring of the glass's ink and its icon in white; on a backlit glass it
+ *  glows in its own colour. */
+export function paintLCDKey(ctx, t, icon, x, y, d) {
+  const p = circle(x, y, d / 2);
+  ctx.save(); if (t.lcdGlow) shadow(ctx, d * .4, 0, 0, MENU_ICONS[icon].color + "cc"); fill(ctx, p, lcdKeyColor(icon, t.lcd)); ctx.restore();
+  ctx.save(); ctx.strokeStyle = t.ink.slice(0, 7) + "59"; ctx.lineWidth = Math.max(.5, d * .05); ctx.stroke(p); ctx.restore();
+  paintMenuIcon(ctx, icon, [x, y], d / 2, MENU_ICONS[icon].ink);
+}
+/** A centred line of words and key pictures, fitted as a line of words is: smaller (down to 60 %),
+ *  then narrower, never cut. Returns the size it was drawn at. */
+export function paintHintLine(ctx, t, groups, cx, cy, base, width) {
+  const pieces = groups.flatMap((g, i) => [...(i ? [{ words: "   " }] : []), ...(g.key ? [{ key: g.key }] : []), ...hintRuns(g.words).flatMap((words, j) => [...(j ? [{ gap: true }] : []), { words }])]);
+  const font = size => `400 ${size}px Pixel,monospace`;
+  const advances = size => { ctx.font = font(size); return pieces.map(p => p.key ? size * (LCD_KEY_SPAN + LCD_KEY_GAP) : p.gap ? size * HINT_ARROW_GAP : ctx.measureText(p.words).width); };
+  const sum = list => list.reduce((a, b) => a + b, 0);
+  let size = base, total = sum(advances(size));
+  if (total > width) { size = Math.max(base * .6, base * width * .99 / total); total = sum(advances(size)); }
+  const squeeze = Math.min(1, width / Math.max(1, total)), widths = advances(size);
+  // Every word sits on one baseline, centred on its ink as a single line of words is; each key
+  // picture is centred on the middle of the capitals beside it (not the line's middle, which
+  // the arrows' taller ink moves).
+  const m = ctx.measureText(pieces.filter(p => p.words).map(p => p.words).join("")), baseline = cy + ((m.actualBoundingBoxAscent || size * .75) - (m.actualBoundingBoxDescent || 0)) / 2;
+  const capitals = baseline - (ctx.measureText("H").actualBoundingBoxAscent || size * .7) / 2;
+  let x = cx - total * squeeze / 2;
+  pieces.forEach((p, i) => {
+    if (p.key) { const d = size * LCD_KEY_SPAN * squeeze; paintLCDKey(ctx, t, p.key, x + d / 2, capitals, d); }
+    else if (p.words) { ctx.save(); ctx.font = font(size); ctx.textAlign = "left"; ctx.textBaseline = "alphabetic"; ctx.fillStyle = t.ink; ctx.translate(x, baseline); ctx.scale(squeeze, 1); ctx.fillText(p.words, 0, 0); ctx.restore(); }
+    x += widths[i] * squeeze;
+  });
+  return size;
+}
 export const menuStep = (cursor, delta, count) => count ? ((cursor + delta) % count + count) % count : 0;
 export function consoleRows(l, rows, cursor) {
   const [x,y,w,h]=l.lcd,g={x:x+12,y:y+12,w:w-24,h:h-24};
@@ -27,11 +80,13 @@ export function consoleRows(l, rows, cursor) {
   const shown=items.filter(i=>i.row);
   return {g,line,visible:shown.length,scroll,shown:shown.map(i=>i.row),items};
 }
+// Words as big as the apps' menu (Kaan, 18 Dec 2026: the LCD's text was too small), in rows that
+// still show four choices with two section headings among them.
 export function paintConsoleScreen(ctx,l,t,{rows=[],cursor=0}={}) {
-  const {g,line,scroll,items,visible}=consoleRows(l,rows,cursor),pad=Math.max(6,g.w*.025),size=Math.min(line*.47,(g.w-pad*2)/22);
+  const {g,line,scroll,items,visible}=consoleRows(l,rows,cursor),pad=Math.max(6,g.w*.025),size=Math.min(line*.52,(g.w-pad*2)/17);
   ctx.save();ctx.clip(roundRect(g.x,g.y,g.w,g.h,0));fill(ctx,roundRect(g.x,g.y,g.w,g.h,0),t.lcd);
   ctx.fillStyle=t.ink;ctx.fillRect(g.x,g.y,g.w,line);
-  text(ctx,`SETTINGS ${cursor+1}/${rows.length}`,g.x+g.w/2,g.y+line/2,size,t.lcd,{pixel:true});
+  text(ctx,`MENU ${cursor+1}/${rows.length}`,g.x+g.w/2,g.y+line/2,size,t.lcd,{pixel:true});
   for(const item of items) {
     const {y,h}=item;
     if(item.heading){label(ctx,item.heading,g.x+pad,y+h/2,size*.72,t.ink,{pixel:true,align:"left"});ctx.fillStyle=t.ink+"44";ctx.fillRect(g.x+pad+size*item.heading.length*.7,y+h/2,g.w-pad*2-size*item.heading.length*.7,1);continue;}
@@ -49,22 +104,25 @@ export function paintConsoleScreen(ctx,l,t,{rows=[],cursor=0}={}) {
   ctx.fillStyle=t.ink;ctx.fillRect(g.x+g.w-5,trackY+trackH*scroll/Math.max(1,rows.length),3,Math.max(4,trackH*visible/Math.max(1,rows.length)));
   const footY=g.y+g.h-line*2.1;
   ctx.fillStyle=t.ink+"55";ctx.fillRect(g.x+pad,footY,g.w-pad*2,1);
-  const help=(rows[cursor]?.help||"Choose a row. Press A to open it.").toUpperCase(),lines=[];let current="";
-  ctx.font=`400 ${size*.85}px Pixel,monospace`;
-  for(const word of help.split(/\s+/)){if(current&&ctx.measureText(current+" "+word).width>g.w-pad*2){lines.push(current);current=word;}else current+=(current?" ":"")+word;}if(current)lines.push(current);
-  lines.slice(0,2).forEach((v,i)=>text(ctx,v,g.x+g.w/2,footY+line*(.48+i*.46),size*.85,t.ink,{pixel:true,weight:400,maxWidth:g.w-pad*2}));
-  text(ctx,menuHint,g.x+g.w/2,g.y+g.h-line*.42,size*.82,t.ink,{pixel:true,weight:400,maxWidth:g.w-pad*2});
+  // A long help text gets smaller letters until it fits its two lines; it is never cut off.
+  const help=(rows[cursor]?.help||menuHelp).toUpperCase();let helpSize=size*.85,lines=[];
+  const wrap=()=>{lines=[];let current="";ctx.font=`400 ${helpSize}px Pixel,monospace`;
+    for(const word of help.split(/\s+/)){if(current&&ctx.measureText(current+" "+word).width>g.w-pad*2){lines.push(current);current=word;}else current+=(current?" ":"")+word;}if(current)lines.push(current);};
+  wrap();while(lines.length>2&&helpSize>size*.5){helpSize-=.5;wrap();}
+  lines.slice(0,2).forEach((v,i)=>text(ctx,v,g.x+g.w/2,footY+line*(.48+i*.46),helpSize,t.ink,{pixel:true,weight:400,maxWidth:g.w-pad*2}));
+  paintHintLine(ctx,t,MENU_HINT,g.x+g.w/2,g.y+g.h-line*.42,size*.82,g.w-pad*2);
   ctx.restore();
 }
 
 // Upright Remote uses the same rows, numbers, sections, hints and navigation on tall glass.
-function createRemoteMenu({element,rows,onClose,onPress,theme,animation}) {
-  let cursor=0,dead=false;const events=new AbortController();
+function createRemoteMenu({element,rows,onClose,onPress,theme,animation,cursor:at=0}) {
+  let cursor=at,dead=false;const events=new AbortController();
   const make=(tag,cls,parent=element)=>{const e=document.createElement(tag);e.className=cls;parent.append(e);return e;};
   element.classList.add("remote-menu");
   const shell=make("div","remote-menu-shell"),mark=make("div","remote-menu-mark",shell);mark.textContent="CONTROLLER+";
   const lcd=make("div","remote-menu-lcd",shell),title=make("h2","",lcd),list=make("div","remote-menu-list lcd-scroll",lcd);
-  const help=make("p","remote-menu-help",lcd),hint=make("p","remote-menu-help",lcd);hint.textContent=menuHint;
+  const help=make("p","remote-menu-help",lcd),hint=make("p","remote-menu-help remote-menu-hint",lcd);
+  for(const g of MENU_HINT){const group=make("span","menu-hint-group",hint);if(g.key){const key=make("span","menu-hint-key",group);key.dataset.icon=g.key;key.innerHTML=menuIconSVG(g.key);}hintRuns(g.words).forEach((words,j,runs)=>j<runs.length-1?make("span","menu-hint-arrow",group).append(words):group.append(words));}
   const deck=make("div","remote-menu-deck",shell),art=make('canvas','remote-menu-art',shell);let effectFrame=0;
   // The glow behind the handheld: under the shell, painted when its box changes and never per frame.
   const glow=make('canvas','remote-menu-glow');glow.setAttribute('aria-hidden','true');let glowKey='';
@@ -87,7 +145,13 @@ function createRemoteMenu({element,rows,onClose,onPress,theme,animation}) {
     paintGlow(t);
     Object.assign(shell.style,{background:'linear-gradient('+t.top+','+t.bottom+')',borderColor:t.rim});mark.style.color=t.print;
     Object.assign(lcd.style,{background:t.lcd,color:t.ink,borderColor:t.bezel});shell.style.setProperty('--menu-ink',t.ink);shell.style.setProperty('--menu-glass',t.lcd);
-    [...deck.children].forEach((key,i)=>Object.assign(key.style,{background:t.buttons[i%4],color:t.labels[i%4],borderColor:t.buttonRims?.[i%4]||t.dpad,textShadow:'none'}));
+    // The glass's rule lines are its ink at 40 % (written out: color-mix is not in every phone's browser).
+    shell.style.setProperty('--menu-rule',t.ink.slice(0,7)+'66');
+    // OK is green and BACK red in every finish; the arrows are the finish's D-pad, so no arrow
+    // shares their colours (the console menu's arrows are on its D-pad too).
+    [...deck.children].forEach((key,i)=>{const icon=MENU_ICONS[key.dataset.icon];Object.assign(key.style,{background:icon?icon.color:t.dpad,color:icon?icon.ink:readableInk(opaque(t.dpad)),borderColor:icon?t.buttonRims?.[i%4]||t.dpad:t.dpadRim||t.dpad,textShadow:'none'});});
+    for(const key of hint.querySelectorAll('.menu-hint-key'))Object.assign(key.style,{background:lcdKeyColor(key.dataset.icon,t.lcd),color:MENU_ICONS[key.dataset.icon].ink,
+      boxShadow:`0 0 0 max(.5px,.065em) ${t.ink.slice(0,7)}59`+(t.lcdGlow?`,0 0 .52em ${MENU_ICONS[key.dataset.icon].color}cc`:'')});
     art.width=Math.round(w*dpr);art.height=Math.round(h*dpr);const ctx=art.getContext('2d');ctx.scale(dpr,dpr);const outline=new Path2D();outline.roundRect(0,0,w,h,corners());ctx.save();ctx.clip(outline);const bounds=shell.getBoundingClientRect();
     for(const node of [mark,lcd,deck]){const r=node.getBoundingClientRect(),mask=new Path2D();mask.rect(0,0,w,h);mask.addPath(roundRect(r.x-bounds.x-4,r.y-bounds.y-4,r.width+8,r.height+8,4));ctx.clip(mask,'evenodd');}
     const body={width:w,height:h,outline};paintFinish(ctx,body,t,t.bodyId||'classic');if(animation()&&!reduced.matches)paintEffects(ctx,body,t,t.bodyId||'classic',now);ctx.restore();
@@ -95,7 +159,7 @@ function createRemoteMenu({element,rows,onClose,onPress,theme,animation}) {
   }
   const resize=new ResizeObserver(()=>paintLook());resize.observe(shell);
   function refresh(){
-    if(dead)return;const all=rows();cursor=Math.min(cursor,all.length-1);title.textContent=`SETTINGS ${cursor+1}/${all.length}`;
+    if(dead)return;const all=rows();cursor=Math.min(cursor,all.length-1);title.textContent=`MENU ${cursor+1}/${all.length}`;
     const old=list.scrollTop;list.replaceChildren();let section="";
     all.forEach((row,index)=>{
       if(row.section!==section){section=row.section;make("div","menu-section",list).textContent=section;}
@@ -105,23 +169,26 @@ function createRemoteMenu({element,rows,onClose,onPress,theme,animation}) {
       make("span","remote-menu-value",item).textContent=(row.change&&index===cursor?`‹ ${row.value} ›`:row.value||"OPEN").toUpperCase();
       item.onclick=e=>{onPress("small");if(cursor===index){if(row.change)row.change(e.clientX<item.getBoundingClientRect().x+item.clientWidth/2?-1:1);else row.activate?.();}else cursor=index;refresh();};
     });
-    help.textContent=all[cursor]?.help||"";list.scrollTop=old;paintLook();
+    help.textContent=all[cursor]?.help||menuHelp;list.scrollTop=old;paintLook();
     if(cursor===0)list.scrollTop=0;else list.querySelector('[aria-pressed="true"]')?.scrollIntoView({block:"nearest"});
   }
   function navigate(action){const all=rows();onPress("small");if(action==="close")return onClose();if(action==="up"||action==="down")cursor=menuStep(cursor,action==="up"?-1:1,all.length);else if(action==="left"||action==="right")all[cursor]?.change?.(action==="left"?-1:1);else if(action==="activate"){if(all[cursor]?.change)cursor=menuStep(cursor,1,all.length);else all[cursor]?.activate?.();}refresh();}
-  for(const [name,action] of [["▲","up"],["A OK","activate"],["B BACK","close"],["▼","down"],["◀","left"],["▶","right"]]){const key=make("button","console-key",deck);key.type="button";key.textContent=name;key.onclick=()=>navigate(action);}
+  // OK and BACK are the green key with a check and the red key with a back arrow, as on the console.
+  for(const [name,action,icon] of [["▲","up"],["OK","activate","confirm"],["BACK","close","back"],["▼","down"],["◀","left"],["▶","right"]]){const key=make("button","console-key",deck);key.type="button";key.onclick=()=>navigate(action);
+    if(icon){key.classList.add("menu-key");key.dataset.icon=icon;key.innerHTML=menuIconSVG(icon);make("span","",key).textContent=name;key.setAttribute("aria-label",MENU_ICONS[icon].name);}else key.textContent=name;}
   element.addEventListener("keydown",e=>{const action={ArrowUp:"up",ArrowDown:"down",ArrowLeft:"left",ArrowRight:"right",Escape:"close",Enter:"activate"}[e.key];if(action){e.preventDefault();navigate(action);}},{signal:events.signal});
   element.tabIndex=0;refresh();element.focus({preventScroll:true});
   return {refresh,setTurn(){},destroy(){dead=true;cancelAnimationFrame(effectFrame);resize.disconnect();events.abort();element.classList.remove("remote-menu");element.replaceChildren();}};
 }
 
-export function createConsoleMenu({element,rows,onClose,onPress=()=>{},insets,remote=false,theme=()=>null,animation=()=>false}) {
-  if(remote)return createRemoteMenu({element,rows,onClose,onPress,theme,animation});
-  let cursor=0,last=Array(16).fill(0),turn=0,dead=false,start=null;
+// cursor: the row the list opens on (BACK from a row's own screen comes back to that row).
+export function createConsoleMenu({element,rows,onClose,onPress=()=>{},insets,remote=false,theme=()=>null,animation=()=>false,cursor:at=0}) {
+  if(remote)return createRemoteMenu({element,rows,onClose,onPress,theme,animation,cursor:at});
+  let cursor=at,last=Array(16).fill(0),turn=0,dead=false,start=null;
   const events=new AbortController(),spoken=document.createElement("div");spoken.className="menu-spoken";
   const refresh=()=>{if(dead)return;const all=rows();cursor=Math.min(cursor,all.length-1);if(theme())pad.setTheme(theme(),animation());pad.setStatus({rows:all,cursor});spoken.replaceChildren();all.forEach((row,index)=>{const b=document.createElement("button");b.textContent=`${index+1}. ${row.title}, ${row.value||"Open"}`;b.setAttribute("aria-pressed",String(index===cursor));b.onclick=()=>{if(cursor===index&&!row.change)row.activate?.();else cursor=index;refresh();};b.onkeydown=e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.stopPropagation();cursor=index;row.change?.(e.key==="ArrowLeft"?-1:1);refresh();}};spoken.append(b);});};
   function navigate(action){const all=rows();if(action==="up"||action==="down")cursor=menuStep(cursor,action==="up"?-1:1,all.length);else if(action==="close")return onClose();else if(action==="left"||action==="right")all[cursor]?.change?.(action==="left"?-1:1);else if(action==="activate"){const row=all[cursor];if(row?.change)cursor=menuStep(cursor,1,all.length);else row?.activate?.();}refresh();}
-  const pad=createGamepad({element,console:true,skin:"classic",theme:theme(),animation:animation(),labels:()=>CLASSIC_LABELS,insets,paintScreen:paintConsoleScreen,onMenu:onClose,onPress,
+  const pad=createGamepad({element,console:true,skin:"classic",theme:theme(),animation:animation(),labels:()=>MENU_LABELS,captions:{options:"Back"},insets,paintScreen:paintConsoleScreen,onMenu:onClose,onPress,
     onChange:({buttons})=>{const previous=last;last=buttons.slice();for(const [i,action] of [[12,"up"],[13,"down"],[14,"left"],[15,"right"],[1,"activate"],[9,"activate"],[0,"close"],[8,"close"]])if(buttons[i]>.5&&previous[i]<=.5)navigate(action);}});
   element.append(spoken);
   function point(e){const b=element.getBoundingClientRect(),l=pad.layout;let x=e.clientX-b.left,y=e.clientY-b.top;if(turn===90)[x,y]=[y,b.width-x];else if(turn===-90)[x,y]=[b.height-y,x];return [x/l.screen.scale,y/l.screen.scale];}

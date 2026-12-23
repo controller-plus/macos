@@ -1,4 +1,28 @@
-# Unreleased
+# Changelog
+
+## 1.21.0 (2026-12-23)
+
+The computer now shows every look a phone can wear, with new Camo, Metal and Mixes shelves. Pick Blue Camo, Solid Gold, Gunmetal, Cube Camo or 17 other new looks there and the phone changes with it. Before, a phone in one of these looks appeared in gray.
+
+The profiles beside a phone show everyone who uses them, and **Give to** lists a phone as soon as it joins. Before, a phone that joined while another phone's page was open could be missing from both.
+
+In a phone's browser:
+
+- The start screen says SCAN QR CODE and points at the key to press. MENU starts with Scan QR code and Enter code.
+- A shape that a game picks for the phone lasts for that game only.
+- One finger draws. A palm on the screen adds no lines.
+- The stick and buttons you hold stay held when a game changes their names.
+- Fast typing keeps every letter, also right after Shift.
+- The flight throttle is back where you left it after a lost connection.
+- The Remote points straight ahead when you return from another app.
+- Light vibrations feel lighter than strong ones.
+- On an iPhone, button sounds come back after a call or a locked screen.
+- Shiny looks follow the phone's tilt.
+- The controller works where the browser blocks site storage.
+
+When an update fails to download, you can try again right away.
+
+In Arabic, Persian, Hebrew and Urdu, the app's name keeps its plus at the end.
 
 ## 1.20.2 (2026-12-23)
 

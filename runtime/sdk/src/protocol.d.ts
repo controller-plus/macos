@@ -4,7 +4,7 @@ export {validateInstruments} from './index.js';
 export type {GamepadInstruments,InstrumentPatch} from './index.js';
 export {FEATURES,negotiateFeatures,validateInputAt,validateMotionState,validateViewId,validateViewResult} from './index.js';
 export type {Feature,InputOptions,ClockEstimate,MotionState,ViewStatus,ViewResult,WelcomeFrame} from './index.js';
-export {validateNotice,validateRemoteView,validateRemoteEvent} from './index.js';
+export {validateNotice,validatePlayerLabel,validateRemoteView,validateRemoteEvent} from './index.js';
 export type {Notice,RemoteView,Swing,Flick,RemoteEvent} from './index.js';
 export type {GameFeedback} from './index.js';
 export {CONNECTION_ROUTES,validateConnectionReport} from './index.js';

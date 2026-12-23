@@ -40,6 +40,7 @@ import { InstrumentUpdates, mergeInstruments, privateView } from "./instruments.
 import { RetryQueue } from "./output.mjs";
 // Re-exported so a game needs one import: movement(input) -> [x, y] from the stick and D-pad.
 export { movement, BUTTONS, NEUTRAL } from "./controls.mjs";
+export { trackPlayers } from "./players.mjs";
 export { remotePointer, remoteAngles, remoteSwing, createRemotePlayer } from "./remote.mjs";
 
 export const DEFAULT_RELAY = "https://controller.plus";
@@ -118,6 +119,8 @@ export async function createRoom({
     await room.session.connect();
   } catch (error) {
     chooser?.failed(base);
+    // Stop the half-built room's timers and listeners; the relay ends a room nobody joined soon.
+    try { room.close(); } catch {}
     throw error;
   }
   // At most every ten minutes, time the relays in the background for the next room.
@@ -139,6 +142,9 @@ export class RelayRoom {
     // The relay this room lives on (its origin), from the room's socket address.
     this.relay = (() => { try { const u = new URL(created.endpoint); return (u.protocol === "wss:" ? "https://" : "http://") + u.host; } catch { return null; } })();
     this.joinURL = created.joinURL;
+    // Six characters a player can type under ENTER CODE instead of scanning; null from an older
+    // relay or when it could not register one. code is the room's id on the relay, not for typing.
+    this.joinCode = typeof created.joinCode === "string" ? created.joinCode : null;
     this.qrSVG = created.qrSVG;
     this.expires = created.expires;
     this.players = new Map();
@@ -930,8 +936,11 @@ export class RelayRoom {
     if (!this.#present(id, p) || p.source !== "gamepad" || reason === "expired" && p.connected) return;
     this.#removePlayer(id, p, reason);
   }
-  close() {
+  close({ keep = false } = {}) {
     if (this.closed) return;
+    // Ending the room frees it on the relay at once, so it stops counting against this network's
+    // open rooms. { keep: true } leaves it open for a page that attaches to it again after a reload.
+    if (!keep) try { this.session.command("end"); } catch {}
     this.#roomState = "closing";
     return this.#finish(errors => {
       for (const player of this.players.values()) this.#seatStates.set(player, "retired");

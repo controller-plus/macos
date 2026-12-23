@@ -363,6 +363,8 @@ export function createSurfaceView({ element, skin = "classic", theme: suppliedTh
     if (animate || flash || pointers.size || pad.dragging) schedule();
   }
   const keyId = (k) => k.kind + ":" + (k.text || "");
+  const sameLetterKey = (p, now) => p.kind === "board" && now?.kind === "board" && p.key.kind === "char" && now.key.kind === "char" &&
+    p.board === local.layout + "/" + local.page && now.rect.every((v, i) => Math.abs(v - p.rect[i]) < 0.5);
 
   // ---------------------------------------------------------------------------------------
   // Touch.
@@ -429,6 +431,8 @@ export function createSurfaceView({ element, skin = "classic", theme: suppliedTh
     const point = toDesign(e), t = target(point);
     if (!t) return;
     if (blocked(t)) return;
+    // One finger draws, as in the apps: a palm or a second finger on the paper is not in the line.
+    if (t.kind === "draw" && local.drawing) return;
     live.setPointerCapture?.(e.pointerId);
     if (t.kind === "pad") {
       padDown(e.pointerId, t, point);
@@ -439,7 +443,7 @@ export function createSurfaceView({ element, skin = "classic", theme: suppliedTh
       local.drawing = { points: [norm(point, t.rect)], color, width, stroke: ++local.strokeId, sentUpTo: 0 };
       pointers.set(e.pointerId, { ...t });
     } else {
-      const rec = { ...t, start: point };
+      const rec = { ...t, start: point, board: local.layout + "/" + local.page };
       pointers.set(e.pointerId, rec);
       if (t.kind !== "reveal") onPress(t.kind === "board" ? "small" : "button");
       if (t.kind === "key" && t.key.button != null) onButton(t.key.button, true, { at: inputTime(e) });
@@ -502,8 +506,9 @@ export function createSurfaceView({ element, skin = "classic", theme: suppliedTh
       if (local.drawing) { sendStroke(p.node, true); local.strokes.push({ ...local.drawing, sent: true }); local.drawing = null; }
     } else if (!cancelled && !p.held) {
       const point = toDesign(e), again = target(point);
-      // A key fires when the finger lifts on it.
+      // A key fires when the finger lifts on it. Shift turning itself off under a finger renames the key, not its place.
       if (again && again.id === p.id) activate(p);
+      else if (sameLetterKey(p, again)) activate(again);
       else if (p.kind === "menu" && again?.kind === "menu") onMenu();
     }
     schedule();

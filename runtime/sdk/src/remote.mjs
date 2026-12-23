@@ -4,7 +4,7 @@ import { validateRemoteEvent } from "./protocol.mjs";
 export {createRemoteHand, updateRemoteHand, centerRemoteHand} from './remote-hand.mjs';
 
 export {remoteCentre} from './remote-center.mjs';
-export {AIM_TARGETS, remoteAim, aimMap, aimPoint, aimCentre, steadyAim} from './remote-aim.mjs';
+export {AIM_TARGETS, AIM_CORNERS, remoteAim, aimAxis, aimBarrel, aimMap, aimPoint, aimCentre, steadyAim} from './remote-aim.mjs';
 import {remoteCentre, createCentreState, easeRemoteCentre} from './remote-center.mjs';
 
 const RAD = Math.PI / 180;
@@ -48,8 +48,10 @@ export class RemoteMotion {
     this.setHand(hand); this.autoCentre = false; this.reset();
   }
   setHand(hand) { if (!["left", "right"].includes(hand)) throw new TypeError("Hand must be left or right"); this.hand = hand; this.cancel(); }
-  reset() { this.centreState = createCentreState(); this.raw = null; this.anchor = null; this.heading = 0; this.pointer = [0, 0]; this.lastT = null; this.blockUntil = -Infinity; this.calmSince = null; this.armed = true; this.cancel(); }
+  reset() { this.newHeading = false; this.centreState = createCentreState(); this.raw = null; this.anchor = null; this.heading = 0; this.pointer = [0, 0]; this.lastT = null; this.blockUntil = -Infinity; this.calmSince = null; this.armed = true; this.cancel(); }
   cancel() { this.swing = null; this.flick = null; }
+  /** The sensors start again, and their heading with a new, arbitrary zero: the next sample is straight ahead. Gravity holds the tilt, so its centre stays. */
+  restart() { this.cancel(); this.armed = false; this.calmSince = null; this.raw = null; this.newHeading = !!this.anchor; }
   /** Center preserves world Z up. Only yaw is removed from the quaternion; pointer pitch gets a baseline. */
   center(t = this.lastT ?? 0) {
     if (!Number.isFinite(t) || t < 0 || t > Number.MAX_SAFE_INTEGER) throw new RangeError("Center time must be nonnegative safe milliseconds");
@@ -64,6 +66,8 @@ export class RemoteMotion {
     this.raw = unit(orientation);
     const angles = headingPitch(this.raw); this.heading = angles[0];
     if (!this.anchor) this.anchor = [...angles];
+    else if (this.newHeading) { this.anchor[0] = angles[0]; this.centreState = createCentreState(); }
+    this.newHeading = false;
     let q = unit(multiplyQuaternion(zRotation(this.anchor[0]), this.raw));
     const correction = easeRemoteCentre(this.centreState, {orientation:q,gyro,accel}, t, this.autoCentre);
     if(correction) {this.anchor[0] = wrap(this.anchor[0] + correction * RAD); q = unit(multiplyQuaternion(zRotation(this.anchor[0]), this.raw));}

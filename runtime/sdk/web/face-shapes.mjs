@@ -13,8 +13,19 @@ export const isShape = (label) => typeof label === "string" && Object.hasOwn(SHA
 export function shapeLabels(labels) {
   return Object.fromEntries(Object.entries(labels).map(([id, label]) => [id, SHAPE_OF[label] || label]));
 }
-/** The word for a label when it is spoken or written out ("Cross"), or the label itself. */
-export const spokenLabel = (label) => SHAPE_NAMES[label] || label;
+/**
+ * In the menu the two face keys show what they do, never A / B or Cross / Circle (Kaan, 18 Dec
+ * 2026: "on the green one a confirm icon, on the red one a back icon"). A label map names them
+ * with these lowercase words, as it names the shapes; each has its cap colour and white ink.
+ */
+export const MENU_ICONS = Object.freeze({
+  // #24884a, not a brighter green: white must read on it under the gloss (the apps measured 2.8:1 on #2f9b55).
+  confirm: Object.freeze({ color: "#24884a", ink: "#ffffff", name: "OK" }),
+  back: Object.freeze({ color: "#d93a3f", ink: "#ffffff", name: "Back" }),
+});
+export const isMenuIcon = (label) => typeof label === "string" && Object.hasOwn(MENU_ICONS, label);
+/** The word for a label when it is spoken or written out ("Cross", "OK"), or the label itself. */
+export const spokenLabel = (label) => SHAPE_NAMES[label] || (isMenuIcon(label) ? MENU_ICONS[label].name : label);
 /**
  * Which lettering a controller shows: the player's own choice, or for "auto" what the game or
  * computer suggests (anything unknown counts as classic, as it always has).
@@ -38,6 +49,60 @@ export function paintFaceShape(ctx, shape, c, r, color, scale = 1) {
   ctx.strokeStyle = color; ctx.lineWidth = SHAPE_STROKE * r * scale; ctx.lineCap = "round"; ctx.lineJoin = "round";
   ctx.stroke(shapePath(shape, c, r * scale));
   ctx.restore();
+}
+/** The check mark's centre line around `c`, for a cap of radius `r`: stroked with the shapes' stem. */
+export function checkPath(c, r) {
+  const [x, y] = c, p = new Path2D();
+  p.moveTo(x - 0.36 * r, y + 0.02 * r); p.lineTo(x - 0.10 * r, y + 0.28 * r); p.lineTo(x + 0.38 * r, y - 0.26 * r);
+  return p;
+}
+/**
+ * The BACK key's hooked arrow around `c`, `s` being half the radius of the key it is on: a hooked
+ * `shaft` to stroke and a `head` to fill, pointing left. The BACK key in MENU's place draws it.
+ */
+export function backArrow(c, s) {
+  const [x, y] = c, shaft = new Path2D(), head = new Path2D();
+  shaft.moveTo(x - s * .25, y + s * .7); shaft.lineTo(x + s * .2, y + s * .7);
+  shaft.arc(x + s * .2, y + s * .15, s * .55, Math.PI / 2, -Math.PI / 2, true); shaft.lineTo(x - s * .55, y - s * .4);
+  head.moveTo(x - s, y - s * .4); head.lineTo(x - s * .4, y - s * .85); head.lineTo(x - s * .4, y + s * .05); head.closePath();
+  return { shaft, head };
+}
+/** The letters' font on the caps, as gamepad-paint prints a one- or two-letter label: 1.02 r. */
+const CAP_LETTER_FONT = '"Arial Rounded MT Bold", ui-rounded, system-ui, sans-serif', CAP_LETTER_SIZE = 1.02;
+let markStem = 0;
+/**
+ * How wide the menu marks' lines are, in cap radii: the stem of the letter they replace (the ink
+ * width of the cap font's capital I at the letter's size, as the apps measure it), so a mark
+ * weighs what the letter did on every phone's fonts. Measured once; 0.17 where ink cannot be.
+ */
+export function markStroke(ctx = globalThis.document?.createElement("canvas").getContext("2d")) {
+  if (markStem) return markStem;
+  let stem = NaN;
+  if (ctx?.measureText) {
+    ctx.save();
+    try { ctx.letterSpacing = "0px"; ctx.font = `800 100px ${CAP_LETTER_FONT}`; const m = ctx.measureText("I"); stem = (m.actualBoundingBoxLeft + m.actualBoundingBoxRight) / 100 * CAP_LETTER_SIZE; }
+    finally { ctx.restore(); }
+  }
+  return markStem = stem > .08 && stem < .3 ? stem : .17;
+}
+/**
+ * Paints a menu key's icon on a cap of radius `r`, its lines as wide as the letter's stem: the
+ * check mark, or the back arrow at s = 0.44 r centred as it is (its ink box is centred).
+ */
+export function paintMenuIcon(ctx, icon, c, r, color, scale = 1) {
+  const R = r * scale;
+  ctx.save();
+  ctx.strokeStyle = ctx.fillStyle = color; ctx.lineWidth = markStroke(ctx) * R; ctx.lineCap = "round"; ctx.lineJoin = "round";
+  if (icon === "confirm") ctx.stroke(checkPath(c, R));
+  else if (icon === "back") { const arrow = backArrow(c, .44 * R); ctx.stroke(arrow.shaft); ctx.fill(arrow.head); }
+  ctx.restore();
+}
+/** The same icon for a key that is an element (the upright Remote menu's deck and its hint line). */
+export function menuIconSVG(icon, size = "1em") {
+  // The canvas paths above at r = 1 (the arrow at s = 0.44).
+  const body = { confirm: '<path d="M-.36 .02L-.1 .28L.38-.26"/>',
+    back: '<path d="M-.11 .308H.088A.242 .242 0 0 0 .088-.176H-.242"/><path d="M-.44-.176L-.176-.374V.022Z" fill="currentColor" stroke="none"/>' }[icon];
+  return body ? `<svg class="menu-icon" viewBox="-.52 -.52 1.04 1.04" width="${size}" height="${size}" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="${+markStroke().toFixed(4)}" stroke-linecap="round" stroke-linejoin="round">${body}</svg>` : "";
 }
 /** The same shape for a control that is an element, not a canvas (the Remote's keys). */
 export function shapeSVG(shape, size = "1em") {

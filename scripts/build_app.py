@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import subprocess,plistlib,shutil,sys,os
+os.umask(0o022) # everyone on this Mac may read and run the app, whatever the building shell allows
 root=Path(__file__).resolve().parents[1]
 target=sys.argv[1] if len(sys.argv)>1 else 'darwin-arm64'
 arch='arm64' if target.endswith('arm64') else 'x86_64'
@@ -36,7 +37,7 @@ identity=os.environ.get('CONTROLLER_PLUS_MAC_IDENTITY');profile=os.environ.get('
 if identity and profile:
  granted=plistlib.loads(subprocess.check_output(['security','cms','-D','-i',profile]))['Entitlements']
  if str(granted.get('com.apple.application-identifier','')).split('.',1)[-1]!=bundle_id:raise SystemExit('The provisioning profile is not for '+bundle_id+'.')
- shutil.copy2(profile,app/'Contents/embedded.provisionprofile')
+ shutil.copy2(profile,app/'Contents/embedded.provisionprofile');(app/'Contents/embedded.provisionprofile').chmod(0o644)
  work=root/'build';work.mkdir(exist_ok=True)
  helper_ent={k:granted[k] for k in ('com.apple.application-identifier','com.apple.developer.team-identifier')}
  if granted.get('com.apple.developer.hid.virtual.device'):helper_ent['com.apple.developer.hid.virtual.device']=True

@@ -19,7 +19,7 @@ import { RELAY_SOCKET_PATH, relayOrigin, relaySocketURL, sharedRelayDirectory } 
 // (premium tier) sends up to 120 updates a second on relays, ours and Cloudflare's. Input goes
 // out only when it changes, so the rate follows the phone: a 120 Hz screen reports touches
 // 120 times a second, a 60 Hz one 60. Measured over Cloudflare TURN in Chrome; see
-// docs/manual/how-it-connects.md.
+// https://controller.plus/docs/how-it-connects.html.
 // Direct links (lan, p2p) cost nothing to use, so every change goes out, up to 120 times a
 // second, and a one-step analog wobble waits only 30 ms.
 export const PACING = Object.freeze({

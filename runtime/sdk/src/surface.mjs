@@ -225,15 +225,16 @@ export function layoutSurface(desc, fit) {
   const parts = [];
   // Reserve physical key space before honouring a game's preferred part sizes.
   // A narrow palette or a short confirm tray must not shrink its rubber keys.
+  // `hard` asks only for the 44 px a finger needs, not a lone key's or a tray's preferred size.
   const keyMinimum = 44 / (fit.scale || 1);
-  function floor(n, horizontal, rect) {
+  function floor(n, horizontal, rect, hard = false) {
     if (n.type === "row" || n.type === "column") {
       const along = horizontalGroup(n, rect[2]) === horizontal;
-      const sizes = n.children.map(c => floor(c, horizontal, rect));
+      const sizes = n.children.map(c => floor(c, horizontal, rect, hard));
       return along ? sizes.reduce((a,b)=>a+b,0) + (n.gap ?? 14) * (sizes.length - 1) : Math.max(...sizes);
     }
     if (n.type === "keys") {
-      const tools = n.keys.every(k=>k.tool), unit = Math.max(keyMinimum, n.keys.length === 1 && !tools ? 96 : 56);
+      const tools = n.keys.every(k=>k.tool), unit = hard ? keyMinimum : Math.max(keyMinimum, n.keys.length === 1 && !tools ? 96 : 56);
       let columns = n.columns || Math.min(3,n.keys.length);
       if (tools) {
         const rows = Math.max(1,Math.floor((rect[3]-12)/(unit+12)));
@@ -262,7 +263,13 @@ export function layoutSurface(desc, fit) {
       const spareHeight = Math.max(0,rest-floorTotal*floorScale);
       let spans = n.children.map((c,i) => c.size != null ? c.size * scale : floors[i]*floorScale + (spareHeight * (c.weight ?? 1)) / weights);
       if (W > H) {
-        const minima = n.children.map(c=>floor(c,horizontal,rect)), total = minima.reduce((a,b)=>a+b,0);
+        // When the preferred floors do not all fit (a short landscape phone), every part first gives
+        // up its preference evenly, down to its hard floor, before anything shrinks below that: a big
+        // lone key never squeezes a keyboard's keys under 44 px.
+        const soft = n.children.map(c=>floor(c,horizontal,rect)), hard = n.children.map(c=>floor(c,horizontal,rect,true));
+        const softTotal = soft.reduce((a,b)=>a+b,0), hardTotal = hard.reduce((a,b)=>a+b,0);
+        const give = softTotal > free && softTotal > hardTotal ? Math.min(1,(softTotal-free)/(softTotal-hardTotal)) : 0;
+        const minima = soft.map((v,i)=>v-(v-hard[i])*give), total = minima.reduce((a,b)=>a+b,0);
         const shrink = Math.min(1,free/Math.max(1,total));
         spans = minima.map(v=>v*shrink);
         let extra = Math.max(0,free-total);

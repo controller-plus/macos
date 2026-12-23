@@ -7,7 +7,7 @@
 // gamepad-parts-paint.mjs. The four built-in layouts are named combinations and keep their own
 // code path in gamepad-layout.mjs; everything else is laid out here with the same numbers.
 import { BUTTONS, STANDARD_LABELS } from "../src/controls.mjs";
-import { PILL_ANGLE, PLASTIC_CLEARANCE, BODY_MARGIN, hardwareBounds, screenFit, padScreenFit, padLayout, padTargets, padCaptionBoxes, bodyPolygon, labelCenter, innerTrigger, innerTriggerAngle, gentleCurves } from "./gamepad-layout.mjs";
+import { PILL_ANGLE, PLASTIC_CLEARANCE, BODY_MARGIN, hardwareBounds, screenFit, padScreenFit, padLayout, padTargets, padCaptionBoxes, bodyPolygon, labelCenter, centreNameGap, keyNameGap, MIN_NAME_GAP, innerTrigger, innerTriggerAngle, gentleCurves } from "./gamepad-layout.mjs";
 
 /** The two parts of a side that has two: the upper one, then the one under it. */
 const PAIRS = Object.freeze({
@@ -386,7 +386,7 @@ function elementGap(a, b) {
 }
 /** How far a small key's printed name (about 32 x 7.5 units along its lean) stays from an element. */
 function nameGap(l, key, e) {
-  const a = PILL_ANGLE * Math.PI / 180, at = labelCenter(l, key, 9);
+  const a = PILL_ANGLE * Math.PI / 180, at = labelCenter(l, key, keyNameGap(l));
   let gap = Infinity;
   for (let i = -16; i <= 16; i += .5) for (const j of [-3.75, 3.75]) gap = Math.min(gap, away(e, [at[0] + i * Math.cos(a) - j * Math.sin(a), at[1] + i * Math.sin(a) + j * Math.cos(a)]));
   return gap;
@@ -400,6 +400,7 @@ function placeSmallKeys(l, cx, bottom) {
     const [x, y, w, h] = [key[0] - 21, key[1] + 43, 42, 12];
     return [...circles.filter(([c, r]) => Math.hypot(Math.max(x - c[0], c[0] - x - w, 0), Math.max(y - c[1], c[1] - y - h, 0)) < r).map(c => c[2]), ...l.pods.filter(e => nameGap(l, key, e) < 4)];
   };
+  l.nameGap = centreNameGap(l);
   let best = null;
   for (let dy = 35; dy >= 28; dy--) for (let dx = 66; dx >= 59; dx--) {
     if (blocked([cx - dx, bottom + dy]).length || blocked([cx + dx, bottom + dy]).length) continue;
@@ -408,6 +409,9 @@ function placeSmallKeys(l, cx, bottom) {
   }
   const { dx, dy } = best || { dx: 59, dy: 28 };
   l.select = [cx - dx, bottom + dy]; l.start = [cx + dx, bottom + dy]; l.menu = [cx, bottom + dy + 1];
+  // At the closest spot the names' gap closes only as far as keeps them clear of the parts, as on
+  // the Two sticks layout (placeCenterKeys).
+  while (l.nameGap > MIN_NAME_GAP && l.pods.some(e => nameGap(l, l.select, e) < 4 || nameGap(l, l.start, e) < 4)) l.nameGap -= .5;
   // No clear spot: the closest one stands, as on the Two sticks layout, unless a key's printed
   // name would lie on an element. Those elements are in the way.
   l.keysBlocked = best ? [] : l.pods.filter(e => nameGap(l, l.select, e) < 0 || nameGap(l, l.start, e) < 0);

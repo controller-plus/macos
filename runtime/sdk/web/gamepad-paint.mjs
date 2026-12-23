@@ -1,9 +1,10 @@
 import { paintLCDNotice } from "./lcd-text.mjs";
+import { REST_LIGHT, sheenShift } from "./look-tilt.mjs";
 // Modeled plastic, rubber and glass, painted in native-pad design units. All surfaces are drawn
 // here: the static shell is retained on its own canvas, never loaded from a skin image.
-import { FACE_IDS, PILL_ANGLE, flapDepth, shoulderLabelSize, labelCenter, shoulderBand, shoulderFlap, shoulderFlaps, shoulderPath, shoulderLabel, innerTrigger, bodyPath, bodyOutlinePath, bodyOutlineLength, padCaptionBoxes, padDisconnectLabelBox } from "./gamepad-layout.mjs";
+import { FACE_IDS, PILL_ANGLE, flapDepth, shoulderLabelSize, labelCenter, centreNameSize, keyNameGap, menuNameGap, shoulderBand, shoulderFlap, shoulderFlaps, shoulderPath, shoulderLabel, innerTrigger, bodyPath, bodyOutlinePath, bodyOutlineLength, padCaptionBoxes, padDisconnectLabelBox, padSilhouette } from "./gamepad-layout.mjs";
 import { BUTTONS } from "../src/controls.mjs";
-import { isShape, paintFaceShape } from "./face-shapes.mjs";
+import { isShape, paintFaceShape, isMenuIcon, paintMenuIcon, MENU_ICONS, backArrow } from "./face-shapes.mjs";
 
 const TAU = Math.PI * 2, rad = n => n * Math.PI / 180;
 const outlineLengths = new WeakMap();
@@ -65,6 +66,26 @@ function text(ctx, word, x, y, size, color, { pixel = false, deboss = false, max
   if (maxWidth && m.width > maxWidth) ctx.scale(maxWidth / m.width, 1);
   if (deboss) { ctx.fillStyle = "#ffffff55"; ctx.fillText(word, dx, dy + 1.2); }
   ctx.fillStyle = color; ctx.fillText(word, dx, dy); ctx.restore(); ctx.restore();
+}
+/** A key's name pad-printed on the shell, as a controller's is: flat ink in bold rounded type with
+ *  a little tracking, no highlight and no shadow (Kaan, 18 Dec 2026: the embossed names had "a
+ *  weird effect"). `angle` turns it along a leaning key. */
+function printName(ctx, word, x, y, size, color, { angle = 0, maxWidth } = {}) {
+  ctx.save(); ctx.translate(x, y); if (angle) ctx.rotate(rad(angle));
+  text(ctx, word, 0, 0, size, color, { weight: 700, spacing: .5, maxWidth }); ctx.restore();
+}
+/** A small key's shallow well moulded into the shell (`y`, `h`: its top and height, for the
+ *  shading): the gamepad's SELECT, START and MENU, and the wheel's and flight's dash keys. */
+function keyWell(ctx, p, t, y, h) { recess(ctx, p, shade(t.recess, -.06), y, h, .6); }
+/** SELECT, START and MENU sit in shallow wells moulded into the shell, 3 units larger all round. */
+function paintKeyWells(ctx, l, t) {
+  const a = rad(Math.abs(PILL_ANGLE));
+  for (const c of [l.select, l.start].filter(Boolean)) {
+    const length = l.pillLength + 6, thickness = l.pillThickness + 6, half = (length - thickness) / 2 * Math.sin(a) + thickness / 2;
+    keyWell(ctx, pill(c, length, thickness, PILL_ANGLE), t, c[1] - half, half * 2);
+  }
+  const r = l.menuRadius + 3;
+  keyWell(ctx, circle(...l.menu, r), t, l.menu[1] - r, r * 2);
 }
 
 export { bodyPath } from "./gamepad-layout.mjs";
@@ -169,6 +190,7 @@ export function paintShellDetails(ctx, l, t) {
   for(const c of [l.leftStick,l.rightStick].filter(Boolean))recess(ctx,circle(...c,l.well),shade(t.recess,-.1),c[1]-l.well,l.well*2,1.2);
   }
   if (l.partOnly) return;
+  paintKeyWells(ctx, l, t);
   const [x,y,w,h]=l.lcd,bezel=roundRect(x,y,w,h,18),glass=roundRect(x+12,y+12,w-24,h-24,6);
   linear(ctx,bezel,[shade(t.bezel,.25),t.bezel,shade(t.bezel,-.25)],0,y,0,y+h);inner(ctx,bezel,4,0,3,"#0009");
   fill(ctx,glass,t.lcd);inner(ctx,glass,4,0,2,"#0009");
@@ -179,13 +201,8 @@ export function paintShellDetails(ctx, l, t) {
   text(ctx,"Controller",brandLeft + brandWidth / 2,l.brand[1],l.brandSize,t.print,{deboss:true});
   text(ctx,"+",brandLeft + brandWidth + gap + plusWidth / 2,l.brand[1]-l.brandSize*.05,l.brandSize*1.05,t.accent,{deboss:true});
   // SELECT is painted with the controls: it can become DISCONNECT without moving the key.
-  const complete = l.kind === "complete";
-  for(const [word,c] of [["START",l.start]]) {
-    if (!c) continue;
-    const at = labelCenter(l, c, complete ? 9 : 11);
-    ctx.save();ctx.translate(...at);ctx.rotate(rad(PILL_ANGLE));text(ctx,word,0,0,complete?10:13,t.print,{deboss:true});ctx.restore();
-  }
-  text(ctx,"MENU",l.menu[0],l.menu[1]+l.menuRadius+(complete?10:12),complete?10:12,t.print,{deboss:true});
+  if (l.start) printName(ctx,"START",...labelCenter(l,l.start,keyNameGap(l)),centreNameSize(l),t.print,{angle:PILL_ANGLE});
+  printName(ctx,l.kind==="console"?"BACK":"MENU",l.menu[0],l.menu[1]+l.menuRadius+menuNameGap(l),centreNameSize(l),t.print);
 }
 
 /** `backing` is the colour of the screen behind the pad when a glow lies under the flaps (the
@@ -219,8 +236,10 @@ export function paintShoulders(ctx,l,t,buttons,backing=null) {
     text(ctx,(left?"L":"R")+(trigger?"2":""),...shoulderLabel(l,left,trigger),shoulderLabelSize(l,left,trigger),shade(t.print,-.1),{deboss:true});ctx.restore();
   }
 }
-function rubber(ctx,p,t,y,h,down) {
-  const base=shade(t.rubber,down?-.2:0);drop(ctx,p,down?2:5,down?1:3.5);
+// `seated`: the key sits in a well, so it casts a short contact shadow inside it instead of floating.
+function rubber(ctx,p,t,y,h,down,seated=false) {
+  const base=shade(t.rubber,down?-.2:0);
+  if(seated)drop(ctx,p,down?1.5:2.5,down?.5:1.5,"#00000073");else drop(ctx,p,down?2:5,down?1:3.5);
   linear(ctx,p,[shade(base,.3),base,shade(base,-.2)],0,y,0,y+h);inner(ctx,p,2,0,2,down?"#ffffff1a":"#ffffff59");
   if(down)paintHeld(ctx,p,Math.max(2,h*.09));
 }
@@ -232,7 +251,7 @@ export function paintHeld(ctx,p,width=4) {
   ctx.lineWidth=width*2;ctx.strokeStyle='#171326d9';ctx.stroke(p);
   ctx.lineWidth=width;ctx.strokeStyle='#fffffff2';ctx.stroke(p);ctx.restore();
 }
-export function paintControls(ctx,l,t,input,labels,menuDown=false,{hostMissing=false,disconnectDown=false}={}) {
+export function paintControls(ctx,l,t,input,labels,menuDown=false,{hostMissing=false,disconnectDown=false,light=null}={}) {
   if (l.parts) return paintPartsControls(ctx, l, t, input, labels, menuDown, { hostMissing, disconnectDown });
   const down=i=>i===8&&hostMissing?disconnectDown:input.buttons[i]>.5;
   if (!l.centreOnly) {
@@ -246,6 +265,7 @@ export function paintControls(ctx,l,t,input,labels,menuDown=false,{hostMissing=f
     inner(ctx,p,2.5,0,2.5,"#ffffff47");inner(ctx,p,5,0,-3,"#0009");
     for(const [i,angle] of [[12,-90],[13,90],[14,180],[15,0]])if(down(i))radial(ctx,p,["#0009","#0000"],x+Math.cos(rad(angle))*a,y+Math.sin(rad(angle))*a,a*.95);
     if(!t.mixed && (t.buttonFX ?? t.fx) === "neon"){ctx.save();ctx.strokeStyle=t.accent;ctx.lineWidth=2.5;shadow(ctx,8,0,0,t.accent);ctx.stroke(p);ctx.restore();}
+    if(t.keyMetal)keyGlint(ctx,p,x,y,a,t.keyMetal,light);
     const dimple=circle(x,y,a*.26);radial(ctx,dimple,[shade(t.dpad,-.4),shade(t.dpad,.35)],x,y-a*.06,a*.3);inner(ctx,dimple,3,0,2,"#0009");
     for(const [i,angle] of [[12,-90],[13,90],[14,180],[15,0]])if(down(i)){
       ctx.save();ctx.clip(p);const arm=new Path2D();
@@ -255,20 +275,25 @@ export function paintControls(ctx,l,t,input,labels,menuDown=false,{hostMissing=f
     for(const angle of [-90,90,180,0]){const a0=rad(angle),tx=x+Math.cos(a0)*a*.8,ty=y+Math.sin(a0)*a*.8,s=a*.11,arrow=new Path2D();arrow.moveTo(tx,ty);arrow.lineTo(tx-Math.cos(a0)*s*1.6+Math.cos(a0+Math.PI/2)*s,ty-Math.sin(a0)*s*1.6+Math.sin(a0+Math.PI/2)*s);arrow.lineTo(tx-Math.cos(a0)*s*1.6-Math.cos(a0+Math.PI/2)*s,ty-Math.sin(a0)*s*1.6-Math.sin(a0+Math.PI/2)*s);arrow.closePath();fill(ctx,arrow,"#0009");}if(t.dpadRim){ctx.strokeStyle=t.dpadRim;ctx.lineWidth=2;ctx.stroke(p);}ctx.restore();
   }
   l.faces.forEach((c,i)=>{
-    if(!c)return;ctx.save();const pressed=down(BUTTONS.indexOf(FACE_IDS[i])),r=l.faceRadius,p=circle(...c,r),base=shade(t.buttons[i],pressed?-.24:0);
+    if(!c)return;ctx.save();
+    // A menu key (a check or a back arrow) is green or red with white ink in every finish; the
+    // finish keeps its own treatment of the cap.
+    const name=faceName(l,labels,i),icon=isMenuIcon(name)?MENU_ICONS[name]:null,cap=icon?icon.color:t.buttons[i],ink=icon?icon.ink:t.labels[i];
+    const pressed=down(BUTTONS.indexOf(FACE_IDS[i])),r=l.faceRadius,p=circle(...c,r),base=shade(cap,pressed?-.24:0);
     drop(ctx,p,pressed?2:8,pressed?1:6);ctx.translate(0,pressed?4:0);
     if(!t.mixed && (t.buttonFX ?? t.fx) === "neon") {
-      radial(ctx,p,[t.buttons[i]+(pressed?"a6":"38"),"#0b0b10"],...c,r);
-      ctx.save();ctx.strokeStyle=t.buttons[i];ctx.lineWidth=r*.09;shadow(ctx,9,0,0,t.buttons[i]);ctx.stroke(p);ctx.restore();
+      radial(ctx,p,[cap+(pressed?"a6":"38"),"#0b0b10"],...c,r);
+      ctx.save();ctx.strokeStyle=cap;ctx.lineWidth=r*.09;shadow(ctx,9,0,0,cap);ctx.stroke(p);ctx.restore();
       if(pressed)paintHeld(ctx,p,r*.12);
-      ctx.save();shadow(ctx,6,0,0,t.buttons[i]);paintFaceName(ctx,l,labels,i,c,r,"#fff");ctx.restore();
+      ctx.save();shadow(ctx,6,0,0,cap);paintFaceName(ctx,l,labels,i,c,r,"#fff");ctx.restore();
     } else {
     radial(ctx,p,[shade(base,pressed?.12:.35),base,shade(base,-.3)],c[0]-r*.3,c[1]-r*.35,r*1.45,[0,.45,1]);inner(ctx,p,5,0,-3,"#00000059");if(pressed)inner(ctx,p,7,0,5,"#0007");
     ctx.strokeStyle=shade(base,-.45);ctx.lineWidth=1.6;ctx.stroke(p);
     const gloss=new Path2D();gloss.ellipse(c[0],c[1]-r*.5,r*.62,r*.36,0,0,TAU);linear(ctx,gloss,[pressed?"#ffffff40":"#ffffff8c","#ffffff00"],0,c[1]-r*.86,0,c[1]-r*.14);
-    if(t.mixed)fill(ctx,circle(...c,r*.82),t.buttons[i]);
+    if(t.mixed)fill(ctx,circle(...c,r*.82),cap);
+    if(t.keyMetal&&!icon)keyGlint(ctx,p,c[0],c[1],r,t.keyMetal,light);
     if(pressed)paintHeld(ctx,p,r*.12);
-    paintFaceName(ctx,l,labels,i,c,r,t.labels[i]);    }
+    paintFaceName(ctx,l,labels,i,c,r,ink);    }
     if(t.buttonRims?.[i]){ctx.strokeStyle=t.buttonRims[i];ctx.lineWidth=2;ctx.stroke(p);}
     ctx.restore();
   });
@@ -284,15 +309,20 @@ export function paintControls(ctx,l,t,input,labels,menuDown=false,{hostMissing=f
   }
   }
   if (l.partOnly) return;
-  for(const [i,c] of [[8,l.select],[9,l.start]]){if(!c)continue;ctx.save();ctx.translate(0,down(i)?2:0);rubber(ctx,pill(c,l.pillLength,l.pillThickness,PILL_ANGLE),i===8&&hostMissing?{...t,rubber:"#a6364c"}:t,c[1]-20,40,down(i));ctx.restore();}
+  for(const [i,c] of [[8,l.select],[9,l.start]]){if(!c)continue;ctx.save();ctx.translate(0,down(i)?2:0);rubber(ctx,pill(c,l.pillLength,l.pillThickness,PILL_ANGLE),i===8&&hostMissing?{...t,rubber:"#a6364c"}:t,c[1]-20,40,down(i),true);ctx.restore();}
   if (l.select) {
-    const complete = l.kind === "complete", at = labelCenter(l, l.select, complete ? 9 : 11);
-    ctx.save();ctx.translate(...at);ctx.rotate(rad(PILL_ANGLE));
-    if (!hostMissing) text(ctx,"SELECT",0,0,complete?10:13,t.print,{deboss:true});ctx.restore();
-    if (hostMissing) { const [x,y,w,h] = padDisconnectLabelBox(l); text(ctx,"DISCONNECT",x+w/2,y+h/2,complete?10:13,"#8f283e",{deboss:true,maxWidth:w}); }
+    if (hostMissing) { const [x,y,w,h] = padDisconnectLabelBox(l); printName(ctx,"DISCONNECT",x+w/2,y+h/2,centreNameSize(l),t.print,{maxWidth:w}); } // the key is red; the name in the finish's ink reads on every finish
+    else printName(ctx,"SELECT",...labelCenter(l,l.select,keyNameGap(l)),centreNameSize(l),t.print,{angle:PILL_ANGLE});
   }
-  const r=l.menuRadius,c=l.menu;ctx.save();ctx.translate(0,menuDown?2:0);rubber(ctx,circle(...c,r),t,c[1]-r,r*2,menuDown);
+  const r=l.menuRadius,c=l.menu;ctx.save();ctx.translate(0,menuDown?2:0);rubber(ctx,circle(...c,r),t,c[1]-r,r*2,menuDown,true);
+  if(l.kind==="console"){
+    // In the menu the key is BACK (Kaan, 18 Dec 2026): a hooked arrow, as on a TV remote and in the apps.
+    const arrow=backArrow(c,r*.5);
+    ctx.strokeStyle=ctx.fillStyle=shade(t.print,.25);ctx.lineWidth=r*.17;ctx.lineCap="round";ctx.lineJoin="round";ctx.stroke(arrow.shaft);ctx.fill(arrow.head);
+    ctx.restore();
+  } else {
   const gear=new Path2D();for(let i=0;i<16;i++){const a=i*Math.PI/8-Math.PI/2,rr=r*(i%2?.46:.62);for(const offset of [-.36,.36]){const x=c[0]+Math.cos(a+Math.PI/8*offset)*rr,y=c[1]+Math.sin(a+Math.PI/8*offset)*rr;if(!i&&offset<0)gear.moveTo(x,y);else gear.lineTo(x,y);}}gear.closePath();gear.addPath(circle(...c,r*.2));ctx.fillStyle=shade(t.print,.25);ctx.fill(gear,"evenodd");ctx.restore();
+  }
   if(l.kind==="complete" && l.triggerStyle === "inner")for(const [i,left] of [[6,true],[7,false]]){
     // L2 / R2 inside the shell: firm rubber pads in a shallow well beside the screen.
     const tr=innerTrigger(l,left),c=tr.center,p=pill(c,tr.length,tr.thickness,tr.angle),base=shade(t.trigger||t.bumper,down(i)?-.28:-.12);
@@ -301,10 +331,12 @@ export function paintControls(ctx,l,t,input,labels,menuDown=false,{hostMissing=f
   }
 }
 
+const faceName = (l,labels,i) => l.kind === "compact" ? l.compactLabels[FACE_IDS[i]] || labels[FACE_IDS[i]] : labels[FACE_IDS[i]];
 function paintFaceName(ctx,l,labels,i,c,r,color) {
-  const name = l.kind === "compact" ? l.compactLabels[FACE_IDS[i]] || labels[FACE_IDS[i]] : labels[FACE_IDS[i]];
-  // PlayStation shapes are drawn, in the colour the letter would have had.
+  const name = faceName(l,labels,i);
+  // PlayStation shapes and the menu's check and back arrow are drawn, in the colour the letter would have had.
   if (isShape(name)) return paintFaceShape(ctx, name, c, r, color, l.faceLabelScale || 1);
+  if (isMenuIcon(name)) return paintMenuIcon(ctx, name, c, r, color, l.faceLabelScale || 1);
   let size = l.kind === "compact" ? Math.min(30, r * .5) : r * (name.length > 2 ? .5 : 1.02);
   size *= l.faceLabelScale || 1;
   const width = r * (l.faceLabelScale ? 1.95 : 1.65), min = size * .6;
@@ -364,7 +396,7 @@ export function paintSignalDots(ctx, x, y, { quality = 0, cellular = false } = {
     radial(ctx, dot, lit ? [shade(on, .5), on] : ["#3a3a40", "#1d1d22"], x - .8, y + 7 - i * 8, 5);
   }
 }
-export function paintLCD(ctx,l,t,{name="PLAYER",route="CONNECTING",hint="",hintPage=0,code="",cellular=false,connected=false,link=undefined,quality=0,lcd=null,notice=false,onNoticePage}={}) {
+export function paintLCD(ctx,l,t,{label="",name="PLAYER",route="CONNECTING",hint="",hintPage=0,code="",cellular=false,connected=false,link=undefined,quality=0,lcd=null,notice=false,onNoticePage}={}) {
   const [x,y,w,h]=l.lcd,glass=roundRect(x+12,y+12,w-24,h-24,6);
   ctx.save();ctx.beginPath();ctx.rect(x+12,y+12,w-24,h-24);ctx.clip();ctx.fillStyle=t.lcd;ctx.fillRect(x+12,y+12,w-24,h-24);
   ctx.fillStyle=t.ink+"0b";for(let sy=y+12;sy<y+h-12;sy+=2)ctx.fillRect(x+12,sy,w-24,.65);
@@ -377,7 +409,7 @@ export function paintLCD(ctx,l,t,{name="PLAYER",route="CONNECTING",hint="",hintP
   }
   else if(lcd!==null)paintReadout(ctx,{x:x+12,y:y+12,w:w-24,h:h-24},t.ink,lcd);
   else {
-  text(ctx,name.toUpperCase(),cx,y+h*.31,l.kind==="complete"?15:20,t.ink,{pixel:true,maxWidth:available});
+  text(ctx,(label||name).toUpperCase(),cx,y+h*.31,l.kind==="complete"?15:20,t.ink,{pixel:true,maxWidth:available});
   const routeY=y+h*(hint?.54:.54);
   text(ctx,route.toUpperCase(),cx,routeY,l.kind==="complete"?9:11,t.ink,{pixel:true,maxWidth:available});
   if(hint){
@@ -393,8 +425,10 @@ export function paintLCD(ctx,l,t,{name="PLAYER",route="CONNECTING",hint="",hintP
   paintSignalDots(ctx,x+w-6,y+25.5,{quality:linkOf({link,connected})==="off"?0:quality,cellular});
 }
 
-function paintSheen(ctx,l,t,skin,time,bursts = []) {
+function paintSheen(ctx,l,t,skin,time,bursts = [],light = REST_LIGHT) {
   const p=l.outline || bodyOutlinePath(l),phase=(time/(skin==="crystal"?4500:7000))%1;
+  // While the phone moves the sweep follows it, then drifts on (look-tilt.mjs).
+  const follow=sheenShift(light)*l.width;
   if(skin === "neon") {
     const colors=["#22d3ee","#a855f7","#f472b6","#22d3ee"],h=(time%6000)/2000,i=Math.floor(h),f=h-i;
     const color="#"+[1,3,5].map(k=>Math.round(parseInt(colors[i].slice(k,k+2),16)*(1-f)+parseInt(colors[i+1].slice(k,k+2),16)*f).toString(16).padStart(2,"0")).join("");
@@ -405,7 +439,7 @@ function paintSheen(ctx,l,t,skin,time,bursts = []) {
     ctx.lineWidth=5/(l.screen?.scale || 1);ctx.lineCap="round";ctx.strokeStyle="#fff";ctx.setLineDash([perimeter*.06,perimeter*.94]);ctx.lineDashOffset=-(time%4500)/4500*perimeter;shadow(ctx,8,0,0,"#fff");ctx.stroke(p);ctx.restore();
   } else {
     ctx.save();ctx.clip(p);
-    const center=-400+phase*(l.width+800),g=ctx.createLinearGradient(center-180,0,center+180,160);
+    const center=-400+phase*(l.width+800)+follow,g=ctx.createLinearGradient(center-180,0,center+180,160);
     g.addColorStop(0,"#ffffff00");g.addColorStop(.5,skin==="crystal"?"#ffffff47":skin==="afterglow"?"#ffd2a824":"#ffffff24");g.addColorStop(1,"#ffffff00");fill(ctx,p,g);
     if(skin==="afterglow"){
       const f=(Math.sin(time/9000*Math.PI-Math.PI/2)+1)*.3;
@@ -416,10 +450,31 @@ function paintSheen(ctx,l,t,skin,time,bursts = []) {
   for(const b of bursts){const f=(time-b.time)/500;if(f<0||f>1)continue;ctx.save();ctx.globalAlpha=1-f;ctx.strokeStyle=b.color;ctx.lineWidth=2.5;shadow(ctx,8,0,0,b.color);ctx.stroke(circle(...b.center,b.radius*(1+f)));ctx.restore();}
 }
 
-// The modelling kit, shared with drawn surfaces (surface-paint.mjs).
-export { shade, circle, roundRect, pill, fill, linear, radial, shadow, inner, drop, text, recess, rubber };
+/**
+ * A press's light (Kaan, 21 Dec 2026: "when I press a button - the effects should radiate from
+ * under the buttons - over the controller - ... includin the buttonpad"): the ring a face button
+ * throws, on a layer of its own over the wells and the button pad and under every cap and the
+ * screen, inside the shell and its flaps, as the apps draw their sparks.
+ */
+export function paintPressLight(ctx,l,bursts,time) {
+  if(!bursts.length)return;
+  // The flaps run behind the shell: each part is lit outside the parts before it, so the
+  // silhouette is lit once wherever its outlines overlap, whichever way each one winds.
+  const parts=padSilhouette(l);
+  parts.forEach((part,i)=>{
+    ctx.save();ctx.clip(part);
+    for(const before of parts.slice(0,i)){const outside=new Path2D();outside.rect(-1e5,-1e5,2e5,2e5);outside.addPath(before);ctx.clip(outside,"evenodd");}
+    for(const b of bursts){const f=(time-b.time)/500;if(f<0||f>1)continue;ctx.save();ctx.globalAlpha=1-f;ctx.strokeStyle=b.color;ctx.lineWidth=2.5;shadow(ctx,8,0,0,b.color);ctx.stroke(circle(...b.center,b.radius*(1+f)));ctx.restore();}
+    ctx.restore();
+  });
+}
 
-export function paintFinish(ctx, l, theme, skin, time = null) {
+// The modelling kit, shared with drawn surfaces (surface-paint.mjs).
+export { shade, circle, roundRect, pill, fill, linear, radial, shadow, inner, drop, text, recess, rubber, keyWell, printName };
+
+/** `light` is the phone's tilt for a shiny look (look-tilt.mjs); REST_LIGHT is the designed still look.
+ *  Pass null where another layer draws the metal's moving light (the gamepad's effects layer). */
+export function paintFinish(ctx, l, theme, skin, time = null, light = REST_LIGHT) {
   const p = l.outline || bodyPath(l), W = l.width, H = l.height;
   ctx.save(); ctx.clip(p);
   if (theme.split) for (const [i, color] of theme.split.entries()) {
@@ -436,9 +491,29 @@ export function paintFinish(ctx, l, theme, skin, time = null) {
   } else if (theme.texture === "carbon") {
     for (let y = 0; y < H; y += 6) for (let x = (y / 6) % 2 ? -6 : 0; x < W; x += 12) { ctx.fillStyle = "#ffffff0d"; ctx.fillRect(x, y, 6, 6); ctx.fillStyle = "#0003"; ctx.fillRect(x + 6, y, 6, 6); }
   } else if (theme.texture === "camo") {
+    const colors = theme.pattern?.length ? theme.pattern : ["#3b4529d9", "#8a7a4fd9", "#2c2a1ed9", "#56603dd9"];
     let seed = 19; const rand = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
-    for (let i = 0; i < 70; i++) { const x = rand() * W, y = rand() * H, r = 18 + rand() * 46, blob = new Path2D(); for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2, rr = r * (.6 + rand() * .6), xx = x + Math.cos(a) * rr, yy = y + Math.sin(a) * rr * .7; if (!k) blob.moveTo(xx, yy); else blob.lineTo(xx, yy); } blob.closePath(); fill(ctx, blob, ["#3b4529d9", "#8a7a4fd9", "#2c2a1ed9", "#56603dd9"][i % 4]); }
-  }
+    for (let i = 0; i < 70; i++) { const x = rand() * W, y = rand() * H, r = 18 + rand() * 46, blob = new Path2D(); for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2, rr = r * (.6 + rand() * .6), xx = x + Math.cos(a) * rr, yy = y + Math.sin(a) * rr * .7; if (!k) blob.moveTo(xx, yy); else blob.lineTo(xx, yy); } blob.closePath(); fill(ctx, blob, colors[i % colors.length]); }
+  } else if (theme.texture === "digital") {
+    // Pixel camouflage: camo patches drawn on a grid of square pixels, the LCD's own kind of dot.
+    const colors = theme.pattern?.length ? theme.pattern : ["#3b4529", "#8a7a4f", "#2c2a1e", "#56603d"];
+    let seed = 23; const rand = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+    const cell = Math.max(6, Math.round(W / 110)), cols = Math.ceil(W / cell), rows = Math.ceil(H / cell), grid = new Int8Array(cols * rows).fill(-1);
+    for (let i = 0; i < 150; i++) {
+      const cx = rand() * cols, cy = rand() * rows, r = 1.2 + rand() * 3.6, c = i % colors.length;
+      for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r * 1.5); x <= cx + r * 1.5; x++) {
+        if (x < 0 || y < 0 || x >= cols || y >= rows) continue;
+        const dx = (x - cx) / 1.5, dy = y - cy; if (dx * dx + dy * dy <= r * r * (.7 + rand() * .6)) grid[y * cols + x] = c;
+      }
+    }
+    // One rectangle per run of a colour, reaching a little into the next row and run, so no hairline shows between pixels.
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols;) {
+      const c = grid[y * cols + x]; let end = x + 1;
+      while (end < cols && grid[y * cols + end] === c) end++;
+      if (c >= 0) { ctx.fillStyle = colors[c]; ctx.fillRect(x * cell, y * cell, (end - x) * cell + .6, cell + .6); }
+      x = end;
+    }
+  } else if (theme.texture === "metal" && light) paintMetalLight(ctx, l, theme, light);
   if (time != null && ["galaxy", "lava", "aurora"].includes(theme.fx)) {
     const colors = theme.accents?.length ? theme.accents : [theme.accent];
     colors.forEach((c, i) => { const x = W * (.5 + .3 * Math.sin(time / (9000 + i * 3000) + i * 2)), y = H * (.5 + .3 * Math.cos(time / (11000 + i * 2000) + i)); radial(ctx, p, [c.slice(0, 7) + "70", c.slice(0, 7) + "00"], x, y, H * .65); });
@@ -452,14 +527,56 @@ export function paintFinish(ctx, l, theme, skin, time = null) {
   ctx.restore();
   if (time != null && theme.fx !== "none") {
     if (theme.fx === "rainbow") { const gradient = ctx.createConicGradient(time / 1000, W / 2, H / 2); (theme.accents || [theme.accent, theme.accent]).forEach((c, i, a) => gradient.addColorStop(i / (a.length - 1), c)); ctx.save(); ctx.strokeStyle = gradient; ctx.lineWidth = 4; ctx.stroke(p); ctx.restore(); }
-    else if (!["galaxy", "lava", "synthwave", "aurora"].includes(theme.fx)) paintSheen(ctx, l, theme, theme.fx === "neon" ? "neon" : theme.fx === "crystal" ? "crystal" : theme.mixed ? theme.fx : skin, time, []);
+    else if (!["galaxy", "lava", "synthwave", "aurora"].includes(theme.fx)) paintSheen(ctx, l, theme, theme.fx === "neon" ? "neon" : theme.fx === "crystal" ? "crystal" : theme.mixed ? theme.fx : skin, time, [], light);
   }
 }
 
 
-export function paintEffects(ctx,l,t,skin,time,bursts = []) {
+/** Polished metal, as a curved shell mirrors a bright room: a wide soft light along the top, the floor's dark band
+ *  across the middle with a faint bounce under it, and a narrow glint leaning down each grip. `pattern` gives the
+ *  metal's own light and shadow, so gold reflects warm and steel cool. The room stays put as the phone moves
+ *  (look-tilt.mjs): leaning slides the light up or down, rolling turns the bands the other way and slides the
+ *  glints, within bounds that never wash the metal out. At REST_LIGHT this is the designed still look. */
+export function paintMetalLight(ctx, l, theme, light = REST_LIGHT) {
+  if (theme.texture !== "metal") return;
+  const p = l.outline || bodyPath(l), W = l.width, H = l.height, tx = light?.x || 0, ty = light?.y || 0;
+  const [glow = "#ffffff", dark = "#000000"] = theme.pattern || [];
+  const hex = (c, a) => c.slice(0, 7) + Math.round(a * 255).toString(16).padStart(2, "0");
+  const dy = ty * METAL_MOVE.lean * H, turn = -tx * METAL_MOVE.turn * Math.PI / 180;
+  ctx.save(); ctx.clip(p);
+  ctx.save();
+  if (turn) { ctx.translate(W / 2, H / 2); ctx.rotate(turn); ctx.translate(-W / 2, -H / 2); }
+  const band = (y0, y1, c, stops) => {
+    const g = ctx.createLinearGradient(0, H * y0 + dy, 0, H * y1 + dy);
+    for (const [at, a] of stops) g.addColorStop(at, hex(c, a));
+    ctx.fillStyle = g; ctx.fillRect(-W * .3, H * y0 + dy, W * 1.6, H * (y1 - y0));
+  };
+  band(0, .44, glow, [[0, 0], [.32, .8], [.5, .5], [1, 0]]);
+  band(.38, .8, dark, [[0, 0], [.5, .42], [1, 0]]);
+  band(.76, 1, glow, [[0, 0], [.55, .32], [1, 0]]);
+  ctx.restore();
+  for (const [x, lean] of [[.17, 1], [.83, -1]]) {
+    ctx.save(); ctx.translate(W * (x - tx * METAL_MOVE.slide), H * .58 + dy); ctx.rotate(lean * .42 - tx * METAL_MOVE.lean2);
+    const g = ctx.createLinearGradient(-W * .05, 0, W * .05, 0);
+    [[0, 0], [.42, .1], [.5, .55], [.58, .1], [1, 0]].forEach(([at, a]) => g.addColorStop(at, hex(glow, a)));
+    ctx.fillStyle = g; ctx.fillRect(-W * .05, -H, W * .1, H * 2); ctx.restore();
+  }
+  ctx.restore();
+}
+/** How far the metal's light moves at a full tilt: up or down by `lean` of the height, turned by `turn`
+ *  degrees, the glints slid by `slide` of the width and leaning `lean2` radians more. */
+export const METAL_MOVE = Object.freeze({ lean: .08, turn: 8, slide: .06, lean2: .14 });
+/** A gold key catches the light as the phone tilts: a soft spot on the cap that grows with the tilt and
+ *  moves against it. Nothing at the still look. */
+function keyGlint(ctx, p, cx, cy, r, color, light) {
+  const tx = light?.x || 0, ty = light?.y || 0, k = Math.min(1, Math.hypot(tx, ty));
+  if (!color || k < .01) return;
+  radial(ctx, p, [color.slice(0, 7) + Math.round(k * 127).toString(16).padStart(2, "0"), color.slice(0, 7) + "00"], cx - tx * r * .45, cy + ty * r * .45, r * .7);
+}
+
+export function paintEffects(ctx,l,t,skin,time,bursts = [],light = REST_LIGHT) {
   paintBodyDecoration(ctx,l,()=> {
-    paintFinish(ctx,l,{...t,texture:null,split:null},skin,time);
+    paintFinish(ctx,l,{...t,texture:null,split:null},skin,time,light);
     for(const b of bursts){const f=(time-b.time)/500;if(f<0||f>1)continue;ctx.save();ctx.globalAlpha=1-f;ctx.strokeStyle=b.color;ctx.lineWidth=2.5;shadow(ctx,8,0,0,b.color);ctx.stroke(circle(...b.center,b.radius*(1+f)));ctx.restore();}
   });
 }

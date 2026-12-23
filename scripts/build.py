@@ -2,6 +2,7 @@
 """Build a standalone companion from this repository. Downloads only official Node runtime archives."""
 from pathlib import Path
 import argparse,hashlib,json,os,platform,shutil,subprocess,tarfile,urllib.request,zipfile
+os.umask(0o022) # everyone on this Mac may read and run the result, whatever the building shell allows
 ROOT=Path(__file__).resolve().parents[1]
 VERSION=json.loads((ROOT/'package.json').read_text())['version']
 FAMILY='darwin'

@@ -2,7 +2,7 @@ import { NEUTRAL } from "./controls.mjs";
 
 export const VERSION = 1;
 /** This SDK's version; the browser controller reports it as its app version. */
-export const SDK_VERSION = "0.12.0";
+export const SDK_VERSION = "0.34.4";
 /**
  * Controller app versions. A phone says which app and version it is in its hello
  * (`app: { platform, version }`); a game can require a minimum (`requires: { controller }`).
@@ -292,6 +292,10 @@ export function validateRemoteView(view) {
         !b.label.trim() || b.label.length > 12 || /[\p{Cc}\p{Cf}]/u.test(b.label)) fail();
   }
   if(view.autoCentre !== undefined && typeof view.autoCentre !== 'boolean') fail();
+  if(view.hold !== undefined && !['upright','point'].includes(view.hold)) fail();
+  if(view.stickHand !== undefined && !['same','other'].includes(view.stickHand)) fail();
+  // A spot of the game's screen to point the phone at (a line-up), as fractions from its top left.
+  if(view.aimAt !== undefined && (!Array.isArray(view.aimAt) || view.aimAt.length !== 2 || !view.aimAt.every(n => Number.isFinite(n) && n >= 0 && n <= 1))) fail();
   if(view.centre !== undefined && (!object(view.centre) || typeof view.centre.prompt !== 'string' || !view.centre.prompt.trim() || view.centre.prompt.length>48 || /[\p{Cc}\p{Cf}]/u.test(view.centre.prompt))) fail();
   if (view.notice !== undefined) validateNotice(view.notice);
   return view;
@@ -324,6 +328,13 @@ export function validateInstruments(value) {
     clean[key] = v === null ? null : key === "lcd" ? [...v] : key === "attitude" ? { roll: v.roll, pitch: v.pitch } : v;
   }
   return clean;
+}
+/** A game's name for one phone's player ("P1 RED"): up to 16 printable ASCII characters. The
+ * controller's screen shows it in place of the name the player typed; the route and ping stay. */
+export function validatePlayerLabel(value) {
+  if (typeof value !== "string" || value.length > 16 || !/^[\x20-\x7e]*$/.test(value))
+    throw Object.assign(new ProtocolError("invalid_view", "playerLabel: Expected up to 16 printable ASCII characters."), { path: "view.playerLabel" });
+  return value;
 }
 // page: where the controller is served. "/join" by default (developer servers keep their own
 // site at "/"); controller.plus serves the controller at "/" for phones, so its links are short.

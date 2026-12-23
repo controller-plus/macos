@@ -98,6 +98,12 @@ export function evaluateActions(state, bindings = DEFAULT_BINDINGS) {
   }
   return out;
 }
+// A known device is back after `disconnected`: listeners hear about it, like the first time.
+function resume(manager, d) {
+  if (d.connected) return;
+  d.connected = true;
+  manager.emit({ type: "connected", device: d, resumed: true });
+}
 export class ControllerManager {
   constructor({
     bindings = DEFAULT_BINDINGS,
@@ -142,8 +148,7 @@ export class ControllerManager {
       };
       this.devices.set(id, d);
       this.emit({ type: "connected", device: d });
-    }
-    d.connected = true;
+    } else resume(this, d);
     if (player !== null) this.assign(id, player);
     return d;
   }
@@ -172,7 +177,7 @@ export class ControllerManager {
       throw new Error("Invalid controller state");
     d.input = { axes: [...input.axes], buttons: [...input.buttons] };
     d.lastSeen = this.now();
-    d.connected = true;
+    resume(this, d);
   }
   configure(id, profile) {
     const d = this.devices.get(id);

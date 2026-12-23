@@ -1,4 +1,4 @@
-export {AIM_TARGETS,remoteAim,aimMap,aimPoint,aimCentre,steadyAim,remoteCentre,RemoteMotion,createRemotePlayer,remotePointer,remoteAngles,remoteSwing,browserOrientation,browserMotion,multiplyQuaternion,rotateVector} from './index.js';
+export {AIM_TARGETS,AIM_CORNERS,remoteAim,aimAxis,aimBarrel,aimMap,aimPoint,aimCentre,steadyAim,remoteCentre,RemoteMotion,createRemotePlayer,remotePointer,remoteAngles,remoteSwing,browserOrientation,browserMotion,multiplyQuaternion,rotateVector} from './index.js';
 export type {RemoteCentre,RemoteView,GamepadView,Notice,Swing,Flick,RemoteEvent,RemoteSample,RemotePlayer,Quaternion,Vector3} from './index.js';
 
 import type {Quaternion, Vector3, ControlState} from './index.js';

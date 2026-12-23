@@ -273,6 +273,8 @@ test('an old offer, and one whose download failed, is looked up again before the
   const dir=await temporary(t),state=path.join(dir,'state');await fs.mkdir(state);
   const windows=process.platform==='win32',platform=windows?'win32':'linux',name=windows?'controller-plus.exe':'controller-plus';
   const current={version:'1.3.1',target:windows?'win-x64':'linux-x64',channel:'direct'};
+  // A slow disk: clearing a failed download takes a while, and the next press must still work.
+  const remove=fs.rm;t.mock.method(fs,'rm',async(...args)=>{await new Promise(r=>setTimeout(r,60));return remove.apply(fs,args);});
   const install=path.join(dir,'app'),binary=path.join(install,name);await fs.mkdir(install);
   await fs.writeFile(binary,executable(current.target),{mode:0o755});await fs.writeFile(path.join(install,'build.json'),JSON.stringify(current));
   // The site: a newer release replaces the older one's file.

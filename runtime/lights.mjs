@@ -11,10 +11,12 @@ function collect(file, args, ms = 1800) {
     child.stdout.on("data", b => { output += b; if (output.length > 65536) end(); });
   });
 }
+// avahi-browse writes a space or any other byte of a name that is not a letter, a digit, _ or - as a backslash and three decimal digits.
+const plainName = name => Buffer.from(name.replace(/\\(\d{3}|.)/g, (_, c) => String.fromCharCode(c.length === 3 ? Number(c) & 255 : c.charCodeAt(0))), "latin1").toString("utf8");
 export async function discoverLights({ platform = process.platform, command = collect } = {}) {
   if (platform === "linux") {
     const raw = await command("avahi-browse", ["-rtp", "_elg._tcp"]);
-    return raw.split("\n").filter(l => l.startsWith("=;")).map(l => l.split(";")).filter(p => validHost(p[7]) && Number(p[8]) > 0 && Number(p[8]) <= 65535).slice(0, 32).map(p => ({ name: p[3].slice(0, 64), host: p[7], port: Number(p[8]) }));
+    return raw.split("\n").filter(l => l.startsWith("=;")).map(l => l.split(";")).filter(p => validHost(p[7]) && Number(p[8]) > 0 && Number(p[8]) <= 65535).slice(0, 32).map(p => ({ name: plainName(p[3]).slice(0, 64), host: p[7], port: Number(p[8]) }));
   }
   if (platform !== "darwin") return [];
   const raw = await command("dns-sd", ["-B", "_elg._tcp", "local."]);

@@ -481,6 +481,8 @@ export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = 
     // so the game is not left at the neutral input the open settings sent.
     setPaused(value) { const was=paused;paused=!!value;if(paused){touches.clear();s.keys.clear();s.start=s.select=s.fire=s.menu=s.center=false;s.gas=s.brake=0;s.steer=s.roll=s.pitch=0;dragSteer=0;dragFlight=[0,0];receiving=false;gravity=null;clearTimeout(sampleTimer);resetFilters();}reportMotion();if(!paused&&was)emit(); },
     neutral() { touches.clear(); s.keys.clear(); s.start = s.select = s.fire = s.menu = s.center = false; s.gas = s.brake = 0; s.steer = s.roll = s.pitch = 0; dragSteer = 0; emit(); },
+    /** What the player left in place (the flight throttle), sent again. */
+    resend() { emit(); },
     calibrate,
     enableTilt,
     disableTilt,

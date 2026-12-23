@@ -63,6 +63,7 @@ test("Key Light discovery parses platform output and HTTP actions preserve other
   assert.throws(() => lights.register({ host: "127.0.0.1/path" })); await assert.rejects(lights.run({ device: "missing", op: "on" }));
   const mac = await discoverLights({ platform: "darwin", command: async (_, args) => args[0] === "-B" ? "12:00:00 Add 2 4 local. _elg._tcp. Studio Light\n" : "Studio Light._elg._tcp.local. can be reached at test-light.local.:9123" });
   assert.deepEqual(mac, [{ name: "Studio Light", host: "test-light.local", port: 9123 }]);
-  const linux = await discoverLights({ platform: "linux", command: async () => "=;eth0;IPv4;Studio;_elg._tcp;local;light.local;127.0.0.1;9123;\n" });
+  const linux = await discoverLights({ platform: "linux", command: async () => "=;eth0;IPv4;K\\195\\182y\\032Light\\.2;_elg._tcp;local;light.local;127.0.0.1;9123;\n" });
+  assert.equal(linux[0].name, "Köy Light.2");
   assert.equal(linux[0].host, "127.0.0.1"); assert.deepEqual(await discoverLights({ platform: "win32", command: () => assert.fail("No Windows discovery command") }), []);
 });

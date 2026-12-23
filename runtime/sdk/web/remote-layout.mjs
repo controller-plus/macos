@@ -5,21 +5,78 @@ export const remoteBodyPath = (w, h) => new Path2D(remoteOutline(w, h));
 
 // Pack the whole raised deck, including collars and a clear 0.3-diameter margin.
 // Sizes are in CSS pixels. Browser checks sample the rendered shell and rounded deck.
-export function remoteLayout(width, height, { hand = "right", buttons = 2, stick = false } = {}) {
+export function remoteLayout(width, height, { hand = "right", buttons = 2, stick = false, stickHand = "same" } = {}) {
   const landscape = width > height * 1.12;
   const sign = hand === "left" ? -1 : 1;
+  // A stick for the other thumb (stickHand: "other"): on a phone held sideways like a gun, the
+  // hand that supports its far end walks while the hand at the near end aims and fires. The
+  // stick then leaves the keys' deck for the very corner of the far end, where that thumb lands:
+  // a controller's stick, as large as one (a well of 150 pixels at full size). Nothing comes
+  // within 40 pixels of its well; the status screens and the small keys move over and narrow to
+  // make room, to 200 pixels at the least, and on a shorter phone everything shrinks together.
+  // Upright (Kaan, 13 Nov: "is it too hard to make this change" with an arrow from the deck's
+  // stick to the top left corner, "and a regular size joystick"), the stick is in the top corner
+  // too, the same size: held like a gun with the screen kept upright, that is where the far
+  // hand's thumb lands. The four small keys move beside it, two by two, 40 pixels clear of its
+  // well; the status screen keeps its whole width below them, then the aim glass, then FIRE and
+  // CALIBRATE low by the hand. Where the screen is too narrow for a 100-pixel well and two
+  // 52-pixel keys (their words shrink to fit), the stick stays on the deck.
+  if (stick && stickHand === "other" && !landscape) {
+    const WELL = 150, CLEAR = 40, KEY = 52, GAP = 8, s = Math.min(1, (width - 26 - 28 - CLEAR - 2 * KEY - GAP) / WELL);
+    if (WELL * s >= 100) {
+      const r = WELL * s / 2, right = hand === "right", block = 2 * 44 + GAP;
+      // The screens start 40 pixels under the well too (a thumb that slips off the stick must not
+      // open the status screen's details); the rest moves down as far as the small keys' row left.
+      const headerY = 24 + Math.max(2 * r, block) + CLEAR, shift = headerY - (14 + 52);
+      // The rest as it would be without the stick, moved down by the stick's row.
+      const below = remoteLayout(width, height - shift, { hand, buttons, stick: false }), move = r => ({ ...r, y: r.y + shift });
+      const controls = Object.fromEntries(Object.entries(below.controls).map(([id, c]) => [id, { ...c, y: c.y + shift }]));
+      controls.stick = { x: right ? 28 + r : width - 28 - r, y: 24 + r, size: 2 * r, rim: 0 };
+      const keysX = right ? 28 + 2 * r + CLEAR : 26, keysWidth = width - 26 - 28 - 2 * r - CLEAR;
+      return { ...below, scale: below.scale, controls,
+        header: { ...below.header, y: headerY },
+        keys: { x: keysX, y: 24 + r - block / 2, width: keysWidth, height: block, columns: 2 },
+        aim: move(below.aim), deck: move(below.deck),
+        pad: { x: right ? 4 : width - 28 - 2 * r - CLEAR / 2, y: 4, width: 24 + 2 * r + CLEAR / 2, height: 2 * r + 46, radius: 0 } };
+    }
+  }
+  if (stick && stickHand === "other" && landscape) {
+    const keys = remoteLayout(width, height, { hand, buttons, stick: false });
+    const WELL = 150, CLEAR = 40, LEAST = 200, deckUnits = keys.deck.width / keys.scale;
+    const s = Math.min(keys.scale, (width - 22 - 14 - 28 - CLEAR - LEAST) / (deckUnits + WELL)), f = s / keys.scale;
+    if (Math.min(...Object.values(keys.controls).map(c => c.size * f)) >= 44 && WELL * s >= 100) {
+      const r = WELL * s / 2, right = hand === "right", deckWidth = deckUnits * s;
+      const deckX = right ? width - 22 - deckWidth : 22, deckY = Math.min(12, (height - keys.deck.height * f) / 2);
+      const controls = Object.fromEntries(Object.entries(keys.controls).map(([id, c]) => [id, { x: deckX + (c.x - keys.deck.x) * f, y: deckY + (c.y - keys.deck.y) * f, size: c.size * f, rim: c.rim * f }]));
+      controls.stick = { x: right ? 28 + r : width - 28 - r, y: 24 + r, size: 2 * r, rim: 0 };
+      const from = right ? 28 + 2 * r + CLEAR : deckX + deckWidth + 14, to = right ? deckX - 14 : width - 28 - 2 * r - CLEAR;
+      const railWidth = Math.min(330, to - from), railX = (from + to - railWidth) / 2;
+      return { ...keys, scale: s, controls, header: { ...keys.header, x: railX, width: railWidth }, keys: { ...keys.keys, x: railX, width: railWidth },
+        aim: { ...keys.aim, x: railX, width: railWidth }, deck: { x: deckX, y: deckY, width: deckWidth, height: keys.deck.height * f, radius: keys.deck.radius * f },
+        // Where a thumb takes the stick: its corner of the shell, up to half way across the clear gap.
+        pad: { x: right ? 4 : width - 28 - 2 * r - CLEAR / 2, y: 4, width: 24 + 2 * r + CLEAR / 2, height: 2 * r + 46, radius: 0 } };
+    }
+  }
   let scale = Math.min(1.24, width / 330, height / 760);
   let railX, railWidth, deckX, deckY, packed;
-  const pack = (dx, dy, horizontal = false, compact = "") => {
+  // Two keys and no stick is a trigger and a second key (a light gun's FIRE): the first key is
+  // larger and sits by the edge of the hand that holds the phone, where that thumb lands
+  // without stretching; the second is smaller and further in. Upright that is low on the phone.
+  // Sideways the phone is held like a gun, on its long edge with the thumb coming over the top
+  // edge at the hand's end: the trigger is then the upper key (`high`), at the top.
+  const trigger = buttons === 2 && !stick, sizeA = trigger ? 150 : 124, sizeB = 80;
+  const pack = (dx, dy, horizontal = false, compact = "", high = false) => {
     const faceX = horizontal && stick ? compact === "narrow" ? 106 : compact === "short" ? 114 : buttons === 2 ? 132 : 148 : 0;
     const faceY = stick ? horizontal ? compact === "narrow" ? 43 : compact === "short" ? 20 : 24 : 148 : 0;
     const controls = [
       ...(stick ? [{ id: "stick", x: 0, y: 0, size: 108, rim: 6 }] : []),
-      { id: "a", x: faceX + (buttons === 2 ? dx : 0), y: faceY + (buttons === 2 ? dy : 0), size: 124, rim: 10 },
-      ...(buttons === 2 ? [{ id: "b", x: faceX, y: faceY, size: 80, rim: 10 }] : []),
+      { id: "a", x: faceX + (buttons === 2 ? dx : 0), y: faceY + (buttons === 2 && !high ? dy : 0), size: sizeA, rim: 10 },
+      ...(buttons === 2 ? [{ id: "b", x: faceX, y: faceY + (high ? dy : 0), size: sizeB, rim: 10 }] : []),
     ];
-    // The margin stays above 16 CSS pixels even at the smallest 44px key.
-    for (const c of controls) c.clearance = c.size / 2 + c.rim + c.size * .31 + 5;
+    // The margin stays above 16 CSS pixels even at the smallest 44px key. A trigger keeps only
+    // that least margin of the deck around it (30 units, 16 pixels at its smallest), so it
+    // reaches for the edge.
+    for (const c of controls) c.clearance = c.size / 2 + c.rim + (trigger && c.id === "a" ? 30 : c.size * .31 + 5);
     const left = Math.min(...controls.map(c => c.x - c.clearance));
     const top = Math.min(...controls.map(c => c.y - c.clearance));
     const right = Math.max(...controls.map(c => c.x + c.clearance));
@@ -30,11 +87,12 @@ export function remoteLayout(width, height, { hand = "right", buttons = 2, stick
     railWidth = Math.min(450, Math.max(234, width * .45));
     // Match the same phone in portrait, including its 20px/24px side gutters
     // and 12px top/bottom gutters. Flatten the deck before shrinking its keys.
-    const minimumScale = 44 / (buttons === 2 ? 80 : stick ? 108 : 124);
+    const minimumScale = 44 / (buttons === 2 ? sizeB : stick ? 108 : 124);
     const portraitScale = Math.max(minimumScale,remoteLayout(Math.min(520, height - 16), width + 24, { hand, buttons, stick }).scale);
     const candidates = [
-      pack(height < 330 ? 132 : 82, height < 330 ? 58 : 132, !(stick && height < 330 && buttons === 2)),
-      ...[[96,112],[110,100],[136,32],[140,24],...(stick?[[68,107]]:[])].map(([x,y]) => pack(x, y, true)),
+      ...(trigger ? [pack(height < 330 ? 150 : 92, height < 330 ? 58 : 138, false, "", true), ...[[104,120],[118,104],[150,30],[154,22]].map(([x,y]) => pack(x, y, true, "", true))]
+        : [pack(height < 330 ? 132 : 82, height < 330 ? 58 : 132, !(stick && height < 330 && buttons === 2)),
+          ...[[96,112],[110,100],[136,32],[140,24],...(stick?[[68,107]]:[])].map(([x,y]) => pack(x, y, true))]),
       ...(stick && buttons === 2 ? [pack(86,93,true,"short"),pack(70,106,true,"narrow")] : []),
       ...(stick ? [pack(136,32), pack(140,24)] : []),
     ];
@@ -45,8 +103,9 @@ export function remoteLayout(width, height, { hand = "right", buttons = 2, stick
     railX = hand === "right" ? 26 : width - 26 - railWidth;
     const areaLeft = hand === "right" ? railX + railWidth + 6 : 22;
     const areaRight = hand === "right" ? width - 22 : railX - 6;
-    deckX = (areaLeft + areaRight - packed.width * scale) / 2;
-    deckY = (height - packed.height * scale) / 2;
+    // A trigger's deck sits at the top and against the end the hand holds; the others in the middle.
+    deckX = trigger ? (hand === "right" ? areaRight - packed.width * scale : areaLeft) : (areaLeft + areaRight - packed.width * scale) / 2;
+    deckY = trigger ? Math.min(12, (height - packed.height * scale) / 2) : (height - packed.height * scale) / 2;
   } else {
     railX = 26;
     railWidth = width - railX * 2;
@@ -60,7 +119,8 @@ export function remoteLayout(width, height, { hand = "right", buttons = 2, stick
   let aimHeight = landscape ? Math.min(320, height - aimTop - 12) : Math.min(290, Math.max(144, height * .30));
   if (!landscape) {
     const availableBottom = height - (height >= 650 ? 72 : 38);
-    const candidates = buttons === 2 ? [pack(82, 132), pack(96, 112), pack(110, 100), pack(136, 32), pack(140, 24)] : [pack(0, 0)];
+    const candidates = trigger ? [pack(92, 138), pack(104, 120), pack(118, 104), pack(150, 30), pack(154, 22)]
+      : buttons === 2 ? [pack(82, 132), pack(96, 112), pack(110, 100), pack(136, 32), pack(140, 24)] : [pack(0, 0)];
     if (stick) candidates.push(pack(82, 132, true),pack(68,107,true));
     if (stick && buttons === 2) candidates.push(pack(86,93,true,"short"),pack(70,106,true,"narrow"));
     // Keep a useful motion window and full touch targets. A short phone packs the
@@ -82,8 +142,9 @@ export function remoteLayout(width, height, { hand = "right", buttons = 2, stick
     }
     ({ packed, scale, motionHeight: aimHeight } = best);
     const availableTop = aimTop + aimHeight + 14;
-    deckY = availableTop + Math.max(0, availableBottom - availableTop - packed.height * scale) * .22;
-    deckX = (width - packed.width * scale) / 2 + sign * Math.min(8, width * .015);
+    // A trigger's deck sits low and against the side of the hand; the others high and in the middle.
+    deckY = availableTop + Math.max(0, availableBottom - availableTop - packed.height * scale) * (trigger ? .8 : .22);
+    deckX = trigger ? (sign === 1 ? width - 22 - packed.width * scale : 22) : (width - packed.width * scale) / 2 + sign * Math.min(8, width * .015);
   }
   const controls = Object.fromEntries(packed.controls.map(c => [c.id, {
     x: deckX + (sign === 1 ? c.x - packed.left : packed.width - (c.x - packed.left)) * scale,

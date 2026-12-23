@@ -102,3 +102,14 @@ test('all bundled languages contain the same validated messages, including permi
     }
   }
 });
+
+// Right-to-left text moves a sign that ends a Latin word: without a mark after it the app's name reads +Controller.
+test('the app name keeps its plus behind it in Arabic, Persian, Hebrew and Urdu',async()=>{
+  const folder=new URL('../runtime/web/locales/',import.meta.url),mark=String.fromCharCode(0x200e);
+  for (const tag of tags.filter(t=>t!=='en')) {
+    const values=[...dictionary(JSON.parse(await readFile(new URL(tag+'.json',folder),'utf8')),tag).values()];
+    const named=values.flatMap(value=>[...value.matchAll(/controller\+/gi)].map(m=>value[m.index+m[0].length]===mark));
+    assert.ok(named.length>50,tag+' names the app '+named.length+' times');
+    assert.ok(named.every(marked=>marked===(direction(tag)==='rtl')),tag);
+  }
+});

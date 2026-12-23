@@ -87,12 +87,13 @@ export function createPressFeedback({
     set sound(value) { if (SOUNDS.includes(value)) { state.sound = value; write("controller-press-sound", value); } },
     get haptics() { return state.haptics; },
     set haptics(value) { const n = Math.max(0, Math.min(3, Math.round(Number(value) || 0))); state.haptics = n; write("controller-press-haptics", String(n)); },
-    /** Browsers start audio only from a touch: call this from the first pointerdown. */
+    /** Browsers start audio only from a touch, and may stop it later: call this from every pointerdown. */
     unlock() {
       if (!AudioContextImpl) return;
       try {
         audio ||= new AudioContextImpl({ latencyHint: "interactive" });
-        if (audio.state === "suspended") audio.resume().catch(() => {});
+        // "suspended" before the first touch; "interrupted" on an iPhone after a call or a locked screen.
+        if (audio.state !== "running") audio.resume().catch(() => {});
       } catch { audio = null; }
     },
     /** A key went down: a click and a tap, each if it is on. */

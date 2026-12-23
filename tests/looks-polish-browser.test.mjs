@@ -7,6 +7,7 @@ import {pause,until} from './support/desktop-review-fixture.mjs';
 import {looksSettings} from './support/looks-fixture.mjs';
 import {mixSettings} from './support/mix-match-fixture.mjs';
 import {matchedLook,candidateLook} from '../runtime/sdk/web/look-mix.mjs';
+import {FINISH_SHELVES} from '../runtime/sdk/web/finish-catalogue.mjs';
 const out=process.env.LOOKS_POLISH_QA_DIR;
 async function record(name,result){console.log(name,JSON.stringify(result.errors?{...result,errors:result.errors.slice(0,12)}:result));if(out){await fs.mkdir(out,{recursive:true});await fs.writeFile(out+'/'+name+'.json',JSON.stringify(result,null,2)+'\n');}}
 async function fixture(t){const browser=await studioBrowser(t),c=await studioPage(t,browser,1024,700),p=await c.phone({name:'Alex’s iPhone'});c.app.helperMessage({type:'capabilities',os:'macOS',gamepadAvailable:true,gamepadEntitled:true});await c.api({action:'first-minute-dismiss',playerId:p.id});return {...c,p};}
@@ -62,7 +63,7 @@ test('Look shelf chips keep every shelf and the whole mixer in reach at three wi
  const cases=[];
  for(const [width,height]of [[1024,700],[1280,900],[1680,1050]]){
   await page.setViewport({width,height});await pause(100);
-  const ids=await page.$$eval('.shelf-chip',es=>es.map(e=>e.dataset.shelf));assert.equal(ids.at(-1),'mix-match');assert.deepEqual(ids.filter(id=>id!=='my-looks'),['free','pop','pastel','throwback','see-through','materials','alive','mix-match']);
+  const ids=await page.$$eval('.shelf-chip',es=>es.map(e=>e.dataset.shelf));assert.equal(ids.at(-1),'mix-match');assert.deepEqual(ids.filter(id=>id!=='my-looks'),[...FINISH_SHELVES.map(s=>s.id),'mix-match']);
   for(const id of ids){await clickWhenReady(page,`.shelf-chip[data-shelf="${id}"]`);await pause(80);const state=await page.evaluate(async id=>{
     // In reach: scrolled to, inside the window and not under the picture, which stays in view.
     const reachable=async e=>{e.scrollIntoView({block:'center'});await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));const r=e.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return r.width>0&&r.height>0&&r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight&&(hit===e||e.contains(hit));};

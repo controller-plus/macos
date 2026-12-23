@@ -110,7 +110,9 @@ export function mixTheme(look) {
     print: readableInk(average(opaque(body.top), opaque(body.bottom))),
     lcd: screen.lcd, ink: contrast(screen.lcd, screen.ink) >= 7 ? screen.ink : readableInk(screen.lcd),
     bezel: screen.bezel || '#35343e', lcdGlow: !!screen.lcdGlow,
-    fx: look.effect, accent: effect.accent, accents: effect.accents };
+    fx: look.effect, accent: effect.accent, accents: effect.accents,
+    // Gold keys keep their glint when they come from a finish; own colours are plain plastic.
+    keyMetal: FINISHES.includes(look.buttons) ? buttons.keyMetal : undefined };
 }
 export function surpriseLook(random = Math.random) {
   const pick = list => list[Math.min(list.length - 1, Math.floor(Math.max(0, random()) * list.length))];

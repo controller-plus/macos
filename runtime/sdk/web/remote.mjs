@@ -11,9 +11,11 @@ import { inputTime } from "./input-time.mjs";
 import { SHAPE_OF, shapeSVG, spokenLabel } from "./face-shapes.mjs";
 import { validateInstruments } from "../src/protocol.mjs";
 
-export function createRemote({ element, read, onChange, onEvent, onMotion, onStatus, onMenu, onDetails, onMotionHelp, onPress = () => {}, onCentre = () => {}, demonstration = false, labelSet = () => "standard" }) {
+export function createRemote({ element, read, onChange, onEvent, onMotion, onStatus, onMenu, onDetails, onMotionHelp, onPress = () => {}, onCentre = () => {}, onDisconnect = () => {}, demonstration = false, labelSet = () => "standard" }) {
   const detector = new RemoteMotion(), state = NEUTRAL(), abort = new AbortController();
   let paused = true, enabled = false, receiving = false, pose = null, watchdog = null, view = null, touches = new Map(), flashTimer, lastReport = "", sampling = "off";
+  // Chrome's orientation sensor while it delivers (startSensor, below), and when it last did.
+  let sensor = null, sensorAt = -Infinity;
   const needsPermission = () => [globalThis.DeviceOrientationEvent, globalThis.DeviceMotionEvent].some(api => typeof api?.requestPermission === "function");
   const available = () => globalThis.isSecureContext !== false && !!globalThis.DeviceOrientationEvent && !!globalThis.DeviceMotionEvent;
   let permission = needsPermission() ? "needs-permission" : "off";
@@ -26,7 +28,7 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onSta
   const lookCanvas=make("canvas","remote-look");let lookTheme=null,lookAnimation=false,lookFrame=0,lookGeometry=null;
   const reduced=matchMedia("(prefers-reduced-motion: reduce)");
   make("div", "remote-grip-texture");
-  make("div", "remote-deck");
+  make("div", "remote-deck"); const padDeck = make("div", "remote-deck remote-pad"); padDeck.hidden = true;
   const header = make("div", "remote-top");
   const lcd = make("button", "remote-lcd", "", header); lcd.type = "button"; lcd.setAttribute("aria-label", "Connection details");
   const lamp = make("span", "remote-lamp", "", lcd), heading = make("span", "remote-status-heading", "", lcd);
@@ -39,10 +41,13 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onSta
   const centreLamp = make("span", "remote-centre", "CENTER", lcd);
   centreLamp.setAttribute('aria-live','polite'); heading.insertBefore(centreLamp,name);
   let centreState = {centred:false};
-  const centreHold = createCentreHold();
+  const centreHold = createCentreHold(), pointing = () => view?.hold === "point";
   function paintCentre(result = null) {
     centreState=demonstration ? remoteCentre(null) : result ?? remoteCentre(state.motion,centreState);
     glass.setCentre(centreState);
+    // hold: 'point' (a phone pointed at the screen like a TV remote): no lamp, cue or tick for the
+    // upright pose, which would contradict the game's own instructions.
+    centreLamp.style.visibility=pointing()?'hidden':'';
     const prompt=!centreState.centred && centreState.tiltOff<=(centreLamp.dataset.state==='prompt'?18:12) && centreState.still;
     const word=centreState.centred?'CENTERED':prompt?(centreState.headingOff>0?'← CENTER?':'CENTER? →'):'CENTER';
     if(centreLamp.textContent!==word)centreLamp.textContent=word;
@@ -52,7 +57,9 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onSta
   const keys = make("div", "remote-keys");
   const center = make("button", "remote-small", "CENTER", keys); center.type = "button"; center.dataset.remoteControl = "calibrate";
   center.setAttribute("aria-description", "Set forward while keeping tilt. Tap or hold for half a second.");
-  const page = make("button", "remote-small remote-view", "VIEW", keys); page.type = "button"; page.dataset.remoteControl = "remote.view"; page.setAttribute("aria-label", "Show turn speed in degrees per second");
+  let viewLabel = "Show turn speed in degrees per second";
+  const page = make("button", "remote-small remote-view", "VIEW", keys); page.type = "button"; page.dataset.remoteControl = "remote.view"; page.setAttribute("aria-label", viewLabel);
+  const viewKey = page;   // (paintLCD has a `page` of its own: the LCD's)
   const motion = document.getElementById("status-motion");
   const originalMotionClick = motion.onclick;
   motion.classList.add("remote-small"); motion.dataset.remoteControl = "remote.motion"; keys.append(motion);
@@ -71,7 +78,14 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onSta
   const statusCard = document.getElementById("status-card");
   let status = {}, shellSize = "", noticeTimer = 0, noticeText = "", noticeStarted = 0, visible = false;
   const pref = (key, fallback) => read("controller-remote-" + key) ?? fallback;
-  const config = () => ({ hand: pref("hand", view?.hand || "right"), buttons: Number(pref("buttons", view?.buttons?.length || 2)), stick: String(pref("stick", view?.stick ? "on" : "off")) === "on" });
+  // The player's saved Remote settings (hand, one or two keys, a stick) apply to any Remote,
+  // with one exception: a game that puts the stick under the other thumb (stickHand: "other")
+  // needs that stick and its keys as it names them, so they are shown as asked.
+  const config = () => {
+    const fixed = view?.stickHand === "other" && view.stick === true && Array.isArray(view.buttons);
+    return { hand: pref("hand", view?.hand || "right"), buttons: fixed ? view.buttons.length : Number(pref("buttons", view?.buttons?.length || 2)),
+      stick: fixed || String(pref("stick", view?.stick ? "on" : "off")) === "on", stickHand: fixed ? "other" : "same" };
+  };
   function paintLook(now=performance.now()) {
     cancelAnimationFrame(lookFrame);lookFrame=0;
     if(!lookTheme||!lookGeometry)return;
@@ -91,10 +105,11 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onSta
     Object.assign(lcd.style,{background:t.lcd,color:t.ink,borderColor:t.bezel});
     Object.assign(aim.style,{background:t.lcd,color:t.ink,borderColor:t.bezel});glass.setTheme(t);
     Object.assign(flash.style,{background:t.lcd,color:t.ink});
-    element.querySelector('.remote-deck').style.background=t.recess;
+    for (const panel of element.querySelectorAll('.remote-deck:not(.remote-pad)')) panel.style.background=t.recess;
     element.querySelector('.remote-brand').style.color=t.print;
     for(const [key,i]of [[a,2],[b,1]])Object.assign(key.style,{background:t.buttons[i],color:t.labels[i],borderColor:t.buttonRims?.[i]||t.dpad,textShadow:'none'});
-    Object.assign(stick.style,{background:t.dpad,borderColor:t.stickRim||t.recess});cap.style.background=t.stick;
+    // The stick is drawn as every controller's: a well in the plastic and a ridged cap.
+    stick.style.setProperty('--well',t.recess);cap.style.setProperty('--cap',t.stick);cap.style.setProperty('--cap-rim',t.stickRim||'transparent');
     paintLook();
   }
   function paintGlow(w, h, scale) {
@@ -114,6 +129,7 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onSta
     ctx.setTransform(sx, 0, 0, sy, sx * left, sy * top);
     paintBodyGlow(ctx, remoteBodyPath(w, h), lookTheme, { cut: cut ? remoteBodyPath(w, h) : null, unit: scale });
   }
+  const ruler = document.createElement("canvas").getContext("2d");
   function layout() {
     const c = config(), w = element.clientWidth, h = element.clientHeight;
     if (!w || !h) return;
@@ -135,7 +151,16 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onSta
     motion.setAttribute("aria-description", permission === "denied" ? "Motion permission help" : enabled && receiving && !paused ? "Turn motion off" : sampling === "stopped" ? "Retry motion" : "Turn motion on");
     motion.setAttribute("aria-pressed", String(enabled && receiving && !paused));
     glass.resize(aim.clientWidth, aim.clientHeight);
-    const deck = element.querySelector(".remote-deck");
+    // The other thumb's stick, when it sits apart in its corner, takes a touch anywhere there.
+    padDeck.hidden = !l.pad; if (l.pad) put(padDeck, l.pad);
+    // Upright beside a corner stick the small keys stand two by two. A narrow row of small keys
+    // sets their words smaller (10 pixels need 58-pixel keys).
+    keys.dataset.columns = String(l.keys.columns || 4);
+    // CENTER, VIEW, MOTION, MENU, whichever way MOTION came back from the status card.
+    if (motion.parentElement === keys && menu.parentElement === keys && motion.nextElementSibling !== menu) keys.insertBefore(motion, menu);
+    const smallWidth = l.keys.columns === 2 ? (l.keys.width - 8) / 2 : (l.keys.width - 18) / 4;
+    keys.style.setProperty("--remote-small-font", smallWidth < 58 ? Math.max(7, Math.floor(smallWidth / 5.8 * 10) / 10) + "px" : "10px");
+    const deck = element.querySelector(".remote-deck:not(.remote-pad)");
     put(deck, l.deck); deck.style.borderRadius = l.deck.radius + "px";
     element.style.setProperty("--remote-deck-left", l.deck.x + "px");
     element.style.setProperty("--remote-deck-width", l.deck.width + "px");
@@ -154,8 +179,17 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onSta
       const label = view?.buttons?.[index]?.label || fallback, shape = shapes ? SHAPE_OF[label] : null;
       if (shape) key.innerHTML = shapeSVG(shape, "52%"); else key.textContent = label;
       key.setAttribute("aria-label", spokenLabel(shape || label));
-      key.style.fontSize = Math.max(10, (key.textContent.length > 8 ? 14 : key.textContent.length > 4 ? 20 : key.textContent.length > 1 ? 22 : 32) * scale) + "px";
+      const size = Math.max(10, (key.textContent.length > 8 ? 14 : key.textContent.length > 4 ? 20 : key.textContent.length > 1 ? 22 : 32) * scale);
+      key.style.fontSize = size + "px";
       key.style.padding = 6 * scale + "px"; key.dataset.letter = fallback;
+      // A word is never broken inside itself: on the smallest phones, where the key keeps shrinking
+      // below the 10-pixel letters, the letters give way instead (to 8 pixels at the least).
+      const room = (l.controls[index ? "b" : "a"]?.size || 0) - 4 - 12 * scale;
+      if (!shape && room > 0) {
+        ruler.font = `700 ${size}px ${getComputedStyle(key).fontFamily}`;
+        const widest = Math.max(...label.split(/\s+/).map(word => ruler.measureText(word).width)) * 1.05;
+        if (widest > room) key.style.fontSize = Math.max(8, size * room / widest) + "px";
+      }
     }
     const readyHidden = !enabled || !receiving || !!status.code;
     if (ready.hidden !== readyHidden) ready.hidden = readyHidden;
@@ -164,6 +198,12 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onSta
     const words = status.hint && !status.code ? status.hint : "Drag on the glass to aim. Use the buttons to play.";
     if (hint.textContent !== words) hint.textContent = words;
   }
+  // DISCONNECT is ten letters on a key made for six. It is set in the lighter face and as
+  // large as its key allows (7.125 pixels of width for each pixel of size), up to the 10 pixels
+  // of the other keys; the key itself turns red, so its job is clear at any size.
+  function fitExit() {
+    viewKey.style.fontSize = viewKey.dataset.leaves === "true" && viewKey.clientWidth ? Math.max(6, Math.min(10, Math.floor((viewKey.clientWidth - 7) / 7.125 * 10) / 10)) + "px" : "";
+  }
   function paintLCD() {
     clearTimeout(noticeTimer);
     let values = [];
@@ -171,6 +211,11 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onSta
     lines.forEach((line, i) => { line.textContent = values[i] || ""; line.hidden = !line.textContent; });
     paintCentre();
     const noGame = !status.connected || status.hostMissing;
+    // The game is gone while its phone is still in the room (its page was closed or reloaded):
+    // VIEW is the way out then, as SELECT is on the other controllers. CENTER stays CENTER in
+    // every state; a Remote always has its reset key.
+    const leaves = !!status.hostMissing, word = leaves ? "DISCONNECT" : "VIEW";
+    if (viewKey.textContent !== word) { viewKey.textContent = word; viewKey.dataset.leaves = String(leaves); viewKey.setAttribute("aria-label", leaves ? "Disconnect" : viewLabel); fitExit(); }
     const motionCode = /^M[1-5]$/.test(status.code);
     const code = status.code && !motionCode ? status.code : "";
     const hasNotice = status.notice && !motionCode;
@@ -183,19 +228,22 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onSta
     const pages = feedbackNotice ? hint.split("\n") : hint && hint.length<=40 ? [hint] : [];
     const page = pages.length ? Math.floor((performance.now()-noticeStarted)/LCD_PAGE_MS)%pages.length : 0;
     const shortNotice = pages[page] || "";
-    nickname.textContent = status.name || "PLAYER";
-    seat.textContent = !noGame && status.player ? " · P" + status.player : "";
+    // The game's own name for this player ("P1 RED") replaces the typed name and the seat number,
+    // which may not match the game's numbering.
+    nickname.textContent = status.label || status.name || "PLAYER";
+    seat.textContent = !noGame && status.player && !status.label ? " · P" + status.player : "";
     const routeParts = (status.route || "").split(" · ");
     // Keep the measured route and ping on the small LCD; extra network details
     // remain available on MENU's connection screen.
     const ping = routeParts.slice(1).find(part => /^(?:<\s*)?\d+(?:\.\d+)?\s*ms$/i.test(part));
-    routeName.textContent = noGame ? "NO GAME CONNECTED" : routeParts[0].toUpperCase();
+    // In a room whose game is gone, the screen names the red key; with no room, the way to one.
+    routeName.textContent = leaves ? "GAME NOT RESPONDING" : noGame ? "NO GAME CONNECTED" : routeParts[0].toUpperCase();
     routePing.textContent = !noGame && ping ? " · " + ping.toUpperCase() : "";
-    notice.textContent = noGame ? "MENU → SCAN QR" : code ? `${code} · MENU FOR DETAILS` : shortNotice || centrePrompt || (hasNotice && status.hint ? "MENU → DETAILS" : "");
+    notice.textContent = leaves ? "DISCONNECT TO LEAVE" : noGame ? "MENU → SCAN QR" : code ? `${code} · MENU FOR DETAILS` : shortNotice || centrePrompt || (hasNotice && status.hint ? "MENU → DETAILS" : "");
     notice.hidden = false; notice.style.visibility = notice.textContent ? "visible" : "hidden";
     readout.hidden = !values.length || noGame;
     lamp.dataset.link = status.link || "off";
-    lcd.setAttribute("aria-label", ["Connection details", status.name || "PLAYER", name.textContent, route.textContent, notice.textContent, values.length ? "Game screen: " + values.join(" · ") : ""].filter(Boolean).join(". "));
+    lcd.setAttribute("aria-label", ["Connection details", status.label || status.name || "PLAYER", name.textContent, route.textContent, notice.textContent, values.length ? "Game screen: " + values.join(" · ") : ""].filter(Boolean).join(". "));
     if (shortNotice && visible) {
       status.onNoticePage?.({ hint, page, pages: pages.length });
       if(pages.length>1)noticeTimer=setTimeout(paintLCD,LCD_PAGE_MS-(performance.now()-noticeStarted)%LCD_PAGE_MS+1);
@@ -225,16 +273,16 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onSta
     paintCentre(); emit(); report();
   }
   async function toggleMotion({ retry = false, enabled: requested } = {}) {
-    if (requested === false || requested !== true && enabled && receiving) { enabled = false; permission = "off"; clearTimeout(watchdog); loseSamples(); sampling = "off"; report(); return; }
-    if (!available()) { enabled = false; receiving = false; pose = null; delete state.motion; emit(); return report(); }
+    if (requested === false || requested !== true && enabled && receiving) { enabled = false; permission = "off"; stopSensor(); clearTimeout(watchdog); loseSamples(); sampling = "off"; report(); return; }
+    if (!available()) { enabled = false; stopSensor(); receiving = false; pose = null; delete state.motion; emit(); return report(); }
     if (permission === "denied" && !retry) return onMotionHelp?.();
     try {
       // Start both requests in this user gesture, before awaiting either result (Safari).
       const results = await Promise.all([globalThis.DeviceOrientationEvent, globalThis.DeviceMotionEvent].map(api => typeof api?.requestPermission === "function" ? api.requestPermission() : "granted"));
       if (results.some(result => result !== "granted")) throw new Error("denied");
-      enabled = true; permission = "off"; receiving = false; sampling = "starting"; pose = null; detector.reset();
+      enabled = true; permission = "off"; receiving = false; sampling = "starting"; pose = null; detector.reset(); startSensor();
       clearTimeout(watchdog); watchdog = setTimeout(loseSamples, 1200);
-    } catch { enabled = false; permission = "denied"; sampling = "off"; pose = null; delete state.motion; }
+    } catch { enabled = false; stopSensor(); permission = "denied"; sampling = "off"; pose = null; delete state.motion; }
     report();
   }
   let centerTimer = 0, centerHeld = false, centerPointer = null, centerKey = null;
@@ -283,7 +331,16 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onSta
   center.addEventListener("blur", () => { if (centerKey !== null) { clearTimeout(centerTimer); centerKey = null; centerHeld = false; } }, { signal: abort.signal });
   const pressMotion = () => { onPress("small"); toggleMotion(); };
   motion.onclick = pressMotion;
-  page.onclick = () => { page.setAttribute("aria-label", glass.next()); onPress("small"); };
+  // A press keeps the meaning it began with: one that began as VIEW never leaves the room, and
+  // one that began as DISCONNECT does nothing if the game came back before it ended.
+  let pageLeaves = false;
+  page.addEventListener("pointerdown", () => { pageLeaves = !!status.hostMissing; }, { signal: abort.signal });
+  page.onclick = e => {
+    const leaves = !!status.hostMissing;
+    if (e.detail && pageLeaves !== leaves) return;
+    onPress("small");
+    if (leaves) onDisconnect(); else { viewLabel = glass.next(); page.setAttribute("aria-label", viewLabel); }
+  };
   menu.onclick = () => { onPress("small"); onMenu(); };
   lcd.onclick = () => { onPress("small"); onDetails(); };
   let sampledPose = null, lastRateAt = null, rotationSincePose = 0, rotatingSince = null;
@@ -310,15 +367,40 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onSta
     receiving = true; sampling = "on"; clearTimeout(watchdog); watchdog = setTimeout(loseSamples, 1200);
     state.motion = result.motion; paintCentre(result.centre); [state.axes[2], state.axes[3]] = result.pointer;
     glass.sample(inputTime(e), result.motion, centreState); paintPointer(); emit(inputTime(e));
-    if (centreHold.update(centreState, inputTime(e), demonstration)) onCentre();
+    if (centreHold.update(centreState, inputTime(e), demonstration || pointing())) onCentre();
     for (const event of result.events) {
       onEvent(event.event, event.payload);
       if (event.event === "swing") { flash.textContent = `SWING ${Math.round(event.payload.power * 100)}%`; flash.classList.add("on"); clearTimeout(flashTimer); flashTimer = setTimeout(() => flash.classList.remove("on"), 350); }
     }
     report();
   }
-  window.addEventListener("deviceorientation", e => { if (enabled && !paused) pose = browserOrientation(e); }, { signal: abort.signal });
+  // Chrome fires deviceorientation only once the phone has turned a tenth of a degree, so a slow aim
+  // arrived in little steps. Where the browser has it (Chrome on Android), the same orientation
+  // comes from RelativeOrientationSensor, 60 times a second without steps (checked on Android
+  // Chrome 134: the same quaternion, in the same frame, as deviceorientation's angles give).
+  // deviceorientation stays in use wherever that sensor is missing, refused, failing or silent.
+  function startSensor() {
+    if (sensor || typeof globalThis.RelativeOrientationSensor !== "function") return;
+    try {
+      const next = new globalThis.RelativeOrientationSensor({ frequency: 60, referenceFrame: "device" });
+      next.addEventListener("reading", () => {
+        const q = next.quaternion;
+        if (sensor !== next || !enabled || paused || !q || q.length !== 4 || ![...q].every(Number.isFinite)) return;
+        const n = Math.hypot(...q);
+        if (Math.abs(n - 1) > .01) return;
+        pose = [q[0] / n, q[1] / n, q[2] / n, q[3] / n]; sensorAt = performance.now();
+      });
+      next.addEventListener("error", () => { if (sensor === next) stopSensor(); });
+      sensor = next;
+      next.start();
+    } catch { stopSensor(); }
+  }
+  function stopSensor() { const old = sensor; sensor = null; sensorAt = -Infinity; try { old?.stop(); } catch {} }
+  abort.signal.addEventListener("abort", stopSensor);
+  window.addEventListener("deviceorientation", e => { if (enabled && !paused && performance.now() - sensorAt > 250) pose = browserOrientation(e); }, { signal: abort.signal });
   window.addEventListener("devicemotion", sample, { signal: abort.signal });
+  // Browsers stop the sensors of a hidden page.
+  document.addEventListener("visibilitychange", () => { if (document.hidden) detector.restart(); }, { signal: abort.signal });
   const updateTouch = (e, touch) => {
     if (touch.id === "stick.left") {
       const r = stick.getBoundingClientRect(), travel = r.width * .2;
@@ -331,7 +413,8 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onSta
   };
   element.addEventListener("pointerdown", e => {
     if (paused) return;
-    const control = e.target.closest("[data-remote-control]"); if (!control || control.hidden) return;
+    // A touch anywhere in the stick's corner takes the stick.
+    const control = e.target.closest("[data-remote-control]") || (e.target.closest(".remote-pad") && !padDeck.hidden ? stick : null); if (!control || control.hidden) return;
     const id = control.dataset.remoteControl;
     if (["calibrate", "options", "remote.view", "remote.motion"].includes(id) || control === lcd) return;
     if (id === "remote.aim" && enabled && receiving) return;
@@ -353,7 +436,7 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onSta
     key.addEventListener("keydown", e => { if (!paused && [" ","Enter"].includes(e.key)) { e.preventDefault(); state.buttons[index] = 1; key.classList.add("pressed"); emit(inputTime(e)); } }, { signal: abort.signal });
     key.addEventListener("keyup", e => { if ([" ","Enter"].includes(e.key)) { state.buttons[index] = 0; key.classList.remove("pressed"); emit(inputTime(e)); } }, { signal: abort.signal });
   }
-  const resize = new ResizeObserver(layout); resize.observe(element);
+  const resize = new ResizeObserver(() => { layout(); fitExit(); }); resize.observe(element);
   layout();
   const neutral = () => { center.classList.remove("pressed"); clearTimeout(centerTimer); centerPointer = null; centerKey = null; centerHeld = false; touches.clear(); state.buttons.fill(0); state.axes.fill(0); delete state.motion; centreHold.reset(); paintCentre(); cap.style.transform = ""; a.classList.remove("pressed"); b.classList.remove("pressed"); detector.cancel(); detector.armed = false; detector.calmSince = null; };
   return {
@@ -366,14 +449,14 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onSta
       else if (statusCard) { statusCard.append(motion); motion.classList.remove("remote-small"); delete motion.dataset.remoteControl; motion.onclick = originalMotionClick; }
       paintLCD();paintLook();
     },
-    setView(value) { view = value?.kind === "remote" ? value : null; detector.autoCentre = view?.autoCentre === true; paintLCD(); layout(); },
+    setView(value) { view = value?.kind === "remote" ? value : null; detector.autoCentre = view?.autoCentre === true; glass.setPointing(pointing()); glass.setAimAt(view?.aimAt ?? null); paintLCD(); layout(); },
     setStatus(value) {
       status = { ...status, ...value };
       paintLCD(); layout();
     },
     refresh() { neutral(); paintMotionState(); layout(); emit(); },
     neutral,
-    setPaused(value) { if (paused === !!value) { paintMotionState(); return; } paused = !!value; if (paused) { neutral(); pose = null; detector.raw = null; receiving = false; clearTimeout(watchdog); } else { if (enabled) { clearTimeout(watchdog); sampling = "starting"; watchdog = setTimeout(loseSamples,1200); } emit(); } report(); },
+    setPaused(value) { if (paused === !!value) { paintMotionState(); return; } paused = !!value; if (paused) { neutral(); stopSensor(); pose = null; detector.raw = null; receiving = false; clearTimeout(watchdog); } else { if (enabled) { startSensor(); clearTimeout(watchdog); sampling = "starting"; watchdog = setTimeout(loseSamples,1200); } emit(); } report(); },
     targets() { return [...element.querySelectorAll('[data-remote-control]')].filter(e => !e.hidden).map(e => { const r = e.getBoundingClientRect(), id = e.dataset.remoteControl; return { id, kind: id === "stick.left" ? "stick" : id === "remote.aim" ? "aim" : "button", label: e.getAttribute("aria-label") || e.textContent, rect: [r.x,r.y,r.width,r.height], center: [r.x+r.width/2,r.y+r.height/2], ...(id === "stick.left" ? { drag: { x: [r.width*.5,0], y: [0,r.height*.5] } } : {}) }; }); },
     destroy() { cancelAnimationFrame(lookFrame);abort.abort(); resize.disconnect(); clearTimeout(watchdog); clearTimeout(flashTimer); clearTimeout(centerTimer); clearTimeout(noticeTimer); glass.destroy(); if (statusCard) { motion.classList.remove("remote-small"); delete motion.dataset.remoteControl; motion.onclick = originalMotionClick; statusCard.append(motion); } element.replaceChildren(); },
   };

@@ -6,6 +6,12 @@ import {
 } from "../src/feedback.mjs";
 import { sha256 } from "../vendor/sha256.mjs";
 
+/**
+ * A cue's pattern as navigator.vibrate steps (on, off, on, ... in milliseconds). A browser's
+ * vibration has one strength, full, so strength becomes length: each pulse lasts its share of its
+ * strength (a shot at 0.9 nearly all of it, a reload tick at 0.22 a fifth), never under 8 ms, the
+ * shortest a phone's motor is felt at. Without this, every faint tick buzzed as hard as a shot.
+ */
 export function vibrationSteps(pattern) {
   const pulses = pattern
     .filter((e) => e.intensity > 0 && e.durationMs > 0)
@@ -34,15 +40,18 @@ export class FeedbackCache {
     this.limit = limit;
     this.memory = new Map();
     this.bytes = 0;
-    this.db = globalThis.indexedDB
-      ? new Promise((resolve) => {
-          const r = indexedDB.open("controller-plus-feedback", 1);
-          r.onupgradeneeded = () =>
-            r.result.createObjectStore("audio", { keyPath: "key" });
-          r.onsuccess = () => resolve(r.result);
-          r.onerror = () => resolve(null);
-        })
-      : Promise.resolve(null);
+    this.db = new Promise((resolve) => {
+      // Without a database, or where the browser blocks it (open throws), sounds stay in memory.
+      try {
+        const r = indexedDB.open("controller-plus-feedback", 1);
+        r.onupgradeneeded = () =>
+          r.result.createObjectStore("audio", { keyPath: "key" });
+        r.onsuccess = () => resolve(r.result);
+        r.onerror = () => resolve(null);
+      } catch {
+        resolve(null);
+      }
+    });
   }
   remember(key, data) {
     if (data.byteLength > this.limit) return;
@@ -206,8 +215,8 @@ export class FeedbackPlayer {
       this.voices.clear();
     }
     if (channel !== "sound") {
-      this.vibratingUntil = 0;
       this.impactUntil = this.impactPower = 0;
+      this.vibratingUntil = 0;
       navigator.vibrate?.(0);
     }
   }
@@ -417,6 +426,7 @@ export class FeedbackPlayer {
         this.impactUntil=now+f.durationMs+35;
         this.impactPower=power;
       } else this.impactUntil=this.impactPower=0;
+      // A new Vibration API call replaces the old pattern atomically.
       const supported = this.vibration([
         {
           atMs: 0,

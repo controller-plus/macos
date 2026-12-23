@@ -14,7 +14,7 @@ The left stick sends W, A, S and D. The right stick moves the pointer. Click a c
 
 ![WASD mapped to the left stick and the pointer mapped to the right stick in the Mac app](docs/images/studio-keys.png)
 
-The QR in this picture opens the [downloads page](https://controller.plus/downloads). Scan the one in your own desktop app to connect.
+The QR codes in these pictures open the [downloads page](https://controller.plus/downloads). Scan the one in your own desktop app to connect.
 
 ## Connect and play
 
@@ -25,6 +25,12 @@ The QR in this picture opens the [downloads page](https://controller.plus/downlo
 | **Use keys or the mouse** | Map controls in the desktop app and grant macOS Accessibility access for keyboard or mouse output. This route also works with a personal build. |
 
 A phone browser can join without installing the mobile app. For desktop typing, a trackpad or a button deck, use the native phone app and approve the controls on the computer.
+
+## Choose its look from the computer
+
+Click a look and the phone changes with it. The first seven are free. Camo, Metal, Mixes and the rest come with Pro on the phone, and a phone without Pro tries each one for a few seconds.
+
+![Mira’s iPhone in Cube Camo, chosen from the Mixes shelf under its picture](docs/images/studio-looks.png)
 
 ## After the game
 

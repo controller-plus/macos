@@ -89,7 +89,7 @@ export function gameCard({p, profile, games, request, link, unlink, openPro, pro
   const list = el('div', {className: 'game-list', role: 'list', hidden: !pro && !here.length});
   for (const l of here) {
     const chip = el('span', {className: 'game-chip', role: 'listitem'}, gameIcon(request, l, 18), el('span', {className: 'game-name', textContent: l.name, title: l.name}));
-    const off = key('×', () => unlink(l), 'game-off'); off.setAttribute('aria-label', tr('Stop using ') + quote(profile.name) + ' for ' + l.name);
+    const off = key('×', () => unlink(l), 'game-off'); off.setAttribute('aria-label', tr('Stop using ') + quote(profile.name) + ', ' + l.name);
     chip.append(off); list.append(chip);
   }
   if (!here.length) list.append(el('span', {className: 'game-empty', textContent: tr('No games yet')}));

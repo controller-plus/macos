@@ -107,7 +107,9 @@ export class ConnectionDetails {
 
 export function createStatusUI({ getContext, getPicture, onStatus, onPress = () => {}, onPause = () => {}, onDisconnect = () => {}, canRetry = () => false, onRetry = () => {} }) {
   const details = new ConnectionDetails(), $ = id => document.getElementById(id);
-  const email = supportAddress(globalThis.controllerPlusOptions?.supportEmail ?? document.querySelector('meta[name="controller-plus-support"]')?.content);
+  // The page's own support address. controller.plus's copy of the controller (the one every hosted
+  // room's phones open) reports to Controller+ support rather than telling players to find the game's maker.
+  const email = supportAddress(globalThis.controllerPlusOptions?.supportEmail ?? document.querySelector('meta[name="controller-plus-support"]')?.content ?? (globalThis.location?.hostname === "controller.plus" ? "hello@controller.plus" : undefined));
   let current = null, notice = null, network = null, host = null, message = null, messageTimer = 0, motion = null, lastDraw, remote = false, mode = "details", approval = "";
   // The same address as words to read, select or copy, and a plain mailto link with nothing filled
   // in. A page without an address (a game that supplied none, or set it empty) shows nothing here.
@@ -250,10 +252,10 @@ export function createStatusUI({ getContext, getPicture, onStatus, onPress = () 
   function screen(next) {
     mode = next;
     $("connection-sheet").dataset.screen = mode;
-    $("details-title").textContent = { details: "Connection details", help: "Contact & desktop app", settings: "Settings guide", motion: "Motion permission", report: "Report a problem" }[mode];
+    $("details-title").textContent = { details: "Connection details", help: "Contact & desktop app", settings: "Settings guide", motion: "Motion permission", report: "Report a problem", pro: "Controller+ Pro" }[mode];
     $("details-log").hidden = mode !== "details";
     $("connection-details").hidden = mode !== "details";
-    $("help-screen").hidden = !["help", "settings", "motion"].includes(mode);
+    $("help-screen").hidden = !["help", "settings", "motion", "pro"].includes(mode);
     $("connection-retry").hidden = mode !== "details" || !canRetry();
     $("motion-retry").hidden = mode !== "motion";
     $("report-preview").hidden = mode !== "report";
@@ -264,7 +266,9 @@ export function createStatusUI({ getContext, getPicture, onStatus, onPress = () 
     $("send-report").hidden = !email || mode !== "report";
     $("panel-contact").hidden = !email || !["details", "help", "report"].includes(mode);
     $("save-picture").hidden = mode !== "report" || !getPicture || !document.querySelector("#remote:not([hidden]),#pad:not([hidden]),#surface:not([hidden])");
-    $("desktop-downloads").hidden = mode !== "help";
+    $("desktop-downloads").hidden = !["help", "pro"].includes(mode);
+    $("desktop-downloads").textContent = mode === "pro" ? "Pro page" : "Downloads";
+    $("desktop-downloads").href = "https://controller.plus/" + (mode === "pro" ? "pro" : "downloads");
     if (mode === "details") {
       $("details-log").textContent = (current ? [current.code, current.text, current.action].filter(Boolean).join(" · ") + "\n\n" : "") + (details.entries.map(e => e.at.slice(11, 19) + " · +" + e.ms + " ms\n" + (e.code ? e.code + " · " : "") + e.text).join("\n\n") || "No connection steps yet.");
       $("copy-note").textContent = "Recent steps on this page. Join links and pairing keys stay private.";
@@ -276,8 +280,11 @@ export function createStatusUI({ getContext, getPicture, onStatus, onPress = () 
     } else if (mode === "motion") {
       $("help-screen").textContent = "MOTION BLOCKED\n\nOpen your browser's settings for this site and allow Motion or Motion & Orientation access. Some browsers put this in Site settings or Motion & Orientation Access.\n\nReturn to this controller, then press RETRY. If your browser requires a reload after changing permission, reload this page and tap MOTION.\n\nThis page cannot open the browser's permission settings for you. Drag on the glass to aim while motion is off.";
       $("copy-note").textContent = "Return here after allowing this site's motion permission.";
+    } else if (mode === "pro") {
+      $("help-screen").textContent = "CONTROLLER+ PRO\n\nMore than sixty finishes, animated effects and button sounds for your controller.\n\nGet Pro in the Controller+ app for iPhone or Android. The browser controller keeps its free finishes, and games see the same controller with or without Pro.";
+      $("copy-note").textContent = "Pro page opens controller.plus in a new tab.";
     } else if (mode === "help") {
-      $("help-screen").textContent = "SCAN A GAME QR\n\nTap Scan QR code and allow camera access. If the camera cannot open, use your phone's camera, or press ENTER CODE and type the 6 characters under the QR on your computer. If access was denied, allow Camera in browser settings.\n\nPLAY ON YOUR COMPUTER\n\n1. Install Controller+ on your computer.\n2. Open it and scan its QR code with your phone.\n3. Keep both on the same Wi-Fi for local play.\n\nGames with Controller+ built in can show their own QR code. They do not need the desktop app.\n\nMOTION & TOUCH\n\nDrag on the glass to aim. Use the buttons to play. Motion needs a supported browser, a secure page and permission. CENTER sets forward and keeps tilt visible. VIEW cycles PHONE 3D, TURN SPEED °/s and ACCELERATION g. °/s means degrees turned in one second. g means acceleration compared with gravity; resting phone reads about zero.\n\nCONTACT\n\n" + (email ? "Report a problem to " + email + ". You can read and edit the report before sending it." : "This game has not supplied a support address. Ask the game maker for help.");
+      $("help-screen").textContent = "SCAN A GAME QR\n\nPress SCAN QR and allow camera access. If the camera cannot open, use your phone's camera, or press ENTER CODE and type the 6 characters under the QR on your computer. If access was denied, allow Camera in browser settings.\n\nPLAY ON YOUR COMPUTER\n\n1. Install Controller+ on your computer.\n2. Open it and scan its QR code with your phone.\n3. Keep both on the same Wi-Fi for local play.\n\nGames with Controller+ built in can show their own QR code. They do not need the desktop app.\n\nMOTION & TOUCH\n\nDrag on the glass to aim. Use the buttons to play. Motion needs a supported browser, a secure page and permission. CENTER sets forward and keeps tilt visible. VIEW cycles PHONE 3D, TURN SPEED °/s and ACCELERATION g. °/s means degrees turned in one second. g means acceleration compared with gravity; resting phone reads about zero.\n\nCONTACT\n\n" + (email ? "Report a problem to " + email + ". You can read and edit the report before sending it." : "This game has not supplied a support address. Ask the game maker for help.");
       $("copy-note").textContent = "Downloads opens controller.plus in a new tab.";
     } else {
       if (!$("report-preview").value) $("report-preview").value = report();
@@ -286,7 +293,16 @@ export function createStatusUI({ getContext, getPicture, onStatus, onPress = () 
     panelScroll.reset();
     requestAnimationFrame(() => { if (mode === "report") sizeReport(); panelScroll.update(); readDOMMessage(); });
   }
+  // The touch that opens the sheet from a menu row (the A key sits under the Done key) must not
+  // also press a key on the sheet, which closed Connection details as it opened: a real click whose
+  // touch began before the sheet opened is the opening key's, and is dropped.
+  let openedAt = -Infinity, touchedAt = -Infinity;
+  document.addEventListener("pointerdown", () => { touchedAt = performance.now(); }, true);
+  $("connection-sheet").addEventListener("click", (event) => {
+    if (event.isTrusted && touchedAt < openedAt && performance.now() - openedAt < 1000) { event.preventDefault(); event.stopPropagation(); }
+  }, true);
   function open(next = "details") {
+    if (!$("connection-sheet").open) openedAt = performance.now();
     onPause();
     $("report-preview").value = "";
     screen(next);

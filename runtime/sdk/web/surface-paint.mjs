@@ -493,7 +493,8 @@ export function paintSurfaceLCD(ctx, rect, t, content, live) {
     segments(ctx,sx,large?gy+gh-pad-6:side?gy+gh*.5:statsTop+timerSize*1.4,sw,barHeight,Math.min(1,(live.timerLeft??content.timer.left)/content.timer.total),ink,14);
   }
   if(content.meter){
-    const sx=side?gx+gw-pad-side:gx+pad,sw=side||gw-pad*2,y=stacked?statsTop+timerBlock+small*1.05:gy+gh-pad-(content.timer?15:5);
+    // Beside a timer in a strip's side column the timer's bar sits at mid-height, so the meter takes the bottom row under it.
+    const sx=side?gx+gw-pad-side:gx+pad,sw=side||gw-pad*2,y=stacked?statsTop+timerBlock+small*1.05:side&&content.timer?gy+gh-pad:gy+gh-pad-(content.timer?15:5);
     const labelRoom=sw*.45,lw=label(ctx,content.meter.label.toUpperCase(),sx,y-small*.4,small,ink,{pixel:true,align:"left",maxWidth:labelRoom});
     segments(ctx,sx+lw+8,y-small*.8,Math.max(1,sw-lw-8),Math.max(3,small*.8),content.meter.value/content.meter.max,ink,10);
   }

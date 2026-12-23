@@ -182,6 +182,7 @@ export function gentleCurves(l) {
 // (notched phones keep the minimum; roomy screens get the ideal).
 const CENTER_KEYS = { dx: [59, 66], dy: [28, 35] };
 function placeCenterKeys(l, cx, screenBottom) {
+  l.nameGap = centreNameGap(l);
   let best = null;
   for (let dy = CENTER_KEYS.dy[1]; dy >= CENTER_KEYS.dy[0]; dy--)
     for (let dx = CENTER_KEYS.dx[1]; dx >= CENTER_KEYS.dx[0]; dx--) {
@@ -194,6 +195,10 @@ function placeCenterKeys(l, cx, screenBottom) {
     }
   const { dx, dy } = best || { dx: CENTER_KEYS.dx[0], dy: CENTER_KEYS.dy[0] };
   l.select = [cx - dx, screenBottom + dy]; l.start = [cx + dx, screenBottom + dy]; l.menu = [cx, screenBottom + dy + 1];
+  // Where the keys had to take the closest spot (a notched phone), START's name can meet the right
+  // stick's well at the design's gap: there the gap closes only as far as keeps both names clear,
+  // never under the gap they had before the keys sat in wells.
+  while (l.nameGap > MIN_NAME_GAP && (nameClearance(l, l.select, l.dpad, l.recess) < 4 || nameClearance(l, l.start, l.rightStick, l.well) < 4)) l.nameGap -= .5;
 }
 function captionClear(l, key) {
   const [x, y, w, h] = [key[0] - 21, key[1] + 43, 42, 12];
@@ -202,7 +207,7 @@ function captionClear(l, key) {
 }
 /** How far a key's printed name (about 32 x 7.5 units, along the lean) stays outside a round well. */
 export function nameClearance(l, key, well, radius) {
-  const a = PILL_ANGLE * Math.PI / 180, at = labelCenter(l, key, 9);
+  const a = PILL_ANGLE * Math.PI / 180, at = labelCenter(l, key, keyNameGap(l));
   let closest = Infinity;
   for (let i = -16; i <= 16; i += .5) for (const j of [-3.75, 3.75]) {
     const p = [at[0] + i * Math.cos(a) - j * Math.sin(a), at[1] + i * Math.sin(a) + j * Math.cos(a)];
@@ -217,6 +222,17 @@ export function padViewport(width, height, l) {
   return { scale: l.screen.scale > 0 && width > 1 && height > 1 ? l.screen.scale : 0, x: 0, y: l.screen.offset || 0 };
 }
 
+/** SELECT, START and MENU's names are printed flat on the shell, as a controller's are (Kaan, 18
+ *  Dec 2026): one size for every name, the full pad's a little smaller and closer to its keys.
+ *  The gaps run from the key's edge to the name's centre (labelCenter), and from MENU's edge. */
+export const centreNameSize = l => l.kind === "complete" ? 10 : 11;
+export const centreNameGap = l => l.kind === "complete" ? 12 : 14;
+export const menuNameGap = l => l.kind === "complete" ? 11 : 13;
+/** The closest a name may come to its key on a tight screen: where it sat before the wells. */
+export const MIN_NAME_GAP = 9;
+/** The gap SELECT's and START's names are printed at: the design's, unless the keys sit on a
+ *  screen too tight for it (placeCenterKeys, and the parts layouts' placeSmallKeys). */
+export const keyNameGap = l => l.nameGap ?? centreNameGap(l);
 /** The centre of a key's printed name: straight below it along its lean. */
 export function labelCenter(l, c, gap) {
   const a = PILL_ANGLE * Math.PI / 180, d = l.pillThickness / 2 + gap;

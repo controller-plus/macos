@@ -89,6 +89,10 @@ Keyboard and mouse output requires macOS Accessibility access. The studio shows 
 
 ### Look
 
+![Mira’s iPhone in Cube Camo, chosen from the Mixes shelf under its picture](images/studio-looks.png)
+
+The shelves are the phone's own: Free, Camo, Metal, Mixes, Throwback, Pop, Pastel, Materials, See-through and Alive. **Mix and match** combines the parts of several looks, and **My looks** holds the ones saved on the phone.
+
 Look keeps the controller in the same place. Choose a finish from its picture gallery, then adjust the settings the phone supports: layout, effects, sounds, vibration and colours. Free looks apply immediately. A paid look previews briefly on a phone without Pro; **Open Pro** directs a compatible phone to its own purchase page. Pro belongs to that phone. There is no desktop purchase.
 
 ### Button deck, trackpad and keyboard

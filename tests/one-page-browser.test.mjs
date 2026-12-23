@@ -13,6 +13,7 @@ import {studioBrowser, studioPage, clickInView, focusWhenReady} from './support/
 import {pause, until} from './support/desktop-review-fixture.mjs';
 import {mixSettings} from './support/mix-match-fixture.mjs';
 import {ALLOWED_KEYS} from '../runtime/web/preset-model.mjs';
+import {FINISH_SHELVES} from '../runtime/sdk/web/finish-catalogue.mjs';
 import {createPresetStore} from '../runtime/presets.mjs';
 
 const out = process.env.ONE_PAGE_QA_DIR || '';
@@ -64,7 +65,7 @@ test('one page per phone: everything is on the page, in order, with no switch, t
     assert.equal(facts.tabs, 0, 'no Controls / Look switch and no tabs'); assert.equal(facts.details, 0, 'no disclosure triangles'); assert.equal(facts.menus, 0);
     assert.deepEqual(facts.kinds, ['Controller', 'Trackpad', 'Keyboard', 'Button deck']);
     assert.deepEqual(facts.freeTiles, ['classic', 'brick', 'graphite', 'snow', 'sand', 'slate', 'olive'], 'the free seven, in one click from the picture');
-    assert.equal(facts.chips.at(-1), 'Mix and match'); assert.deepEqual(facts.chips.slice(0, 7), ['Free', 'Pop', 'Pastel', 'Throwback', 'See-through', 'Materials', 'Alive']);
+    assert.deepEqual(facts.chips, [...FINISH_SHELVES.map(shelf => shelf.name), 'My looks', 'Mix and match'], 'every shelf the phones have');
     assert.equal(facts.hint, 'Click any button on the picture to change what it does.'); assert(facts.legend >= 18, 'the whole table as a legend'); assert.equal(facts.tags, 16, 'a tag on every control');
     assert(facts.look.top >= facts.picture.bottom - 12 && facts.look.top - facts.picture.bottom < 40, 'Look is right under the picture');
     // The right rail keeps Profiles and Give to; under 1100 wide it moves under the page.

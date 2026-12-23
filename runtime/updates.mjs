@@ -42,7 +42,7 @@ export function createUpdater({ build, platform = process.platform, arch = proce
     try { return await checking; } finally { checking = null; }
   }
   async function apply() {
-    const selected = offer; let temporary, work;
+    const selected = offer; let temporary, work, failure;
     try {
       const install = await inspectInstall({ build, execPath, platform, stateDirectory });
       // Same-volume staging makes both replacement and rollback renames atomic.
@@ -76,11 +76,13 @@ export function createUpdater({ build, platform = process.platform, arch = proce
     } catch (error) {
       log(error.code || error.message);
       offerAt = -Infinity;
-      set({ phase: 'error', message: ['EACCES', 'EPERM', 'EROFS'].includes(error.code) ? 'This copy cannot be replaced here. Download the update and move it to a folder you can write to.' : 'The update could not be installed. Try again or download it from controller.plus.' });
+      failure = error;
     } finally {
       if (temporary) await fs.rm(temporary, { recursive: true, force: true }).catch(() => {});
       if (work && !handedOff) await fs.rm(work, { recursive: true, force: true }).catch(() => {});
     }
+    // Shown once the leftovers are gone, so the next press can start at once.
+    if (failure) set({ phase: 'error', message: ['EACCES', 'EPERM', 'EROFS'].includes(failure.code) ? 'This copy cannot be replaced here. Download the update and move it to a folder you can write to.' : 'The update could not be installed. Try again or download it from controller.plus.' });
   }
   return {
     status, check,

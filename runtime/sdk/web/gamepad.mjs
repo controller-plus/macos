@@ -1,7 +1,8 @@
 import { BUTTONS, NEUTRAL, CLASSIC_LABELS } from "../src/controls.mjs";
 import { padLayout, padViewport, padPoint, padTargets, dpadTargets, hitPad, dpadDirections, menuDirections, touchStickVector, padScreenFit, padSilhouette, bodyPath } from "./gamepad-layout.mjs";
 import { controlName, PART_NAMES } from "./gamepad-parts.mjs";
-import { padTheme, paintPlastic, paintShellDetails, paintFinish, paintShoulders, paintControls, paintLCD, paintEffects, paintCaptions } from "./gamepad-paint.mjs";
+import { padTheme, paintPlastic, paintShellDetails, paintFinish, paintMetalLight, paintShoulders, paintControls, paintLCD, paintEffects, paintPressLight, paintCaptions } from "./gamepad-paint.mjs";
+import { REST_LIGHT, lightMoved, reactsToTilt } from "./look-tilt.mjs";
 import { paintBodyGlow, bodyGlowColor, bodyGlowDensity, seeThroughBody } from "./body-glow.mjs";
 import { inputTime } from "./input-time.mjs";
 import { spokenLabel } from "./face-shapes.mjs";
@@ -10,6 +11,8 @@ import { watchPixelFonts } from "./pixel-font.mjs";
 import { testViewportPoint } from "./surface.mjs";
 import { LCD_PAGE_MS } from "./lcd-text.mjs";
 
+/** What a screen reader calls a control that neither the game nor its lettering names. */
+const DESCRIPTIONS = {options:"MENU · Controller options","menu.select":"Select","menu.start":"Start","shoulder.left":"L · Left shoulder","shoulder.right":"R · Right shoulder","trigger.left":"L2 · Left trigger","trigger.right":"R2 · Right trigger","stick.left.press":"L3 · Press left stick","stick.right.press":"R3 · Press right stick","stick.left":"Left analog stick","stick.right":"Right analog stick"};
 /** The kind of key a newly pressed button is, for its click and tap (as in the apps). */
 export function pressKind(index) { return index < 4 ? "button" : index < 8 ? "shoulder" : index < 12 ? "small" : "dpad"; }
 
@@ -37,7 +40,7 @@ export function createGamepad({ element, feel = {}, onTick = () => {}, complete 
   // The safe area (notch, home bar), mapped onto the pad's own edges when the page is turned.
   // A page that draws the pad inside a picture of a phone can pass its own keep-outs (CSS px).
   const safeArea = safeAreaReader(), edges = () => insets ? insets() : safeArea(turn);
-  const canvases = ["shell", "shoulders", "controls", "effects", "fixtures"].map(name => {
+  const canvases = ["shell", "shoulders", "controls", "effects", "fixtures", "press"].map(name => {
     const canvas = document.createElement("canvas"); canvas.className = "pad-canvas pad-" + name;
     canvas.setAttribute("aria-hidden", "true"); element.append(canvas); return canvas;
   });
@@ -46,6 +49,9 @@ export function createGamepad({ element, feel = {}, onTick = () => {}, complete 
   element.insertBefore(canvases[1], canvases[0]);
   element.insertBefore(canvases[3], canvases[2]);
   element.insertBefore(canvases[4], canvases[2]);
+  // A press's light: over the wells and the button pad (fixtures), under every cap and the screen (controls).
+  element.insertBefore(canvases[5], canvases[2]);
+  let pressLit = false; // a ring is on the press layer
   const contexts = canvases.map(c => c.getContext("2d"));
   // The glow behind the body is the bottom layer, under the shoulders. It is painted when the
   // layout changes and never again: no frame, press or effect touches it.
@@ -56,6 +62,8 @@ export function createGamepad({ element, feel = {}, onTick = () => {}, complete 
   const media = matchMedia("(prefers-reduced-motion: reduce)");
   let viewport = padViewport(0, 0, l), dpr = 1, turn = 0, frame = 0, dead = false, paused = false, sizeKey = "";
   let input = NEUTRAL(), signature = "", dirty = true, menuDown = false, disconnectDown = false, bursts = [], status = {}, hintTimer = 0, hintCode = "";
+  // The phone's tilt for a shiny look (look-tilt.mjs), set by the page; REST_LIGHT is the still look.
+  let light = REST_LIGHT;
   const access = [];
   const listen = (target, type, fn, options = {}) => target.addEventListener(type, fn, { ...options, signal: events.signal });
   const enabledEffects = () => animation && theme.fx !== "none" && !media.matches;
@@ -67,7 +75,7 @@ export function createGamepad({ element, feel = {}, onTick = () => {}, complete 
     if(!fontsReady()){schedule();return;}
     if (dirty) {
       clear(contexts[1]); paintShoulders(contexts[1], l, theme, input.buttons, "#000");
-      clear(contexts[2]); paintControls(contexts[2], l, theme, input, labels(), menuDown, { ...status, disconnectDown }); if(paintScreen)paintScreen(contexts[2],l,theme,status);else paintLCD(contexts[2], l, theme, status);
+      clear(contexts[2]); paintControls(contexts[2], l, theme, input, labels(), menuDown, { ...status, disconnectDown, light }); if(paintScreen)paintScreen(contexts[2],l,theme,status);else paintLCD(contexts[2], l, theme, status);
       paintCaptions(contexts[2],l,theme,captions);
       for (const [node, id] of access) {
         const i = BUTTONS.indexOf(id), down = id === "menu.select" && status.hostMissing ? disconnectDown : i >= 0 && input.buttons[i] > .5;
@@ -78,10 +86,15 @@ export function createGamepad({ element, feel = {}, onTick = () => {}, complete 
       onDraw();
     }
     clear(contexts[3]);
+    // Polished metal's light moves with the phone, so it lives on this layer, over the shell and
+    // under the wells and keys, where the shell itself would otherwise have painted it.
+    if (theme.texture === "metal") paintMetalLight(contexts[3], l, theme, light);
     if (enabledEffects()) {
       bursts = bursts.filter(b => time - b.time < 500);
-      paintEffects(contexts[3], l, theme, skin, time, bursts); schedule();
+      paintEffects(contexts[3], l, theme, skin, time, [], light); schedule();
     } else bursts = [];
+    // The press layer is cleared once its last ring has faded.
+    if (bursts.length || pressLit) { clear(contexts[5]); paintPressLight(contexts[5], l, bursts, time); pressLit = bursts.length > 0; }
   }
   function resize() {
     const width = element.clientWidth, height = element.clientHeight;
@@ -96,7 +109,7 @@ export function createGamepad({ element, feel = {}, onTick = () => {}, complete 
     viewport = padViewport(width, height, l);
     for (const canvas of canvases) { canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr); }
     paintGlow(width, height, nextSize);
-    clear(contexts[0]); paintPlastic(contexts[0], l, theme, theme.mixed ? skin : theme.fx === "crystal" ? "crystal" : skin); paintFinish(contexts[0],l,theme,skin);
+    clear(contexts[0]); paintPlastic(contexts[0], l, theme, theme.mixed ? skin : theme.fx === "crystal" ? "crystal" : skin); paintFinish(contexts[0],l,theme,skin,null,theme.texture === "metal" ? null : REST_LIGHT);
     clear(contexts[4]); paintShellDetails(contexts[4],l,theme);
     const boxes = accessBoxes();
     for (const [node, id] of access) {
@@ -268,11 +281,17 @@ export function createGamepad({ element, feel = {}, onTick = () => {}, complete 
     }
     return boxes;
   }
+  function spokenName(t) {
+    if (!t.control) return l.compactLabels?.[t.id] || captions[t.id] || spokenLabel(labels()[t.id]) || DESCRIPTIONS[t.id] || t.id;
+    // A part's control: its printed name, with what the part is for a button that shows none.
+    const c = l.controls.find(c => c.id === t.control), name = c.kind === "button" ? spokenLabel(controlName(c, labels())) : "";
+    return c.kind === "stick" ? (t.id === "stick.left" ? "Left analog stick" : "Right analog stick") : captions[t.id] || name || PART_NAMES[c.part] + " " + c.slot;
+  }
   // `press`: what Space or Enter holds on a focused stick (its click), or null when it has none.
   function accessible(id, label, stick = false, press = stick && !compact ? id + ".press" : null) {
     const button = document.createElement("button"); button.type = "button";
     button.className = "pad-control"; button.dataset.control = id;
-    button.setAttribute("aria-label", label); button.setAttribute("aria-description", stick ? "Use arrow keys to move. Release to center." : id === "options" ? "Controller options" : "Hold to press. Release to let go.");
+    button.setAttribute("aria-label", label); button.setAttribute("aria-description", stick ? "Use arrow keys to move. Release to center." : id === "options" ? (consoleMode ? "Close the menu" : "Controller options") : "Hold to press. Release to let go.");
     access.push([button, id]); element.append(button);
     listen(button, "keydown", e => {
       if (paused) return;
@@ -307,13 +326,10 @@ export function createGamepad({ element, feel = {}, onTick = () => {}, complete 
       continue;
     }
     if(t.control){
-      // A part's control: its printed name, with what the part is for a button that shows none.
-      const c=l.controls.find(c=>c.id===t.control),name=c.kind==="button"?spokenLabel(controlName(c,labels())):"";
-      accessible(t.id,c.kind==="stick"?(t.id==="stick.left"?"Left analog stick":"Right analog stick"):captions[t.id]||name||PART_NAMES[c.part]+" "+c.slot,t.kind==="stick",t.press||null);
+      accessible(t.id,spokenName(t),t.kind==="stick",t.press||null);
       continue;
     }
-    const descriptions={options:"MENU · Controller options","menu.select":"Select","menu.start":"Start","shoulder.left":"L · Left shoulder","shoulder.right":"R · Right shoulder","trigger.left":"L2 · Left trigger","trigger.right":"R2 · Right trigger","stick.left.press":"L3 · Press left stick","stick.right.press":"R3 · Press right stick","stick.left":"Left analog stick","stick.right":"Right analog stick"};
-    accessible(t.id,l.compactLabels?.[t.id]||captions[t.id]||spokenLabel(labels()[t.id])||descriptions[t.id]||t.id,t.kind==="stick");
+    accessible(t.id,spokenName(t),t.kind==="stick");
   }
   const statusNode=document.createElement("div");statusNode.id="pad-status";statusNode.className="pad-status-accessible";statusNode.setAttribute("role","status");element.append(statusNode);
   const readoutNode=document.createElement("div");readoutNode.id="pad-readout";readoutNode.className="pad-status-accessible";element.append(readoutNode);
@@ -349,9 +365,26 @@ export function createGamepad({ element, feel = {}, onTick = () => {}, complete 
     get active(){return pointers.size>0||keys.size>0;},
     setTheme(value,effects=animation){theme=value;animation=effects;skin=theme.bodyId||skin;sizeKey="";resize();dirty=true;schedule();},
     setTurn(value){turn=value;sizeKey="";resize();},
+    /** New names or colours for the controls this pad already has, printed in place: a stick or a
+     *  button that is held stays held. Other controls need another pad. */
+    rename(next){
+      captions=next.captions||{};compact=next.compact||null;parts=next.parts||null;
+      sizeKey="";resize();
+      const targets=new Map(padTargets(l).filter(t=>t.kind!=="dpad").map(t=>[t.id,t]));
+      for(const [node,id] of access)if(targets.has(id)&&!(id==="menu.select"&&status.hostMissing))node.setAttribute("aria-label",spokenName(targets.get(id)));
+      dirty=true;schedule();
+    },
+    /** True when the look's light follows the phone (polished metal, gold keys, a glossy or see-through sheen). */
+    get shiny(){return reactsToTilt(theme);},
+    /** The phone's tilt for a shiny look, from look-tilt.mjs; REST_LIGHT (or null) brings back the still look. */
+    setLight(value){
+      const next=value||REST_LIGHT;
+      if(next===REST_LIGHT?light===REST_LIGHT:!lightMoved(next,light))return;
+      light=next;if(theme.keyMetal)dirty=true;schedule();
+    },
     setStatus(value){
       value={...value};
-      for(const key of ["hint","name","route"])if(key in value)value[key]=String(value[key]??"");
+      for(const key of ["hint","label","name","route"])if(key in value)value[key]=String(value[key]??"");
       if (value.hint !== undefined && value.hint !== status.hint) {
         const keepPage = ["N3","N4","N6"].includes(value.code) && value.code === hintCode;
         hintCode = value.code || "";
@@ -367,7 +400,7 @@ export function createGamepad({ element, feel = {}, onTick = () => {}, complete 
         node.setAttribute("aria-label", status.hostMissing ? "Disconnect" : captions[id] || spokenLabel(labels()[id]) || "Select");
         node.setAttribute("aria-description", status.hostMissing ? "Leave this game and return to scanning." : "Hold to press. Release to let go.");
       }
-      const accessibleStatus=[status.name,status.route,status.hint,status.cellular?"Mobile data":""].filter(Boolean).join(" · ");
+      const accessibleStatus=[status.label,status.name,status.route,status.hint,status.cellular?"Mobile data":""].filter(Boolean).join(" · ");
       if (statusNode.textContent !== accessibleStatus) statusNode.textContent=accessibleStatus;
       // The game's readout, readable on demand (not announced at every update, as a lap timer would be).
       const readout=status.lcd?.length?"Game screen: "+status.lcd.join(" · "):"";

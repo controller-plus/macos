@@ -6,9 +6,11 @@ export type { PlayerConnection, PlayerConnectionEvent, PlayerDisconnect } from "
 import type { SurfacePatch } from "./surface.js";
 export type { GamepadInstruments, InstrumentPatch } from "./index.js";
 export { movement, BUTTONS, NEUTRAL } from "./controls.js";
+export { trackPlayers } from "./players.js";
+export type { TrackedPlayer, TrackedPlayers, TrackPlayersOptions, TrackableRoom } from "./players.js";
 export declare const DEFAULT_RELAY: string;
 export type ControllerInput = ControlState;
-export interface PlayerView { id?: string; kind: "remote" | "gamepad" | "choices" | "secret-role" | "waiting" | "surface" | string; notice?:import('./index.js').Notice; title?: string; text?: string; choices?: Array<{ id: string; label: string; event?: string }>; submitted?: boolean; instruments?: GamepadInstruments|null; [key: string]: unknown }
+export interface PlayerView { id?: string; kind: "remote" | "gamepad" | "choices" | "secret-role" | "waiting" | "surface" | string; notice?:import('./index.js').Notice; title?: string; text?: string; choices?: Array<{ id: string; label: string; event?: string }>; submitted?: boolean; instruments?: GamepadInstruments|null; /** Gamepad and Remote views: the game's name for this player ("P1 RED"), up to 16 printable ASCII characters, shown in place of the name the player typed. */ playerLabel?: string; [key: string]: unknown }
 export {remotePointer,remoteAngles,remoteSwing,createRemotePlayer} from './index.js';
 export type {RemoteView,Notice,Swing,Flick,RemoteEvent} from './index.js';
 /** The oldest Controller+ app this game works with, e.g. { controller: "0.2.0" }, or one per platform: { controller: { ios: "1.4.0", android: "1.5.0" } }. */
@@ -84,11 +86,14 @@ export interface RelayPlayer {
 export type FeedbackStatus = "played" | "fallback" | "unavailable" | "rate_limited";
 /** Hooks may remove seats, close peers or close the room. Retirement stops only work owned by that lifetime. */
 export declare class RelayRoom {
-  constructor(created: { room: string; joinURL: string; qrSVG?: string; expires?: string; hostToken: string; endpoint: string }, WebSocketImpl: unknown, options?: Omit<CreateRoomOptions, "game" | "RTCPeerConnectionImpl"> & { game?: {id:string;name:string}; RTCPeerConnectionImpl?: unknown });
+  constructor(created: { room: string; joinURL: string; joinCode?: string | null; qrSVG?: string; expires?: string; hostToken: string; endpoint: string }, WebSocketImpl: unknown, options?: Omit<CreateRoomOptions, "game" | "RTCPeerConnectionImpl"> & { game?: {id:string;name:string}; RTCPeerConnectionImpl?: unknown });
+  /** The room's id on the relay. Not for players to type: show joinCode for that. */
   readonly code: string;
   /** The origin of the relay this room lives on (https://host). */
   readonly relay: string | null;
   readonly joinURL: string;
+  /** Six characters a player can type under ENTER CODE instead of scanning; null from a relay that registers none. */
+  readonly joinCode: string | null;
   readonly qrSVG: string;
   readonly expires: string;
   readonly players: Map<string, RelayPlayer>;
@@ -142,6 +147,11 @@ export declare class RelayRoom {
   stopFeedback(playerId: string, channel?: "all" | "sound" | "vibration"): boolean;
   /** Immediately blocks input, peers and output; retry removal until the roster confirms it. */
   remove(playerId: string): void;
-  /** Finishes all cleanup, then throws an AggregateError for listener/cleanup failures. Reentrant and repeated calls are harmless. */
-  close(): void;
+  /**
+   * Ends the room on the relay (its phones leave and it stops counting against your network's open
+   * rooms), finishes all cleanup, then throws an AggregateError for listener/cleanup failures.
+   * With keep: true the room stays open on the relay for a page that attaches to it again.
+   * Reentrant and repeated calls are harmless.
+   */
+  close(options?: { keep?: boolean }): void;
 }

@@ -1,5 +1,5 @@
-// Anonymous usage counts for the server that serves this page: a batch to POST /api/events on
-// the page's own origin, in the background. A server without that endpoint answers 404 and
+// Usage counts for the server that serves this page, tied to a random install ID kept in this
+// browser (see controller.plus/privacy): a batch to POST /api/events on the page's own origin, in the background. A server without that endpoint answers 404 and
 // nothing else happens, so self-hosted copies report nowhere. No names, no input, no IP storage.
 // Counting is optional: nothing here may ever stop a phone from joining or playing.
 import { SDK_VERSION } from "../src/protocol.mjs";

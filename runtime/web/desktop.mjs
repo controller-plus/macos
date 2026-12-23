@@ -173,7 +173,7 @@ const identity=p=>p.remembered?{pairing:p.pairingId}:{playerId:p.id};
 function modeBar(p){const bar=el('div',{className:'mode-bar roles',role:'radiogroup','ariaLabel':tr('Phone controls')});
  for(const [mode,title]of MODES){const unavailable=availability(p,mode),wrap=el('div',{className:'mode-slot'}),chosen=modeOf(p)===mode;
  const b=button('',safely(()=>{const q=profilesFor(mode).find(q=>q.id===p.lastProfiles?.[mode])||profilesFor(mode)[0];return selectProfile(p,mode,q.id);}),'mode-tile role role-'+mode+(chosen?' on':''));b.dataset.mode=mode;b.dataset.focusKey='mode:'+mode;b.setAttribute('role','radio');b.setAttribute('aria-checked',String(chosen));b.disabled=!!unavailable;b.style.setProperty('--mode',modeColors[mode]);b.append(el('span',{className:'role-art'}),el('span',{className:'mode-copy'},el('b',{textContent:tr(title)}),el('small',{textContent:unavailable?.text||({gamepad:tr('Gamepad buttons, keys and the mouse'),trackpad:tr('Move the pointer'),keyboard:tr('Type on this computer'),deck:tr('Your shortcuts, one tap')})[mode]})));wrap.append(b);
- if(unavailable){const fix=button(unavailable.label,safely(unavailable.action||(()=>selectProfile(p,'gamepad',profilesFor('gamepad')[0].id))),'mode-fix');fix.setAttribute('aria-label',unavailable.label+' for '+title);wrap.append(el('div',{className:'mode-help'},fix,helpButton(unavailable.help)));}else {const help=helpButton('mode');help.setAttribute('aria-label',tr('Help: ')+title);wrap.append(el('div',{className:'mode-choice-help'},help));}bar.append(wrap);}
+ if(unavailable){const fix=button(unavailable.label,safely(unavailable.action||(()=>selectProfile(p,'gamepad',profilesFor('gamepad')[0].id))),'mode-fix');fix.setAttribute('aria-label',unavailable.label+', '+title);wrap.append(el('div',{className:'mode-help'},fix,helpButton(unavailable.help)));}else {const help=helpButton('mode');help.setAttribute('aria-label',tr('Help: ')+title);wrap.append(el('div',{className:'mode-choice-help'},help));}bar.append(wrap);}
  return bar;
 }
 const sharedReviewed=new Set(),sharedPending=new Map();
@@ -245,7 +245,9 @@ function renderStage(){
  if(p.studioProfileId&&!catalog().some(q=>q.id===p.studioProfileId&&q.mode===modeOf(p)))return;
  const mode=modeOf(p),profile=profileOf(p),lcdText=()=>modeName(mode).toUpperCase()+' · '+profileLabel(profile).toLocaleUpperCase(document.documentElement.lang);
  // The delay and the codes (which follow it: N4) update in place; they never rebuild the page.
- const {pingMs,firstMinuteDismissed,firstPressAt,status:codes,connection:liveConnection,...steady}=p,key=JSON.stringify([steady,backend,studio,presets,decks]);if(key===stageKey){
+ // The profiles say which phones use them and can be given to: another phone's coming, going or switching shows too.
+ const others=allPhones().filter(q=>q.id!==p.id).map(q=>[q.id,q.name,tag(q),q.connected,q.approved,modeOf(q),profileOf(q)?.id]);
+ const {pingMs,firstMinuteDismissed,firstPressAt,status:codes,connection:liveConnection,...steady}=p,key=JSON.stringify([steady,others,backend,studio,presets,decks]);if(key===stageKey){
   if($('stage-connection'))$('stage-connection').firstChild.textContent=subtitle(p);
   renderCodes(p);
   const hero=document.querySelector('.hero');

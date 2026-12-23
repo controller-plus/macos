@@ -57,8 +57,22 @@ export function createMotionGlass(element) {
   const footer = make("div", "remote-motion-footer");
   const footerText = make("span", "", footer);
   const reticle = make("span", "remote-dot"); reticle.setAttribute("aria-hidden", "true");
+  // A line-up (the game's aimAt): a person aiming the phone at the spot of the TV the game asks
+  // for, from the hip and then held up like a gun, in the LCD's ink like an old handheld game.
+  const INK = "var(--remote-ink,#203323)";
+  const lineup = svgNode("svg", { class: "remote-lineup", role: "img" }, element);
+  const tv = svgNode("rect", { fill: "none", stroke: INK, "stroke-width": 2, rx: 3 }, lineup);
+  const stand = svgNode("path", { fill: "none", stroke: INK, "stroke-width": 2, "stroke-linecap": "round" }, lineup);
+  const rings = [svgNode("circle", { fill: "none", stroke: INK, "stroke-width": 1.6 }, lineup), svgNode("circle", { fill: "none", stroke: INK, "stroke-width": 1.6 }, lineup), svgNode("circle", { fill: INK }, lineup)];
+  const ray = svgNode("path", { fill: "none", stroke: INK, "stroke-width": 1.6, "stroke-dasharray": "4 4", "stroke-linecap": "round" }, lineup);
+  // A sign's pictogram: a thick body, legs and arms with round ends.
+  const [torso, legs, arms] = [0, 1, 2].map(() => svgNode("path", { fill: "none", stroke: INK, "stroke-linecap": "round", "stroke-linejoin": "round" }, lineup));
+  const figureHead = svgNode("circle", { fill: INK }, lineup);
+  const handset = svgNode("path", { fill: INK }, lineup);
+  const caption = svgNode("text", { fill: INK, "font-family": "Pixel,monospace", "font-size": 10, "text-anchor": "end" }, lineup);
+  let aimAt = null, ticker = 0;
   let page = 0, latest = null, samples = [], frame = 0, width = 0, height = 0, active = false, state = "off", dead = false;
-  let centre = remoteCentre(null), cue = "upright", demonstration = false;
+  let centre = remoteCentre(null), cue = "upright", demonstration = false, pointing = false;
   function setCentre(value) { centre = value; cue = centreCue(value, cue); schedule(); }
 
   function phone(q) {
@@ -124,16 +138,55 @@ export function createMotionGlass(element) {
     downLabel.setAttribute("x", w-20); downLabel.setAttribute("y", height-23);
     drawing.dataset.orientation = JSON.stringify(q);
   }
+  /** The line-up's picture at time `now` (seconds): the TV with the target at aimAt, the person
+   *  aiming at it (two seconds and a half from the hip, as long up like a gun) and the dashed
+   *  line from the phone to the target. */
+  function drawLineup(now) {
+    const w = width, top = 26, bottom = height - 24, room = Math.max(40, bottom - top);
+    lineup.setAttribute("viewBox", `0 0 ${w} ${height}`);
+    const tw = Math.min(w * .5, room * .6 * 16 / 9), th = tw * 9 / 16, tx = Math.max(8, w * .06), ty = top + room * .06;
+    tv.setAttribute("x", tx); tv.setAttribute("y", ty); tv.setAttribute("width", tw); tv.setAttribute("height", th);
+    stand.setAttribute("d", `M${tx + tw / 2},${ty + th}v${room * .07}m${-tw * .16},0h${tw * .32}`);
+    const [ax, ay] = [tx + aimAt[0] * tw, ty + aimAt[1] * th], r = Math.max(4, th * .12), lit = Math.floor(now * 2.5) % 4 !== 3;
+    [r, r * .55, r * .22].forEach((size, i) => { rings[i].setAttribute("cx", ax); rings[i].setAttribute("cy", ay); rings[i].setAttribute("r", size); rings[i].setAttribute("opacity", lit ? 1 : .25); });
+    const gun = Math.floor(now / 2.5) % 2 === 1, P = room * .92, feet = bottom - 1, px = w - Math.max(18, P * .2);
+    const at = (x, y) => [px + x * P, feet - y * P], line = (...pts) => pts.map((q, i) => `${i ? "L" : "M"}${q[0].toFixed(1)},${q[1].toFixed(1)}`).join("");
+    const elbow = gun ? at(-.15, .79) : at(-.03, .6), hands = gun ? at(-.3, .83) : at(-.19, .55);
+    torso.setAttribute("d", line(at(0, .76), at(.01, .53))); torso.setAttribute("stroke-width", (P * .12).toFixed(1));
+    legs.setAttribute("d", line(at(-.005, .5), at(-.04, .25), at(-.08, .03)) + line(at(.025, .5), at(.05, .25), at(.075, .03))); legs.setAttribute("stroke-width", (P * .07).toFixed(1));
+    arms.setAttribute("d", line(at(-.01, .77), elbow, hands)); arms.setAttribute("stroke-width", (P * .06).toFixed(1));
+    const head = at(-.01, .905); figureHead.setAttribute("cx", head[0]); figureHead.setAttribute("cy", head[1]); figureHead.setAttribute("r", Math.max(3, P * .072));
+    // The phone in the hands, its far end towards the target.
+    const turn = Math.atan2(ay - hands[1], ax - hands[0]), along = [Math.cos(turn), Math.sin(turn)], across = [-along[1], along[0]], long = P * .14, thick = P * .035;
+    const corner = (u, v) => [hands[0] + along[0] * u + across[0] * v, hands[1] + along[1] * u + across[1] * v];
+    handset.setAttribute("d", line(corner(-long * .2, -thick), corner(long * .8, -thick), corner(long * .8, thick), corner(-long * .2, thick)) + "Z");
+    const tip = corner(long * .8, 0), gap = Math.hypot(ax - tip[0], ay - tip[1]), end = gap > r * 1.4 ? [ax + (tip[0] - ax) * r * 1.4 / gap, ay + (tip[1] - ay) * r * 1.4 / gap] : tip;
+    ray.setAttribute("d", line(tip, end)); ray.setAttribute("stroke-dashoffset", (-now * 24).toFixed(1));
+    caption.setAttribute("x", w - 8); caption.setAttribute("y", top + 4); caption.textContent = gun ? "OR LIKE A GUN" : "FROM THE HIP";
+    lineup.setAttribute("aria-label", `A person aiming the phone at the target on the TV, ${gun ? "held up like a gun" : "from the hip"}.`);
+  }
   function render() {
     frame = 0; if (dead || !width || !height) return;
     const live = active && !!latest;
+    // A line-up with motion on takes the glass over: how to aim, whatever page it was on.
+    const lining = live && !!aimAt;
+    lineup.toggleAttribute("hidden", !lining);
+    if (lining) {
+      element.dataset.page = "lineup"; element.dataset.live = "true"; element.dataset.centred = "false";
+      title.textContent = "AIM AT THE TV"; pageNumber.textContent = "";
+      drawing.toggleAttribute("hidden", true); graph.hidden = true; off.hidden = true; reticle.hidden = true;
+      footerText.textContent = "SHOOT IT HOW YOU'LL PLAY"; footerText.classList.remove("remote-centred-plate");
+      drawLineup(performance.now() / 1000);
+      return;
+    }
     element.dataset.page = ["pose", "gyro", "accel"][page]; element.dataset.live = String(live);
     title.textContent = ["PHONE 3D", "TURN SPEED °/s", "ACCELERATION g"][page]; pageNumber.textContent = `${page + 1}/3`;
     drawing.toggleAttribute("hidden", page !== 0 || !live); graph.hidden = page === 0; off.hidden = live;
     reticle.hidden = page !== 0 || live;
-    const centred = live && !demonstration && centre.centred;
+    // A game that has the phone pointed at the screen (hold: 'point') has no upright pose to ask for.
+    const centred = live && !demonstration && !pointing && centre.centred;
     element.dataset.centred = String(centred);
-    footerText.textContent = live && page === 0 ? demonstration ? "PREVIEW / SENSORS OFF" : CENTRE_CUES[cue] : "";
+    footerText.textContent = live && page === 0 ? demonstration ? "PREVIEW / SENSORS OFF" : pointing ? "" : CENTRE_CUES[cue] : "";
     footerText.classList.toggle("remote-centred-plate", centred && page === 0);
     duration.textContent = centred ? "CENTERED" : "−4s → NOW";
     duration.classList.toggle("remote-centred-plate", centred);
@@ -167,7 +220,14 @@ export function createMotionGlass(element) {
       axisLines.forEach((axis,i)=>{axis.line.setAttribute('stroke',colors[i]);axis.leader.setAttribute('stroke',colors[i]);axis.tip.setAttribute('fill',colors[i]);axis.label.setAttribute('fill',colors[i]);axis.label.setAttribute('stroke',t.lcd);traces[i].setAttribute('stroke',colors[i]);values[i].style.color=colors[i];});
     },
     setCentre,
+    setPointing(value) { if (pointing !== !!value) { pointing = !!value; schedule(); } },
     setDemonstration(value) { demonstration = !!value; schedule(); },
+    /** The spot of the game's screen to aim at during a line-up ([u, v], 0 to 1), or null. */
+    setAimAt(value) {
+      const next = Array.isArray(value) && value.length === 2 && value.every(Number.isFinite) ? [value[0], value[1]] : null;
+      if (JSON.stringify(next) === JSON.stringify(aimAt)) return;
+      aimAt = next; clearInterval(ticker); ticker = aimAt ? setInterval(schedule, 125) : 0; schedule();
+    },
     pointer(x, y) { reticle.style.left = (50 + x * 43) + "%"; reticle.style.top = (50 + y * 39) + "%"; },
     resize(w, h) {
       if (width === w && height === h) return;
@@ -186,6 +246,6 @@ export function createMotionGlass(element) {
     orientation(q) { if (latest) latest = { ...latest, motion: { ...latest.motion, orientation: [...q] } }; schedule(); },
     setState(value) { state = value; active = value === "on"; if (!active) { latest = null; samples = []; setCentre(remoteCentre(null)); delete drawing.dataset.orientation; } schedule(); },
     next() { page = (page + 1) % 3; schedule(); return ["Show turn speed in degrees per second", "Show acceleration in g", "Show phone orientation"][page]; },
-    destroy() { dead = true; cancelAnimationFrame(frame); },
+    destroy() { dead = true; cancelAnimationFrame(frame); clearInterval(ticker); },
   };
 }

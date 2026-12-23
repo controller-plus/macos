@@ -1,7 +1,7 @@
 import { paintLCDNotice } from "./lcd-text.mjs";
 // Canvas ports of WheelSurface.swift, FlightSurface.swift and SurfaceKit.swift.
 // All coordinates are the native 460-unit design; gamepad-paint supplies the materials.
-import { shade, circle, roundRect, pill, fill, linear, radial, shadow, inner, drop, text, recess, rubber, paintHeld, paintReadout, paintFinish, paintEffects, LINK_COLORS, linkOf, paintSignalDots } from "./gamepad-paint.mjs";
+import { shade, circle, roundRect, pill, fill, linear, radial, shadow, inner, drop, text, recess, rubber, keyWell, printName, paintHeld, paintReadout, paintFinish, paintEffects, LINK_COLORS, linkOf, paintSignalDots } from "./gamepad-paint.mjs";
 import { label as lcdLabel, paintWrappedLabel } from "./surface-paint.mjs";
 import { FACE_IDS } from "./gamepad-layout.mjs";
 import { isShape, paintFaceShape } from "./face-shapes.mjs";
@@ -69,7 +69,11 @@ function dashStatic(ctx,L,t,decorate) {
   moduleBody(ctx,p,{x:L.wings.x,y:L.hood.y,w:L.wings.w,h:L.hood.h},t,decorate,lowerModules(L));
   linear(ctx,roundRect(...box(b),16),[shade(t.bezel,.25),t.bezel,shade(t.bezel,-.25)],0,b.y,0,b.y+b.h,[0,.4,1]);
   inner(ctx,roundRect(...box(b),16),4,0,3,"#0009");fill(ctx,roundRect(...box(g),6),t.lcd);inner(ctx,roundRect(...box(g),6),4,0,2,"#0009");
-  for(const name of ["menu","start","center"]){const c=L[name].center; text(ctx,name==="center"?L.center.label:name.toUpperCase(),c[0],c[1]+(["menu","center"].includes(name)?32:30),12,shade(t.print,-.22),{deboss:true,spacing:1});}
+  // The dash's small keys sit in shallow wells with their names printed flat below, as the
+  // gamepad's SELECT, START and MENU do: the pills' wells 66 x 30, the round keys' 3 units larger.
+  for(const name of ["select","start"]){const c=L[name].center;keyWell(ctx,pill(c,66,30),t,c[1]-15,30);}
+  for(const name of ["menu","center"]){const c=L[name].center;keyWell(ctx,circle(...c,23),t,c[1]-23,46);}
+  for(const name of ["menu","start","center"]){const c=L[name].center; printName(ctx,name==="center"?L.center.label:name.toUpperCase(),c[0],c[1]+(["menu","center"].includes(name)?32:30),11,t.print);}
   if(L.mode==="wheel")recess(ctx,roundRect(L.hood.x+30,L.hood.y+4,L.hood.w-60,20,10),"#191919",8,20,.5);
 }
 function wheelPods(ctx,L,t,decorate) {
@@ -192,9 +196,10 @@ function lever(ctx,L,s) {
   for(let k=0;k<7;k++){ctx.fillStyle="#00000073";ctx.fillRect(b.x+22+k*13.5,b.y+9,4,b.h-18);}fill(ctx,roundRect(b.x+6,y-3,14,6,3),s.throttle>=.9?"#ff7a1c":"#ff9f1c");inner(ctx,grip,3,0,3,"#ffffff40");
 }
 function dashKeys(ctx,L,t,s,hostMissing) {
-  for(const name of ["select","start"]){const r=L[name];rubber(ctx,pill(r.center,60,24),name==="select"&&hostMissing?{...t,rubber:"#a6364c"}:t,r.y,r.h,s[name]);}
-  text(ctx,hostMissing?"DISCONNECT":"SELECT",L.select.center[0],L.select.center[1]+30,12,hostMissing?"#8f283e":shade(t.print,-.22),{deboss:true,maxWidth:86});
-  for(const name of ["menu","center"]){const r=L[name],c=r.center;rubber(ctx,circle(...c,20),t,r.y,r.h,!!s[name]);
+  // Seated in their wells: a short contact shadow, not a float.
+  for(const name of ["select","start"]){const r=L[name];rubber(ctx,pill(r.center,60,24),name==="select"&&hostMissing?{...t,rubber:"#a6364c"}:t,r.y,r.h,s[name],true);}
+  printName(ctx,hostMissing?"DISCONNECT":"SELECT",L.select.center[0],L.select.center[1]+30,hostMissing?9:11,t.print,{maxWidth:86}); // DISCONNECT too: its key is red, and red print could not be read on dark and mid-tone finishes
+  for(const name of ["menu","center"]){const r=L[name],c=r.center;rubber(ctx,circle(...c,20),t,r.y,r.h,!!s[name],true);
     if(name==="menu")gear(ctx,c,20,shade(t.print,.25));
     else if(L.mode==="wheel")crosshair(ctx,c,7,shade(t.print,.25),2.4);
     else {const p=new Path2D();p.moveTo(c[0]-11,c[1]);p.lineTo(c[0]-4,c[1]);p.moveTo(c[0]+4,c[1]);p.lineTo(c[0]+11,c[1]);ctx.lineCap="round";stroke(ctx,p,shade(t.print,.25),2.4);fill(ctx,circle(...c,2.2),shade(t.print,.25));}}
@@ -225,7 +230,7 @@ function lcd(ctx,L,t,s,status) {
   const gauges=L.mode==="wheel"?[["STR",s.steer,true],["BRK",s.brake,false],["GAS",s.gas,false]]:[["ROLL",s.roll,true],["PTCH",-s.pitch,true],["THR",s.throttle,false]];
   const signed=gauges.filter(g=>g[2]),plain=gauges.filter(g=>!g[2]),pad=w*.05,rowH=h/(1+signed.length+(plain.length?1:0)),size=Math.max(7/L.scale,rowH*.42);
   ctx.font=`800 ${size*1.1}px Pixel,monospace`;
-  const name=(status.name||"CLASSIC").toUpperCase(),nameW=ctx.measureText(name).width;
+  const name=(status.label||status.name||"CLASSIC").toUpperCase(),nameW=ctx.measureText(name).width;
   lcdLabel(ctx,name,x+pad,y+rowH/2,size*1.1,t.ink,{pixel:true,align:"left",maxWidth:w*.57});
   const tag=L.mode==="flight"&&s.throttle>=.9?"AB":status.tilt?"TILT":"DRAG";
   ctx.font=`400 ${size*.9}px Pixel,monospace`;const tagW=ctx.measureText(tag).width;

@@ -4,12 +4,14 @@ export type AxisID = 'stick.left.x'|'stick.left.y'|'stick.right.x'|'stick.right.
 export interface Motion { gyro?: number[]; accel?: number[]; orientation?: number[]; }
 export interface Notice { code: string; text: string; level: 'info'|'warning'|'error'; }
 export type GameFeedback = 'rumble' | 'sound';
-export interface RemoteView { kind:'remote';id?:string;hand?:'left'|'right';buttons:[{id:'face.south';label:string}]|[{id:'face.south';label:string},{id:'face.east';label:string}];stick:boolean;centre?:{prompt:string};autoCentre?:boolean;notice?:Notice;feedback?:GameFeedback[];[key:string]:unknown; }
+export interface RemoteView { kind:'remote';id?:string;hand?:'left'|'right';buttons:[{id:'face.south';label:string}]|[{id:'face.south';label:string},{id:'face.east';label:string}];stick:boolean;centre?:{prompt:string};autoCentre?:boolean;hold?:'upright'|'point';stickHand?:'same'|'other';aimAt?:[number,number];notice?:Notice;feedback?:GameFeedback[];[key:string]:unknown; }
 export interface GamepadView {kind:'gamepad';id?:string;modes?:Array<'gamepad'|'wheel'|'flight'|'remote'>;motion?:'steering'|'flight'|'remote';notice?:Notice;feedback?:GameFeedback[];[key:string]:unknown;}
 export interface Swing {power:number;speed:number;dir:'forehand'|'backhand'|'overhead'|'underhand';hand:'left'|'right';t:number;}
 export interface Flick {power:number;dir:'forward'|'up'|'down';t:number;}
 export type RemoteEvent = {event:'swing';payload:Swing}|{event:'flick';payload:Flick}|{event:'remote-center';payload:{t:number}};
 export function validateNotice(value:unknown):Notice;
+/** A game's name for one player ("P1 RED"): up to 16 printable ASCII characters. Throws ProtocolError otherwise. */
+export function validatePlayerLabel(value:unknown):string;
 export function validateRemoteView(value:unknown):RemoteView;
 export function validateRemoteEvent(event:'swing',payload:unknown):Swing;
 export function validateRemoteEvent(event:'flick',payload:unknown):Flick;
@@ -27,6 +29,8 @@ export function remoteCentre(pose?:Motion|Quaternion|null,options?:{centred?:boo
 export class RemoteMotion {
  constructor(options?:{hand?:'left'|'right'});autoCentre:boolean;pointer:[number,number];
  setHand(hand:'left'|'right'):void;reset():void;cancel():void;
+ /** After the sensors start again: the next sample is straight ahead, the centred tilt stays. */
+ restart():void;
  center(t?:number):{event:'remote-center';payload:{t:number}};
  sample(sample:RemoteSample):{centre:RemoteCentre&{easing:boolean};pointer:[number,number];motion:{orientation:Quaternion;gyro:Vector3;accel:Vector3};events:RemoteEvent[]}|null;
 }
@@ -36,14 +40,27 @@ export function remoteAngles(input?:ControlState|null):{yaw:number;pitch:number;
 /** Aim at the screen like a light gun (docs/remote.md). Angles in radians: yaw right, pitch up, of the back of the phone. */
 export interface RemotePointing {yaw:number;pitch:number;}
 /** The wall the player faces, one unit away: `yaw` is straight ahead, `right` and `up` the middle of the screen on it, `x` and `y` screen fractions per unit. */
-export interface AimMap {yaw:number;x:number;y:number;right:number;up:number;}
+/** `short`: where the shots were closer together than the least screen size (see aimMap's `least`). */
+/** `sides`: a map from four corner shots measures each half of the screen on its own (screen widths or heights per unit of the wall, either side of the middle). */
+export interface AimMap {yaw:number;x:number;y:number;right:number;up:number;sides?:{left:number;right:number;top:number;bottom:number};short?:{x:boolean;y:boolean};}
+/** The line of the phone that points: its back (held upright) or its top edge (held like a TV remote). */
+/** A line of the phone that can lead: its top or bottom edge, its back or front, its right or left side. */
+export type AimAxis='top'|'bottom'|'back'|'front'|'right'|'left';
 export interface SteadyPointing extends RemotePointing {rawYaw:number;rawPitch:number;yawRate:number;pitchRate:number;}
+/** The four corner targets of a line-up, clockwise from the top left (the default line-up: the middle, then these). */
+export const AIM_CORNERS:readonly [readonly [number,number],readonly [number,number],readonly [number,number],readonly [number,number]];
+/** The quicker line-up's two corner targets: the top left and the bottom right. */
 export const AIM_TARGETS:readonly [readonly [number,number],readonly [number,number]];
-export function remoteAim(input?:ControlState|null):RemotePointing|null;
-export function aimMap(first:RemotePointing|null,second:RemotePointing|null,options?:{targets?:readonly [readonly [number,number],readonly [number,number]]}):AimMap|null;
+export function remoteAim(input?:ControlState|readonly number[]|null,axis?:AimAxis|readonly [number,number,number]):RemotePointing|null;
+export function aimAxis(input?:ControlState|readonly number[]|null):AimAxis|null;
+/** The line of the phone that leads, read from the poses of a line-up's three shots (middle, top left, bottom right). */
+export function aimBarrel(centre?:ControlState|readonly number[]|null,first?:ControlState|readonly number[]|null,second?:ControlState|readonly number[]|null):AimAxis|null;
+export function aimMap(first:RemotePointing|null,second:RemotePointing|null,options?:{targets?:readonly [readonly [number,number],readonly [number,number]];centre?:RemotePointing|null;least?:{width:number;height:number}|null;aspect?:number}):AimMap|null;
+/** The list form: the shots at two corners (AIM_TARGETS) or four (AIM_CORNERS, which needs `centre`). */
+export function aimMap(shots:ReadonlyArray<RemotePointing|null>,options?:{targets?:ReadonlyArray<readonly [number,number]>;centre?:RemotePointing|null;least?:{width:number;height:number}|null;aspect?:number}):AimMap|null;
 export function aimPoint(map:AimMap|null,pointing:RemotePointing|null):[number,number]|null;
 export function aimCentre(map:AimMap|null,pointing:RemotePointing|null):AimMap|null;
-export function steadyAim(previous:SteadyPointing|RemotePointing|null,pointing:RemotePointing|null,dt:number,options?:{calm?:number;quick?:number}):SteadyPointing|null;
+export function steadyAim(previous:SteadyPointing|RemotePointing|null,pointing:RemotePointing|null,dt:number,options?:{calm?:number;quick?:number;sense?:number}):SteadyPointing|null;
 export function remoteSwing(frame:{event:string;payload:unknown}):Swing|null;
 export interface RemotePlayer {
  readonly pointer:[number,number];update(input:ControlState,options?:{motion?:boolean;t?:number}):[number,number];
@@ -59,7 +76,7 @@ declare global {interface Window {controllerPlusOptions?:BrowserControllerOption
 export interface ControlState { axes: number[]; buttons: number[]; motion?: Motion; centre?:RemoteCentre; custom?: Record<string,number>; }
 export interface PhysicalGamepad { index:number;id:string;axes:readonly number[];buttons:ReadonlyArray<{value:number}>; }
 export const VERSION:1;
-export const SDK_VERSION:'0.12.0';
+export const SDK_VERSION:'0.34.4';
 export type AppPlatform = 'ios' | 'android' | 'web' | 'desktop';
 export type Network = 'wifi' | 'cellular' | 'ethernet' | 'other' | 'unknown';
 export interface AppInfo {platform:AppPlatform;version:string;}
@@ -259,3 +276,5 @@ export function validatePattern(pattern:HapticEvent[]):Required<HapticEvent>[];
 export function validateFeedback(request:FeedbackRequest):ValidatedFeedback;
 export function validateCatalog(entries:FeedbackCue[],endpoint:string):ValidatedFeedbackCue[];
 export function inspectFeedbackWav(data:ArrayBuffer|Uint8Array):{channels:number;sampleRate:number;block:number;offset:number;bytes:number;duration:number};
+export { trackPlayers } from "./players.js";
+export type { TrackedPlayer, TrackedPlayers, TrackPlayersOptions, TrackableRoom } from "./players.js";
