@@ -1,5 +1,9 @@
 # Unreleased
 
+## 1.20.1 (2026-12-23)
+
+Your last keyboard choice wins even if you select another layout before the previous one finishes saving.
+
 ## 1.20.0 (2026-12-23)
 
 The desktop app follows your system language on first launch. Open the globe beside Settings to choose among 61 language and region options. The phone keyboard has a separate searchable list of 90 layouts. Switching languages keeps the current pairing and saved profiles.

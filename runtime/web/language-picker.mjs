@@ -188,7 +188,7 @@ export function keyboardPicker(profileLanguage, save, legacy = false) {
   const name = layout => layout.nativeName + (baseNames[layout.id] ? ' · ' + baseNames[layout.id] : '');
   const layoutSearch = value => fold(value).replace(/[()·]+/gu,' ').replace(/\s+/gu,' ').trim();
   system.textContent = tr('Use computer language') + ' · ' + name(LAYOUTS.find(x=>x.id===current));
-  let selected = profileLanguage || 'auto', saving = false;
+  let selected = profileLanguage || 'auto', pending = 0;
   const rows = LAYOUTS.map(layout => {
     const local = languageName(layout.id.split('-')[0],currentTag);
     const duplicate = fold(layout.nativeName).split(' · ')[0] === fold(local);
@@ -213,7 +213,7 @@ export function keyboardPicker(profileLanguage, save, legacy = false) {
     if (legacy) warning.textContent = unsupported
       ? tr('Update the phone app to use {0}.',name(unsupported))
       : tr('Update the phone app') + ' · 1.26.0';
-    system.disabled = saving || needsUpdate(current);
+    system.disabled = needsUpdate(current);
     if (!q) {
       buttons.unshift(new Option(tr('Use phone language'), 'auto'));
       if (selected !== 'auto' && !rows.some(row=>row.id===selected)) {
@@ -233,14 +233,20 @@ export function keyboardPicker(profileLanguage, save, legacy = false) {
     select.size = q ? Math.min(6, Math.max(2, select.options.length)) : 1;
   }
   async function choose(id) {
-    if (saving || needsUpdate(id) || (id !== 'auto' && !rows.some(row => row.id === id))) return;
-    if (id === selected) { search.value = ''; fill(); return; }
-    saving = true;
-    search.disabled = true;
-    select.disabled = true;
-    system.disabled = true;
+    if (needsUpdate(id) || (id !== 'auto' && !rows.some(row => row.id === id))) return;
+    if (!pending && id === selected) { search.value = ''; fill(); return; }
+    // The studio serializes writes for the current profile. Enqueue each
+    // choice now, including a return to the original layout during a save.
+    pending++;
+    box.setAttribute('aria-busy','true');
     try { if (await save({language:id})) selected = id; }
-    finally { saving = false; search.disabled = false; search.value = ''; fill(); }
+    finally {
+      if (--pending === 0) {
+        box.removeAttribute('aria-busy');
+        search.value = '';
+        fill();
+      }
+    }
   }
   select.onchange = () => choose(select.value).catch(()=>{});
   system.onclick = () => choose(current).catch(()=>{});

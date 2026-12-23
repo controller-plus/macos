@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
+import { tr } from '../runtime/web/locale.mjs';
 import { createDeckStore, validateDeck } from '../runtime/decks.mjs';
 import { deckSurface, DECK_ICONS, DECK_COLORS, keyColor } from '../runtime/web/deck-surface.mjs';
 import { ALLOWED_KEYS } from '../runtime/web/preset-model.mjs';
@@ -13,7 +14,7 @@ async function setup({ beforeSave = async () => {}, games = [], integration = ()
   const create = document.createElement;
   document.createElement = tag => { const el = create(tag); if (tag === 'canvas') el.getContext = () => ({ scale() {} }); return el; };
   const source = await fs.readFile(new URL('../runtime/web/deck-editor.mjs', import.meta.url), 'utf8');
-  const context = vm.createContext({ document, navigator: { userAgent: 'Mac' }, structuredClone,
+  const context = vm.createContext({ document, tr, navigator: { userAgent: 'Mac' }, structuredClone,
     ALLOWED_KEYS, DECK_ICONS, DECK_COLORS, keyColor, deckSurface,
     createSurfaceView: () => ({ show() {} }), padTheme: () => ({}), paintKey() {},
     helpButton: () => create('button'), confirmDelete: async () => true,
