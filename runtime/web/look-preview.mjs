@@ -2,9 +2,9 @@ import { mixTheme } from "../sdk/web/look-mix.mjs";
 import { paintBodyGlow, bodyGlowColor, seeThroughBody, BODY_GLOW } from "../sdk/web/body-glow.mjs";
 import { padSilhouette } from "../sdk/web/gamepad-layout.mjs";
 import { hardwareSilhouette, hardwareModules } from "../sdk/web/wheel-flight-paint.mjs";
-import { remoteBodyPath } from "../sdk/web/remote-layout.mjs";
+import { remoteBodyPath, remoteBacking } from "../sdk/web/remote-layout.mjs";
 import { NEUTRAL, BUTTONS } from "../sdk/src/controls.mjs";
-import { padViewport, screenFit, padScreenFit, FACE_IDS, dpadTargets } from "../sdk/web/gamepad-layout.mjs";
+import { padViewport, padScreenFit, FACE_IDS, dpadTargets } from "../sdk/web/gamepad-layout.mjs";
 import { paintShell, paintShoulders, paintControls, paintLCD, paintCaptions, paintEffects, paintBodyDecoration, roundRect, fill, text } from "../sdk/web/gamepad-paint.mjs";
 import { surfaceLayout, gamepadInstruments } from "../sdk/web/surface-layout.mjs";
 import { paintHardwareStatic, paintHardwareDynamic, paintWheelRim } from "../sdk/web/wheel-flight-paint.mjs";
@@ -12,7 +12,7 @@ import { watchPixelFonts } from "../sdk/web/pixel-font.mjs";
 import { previewTheme } from "./look-themes.mjs";
 import { previewLabels, previewPadLayout, previewPadTargets } from "./look-options.mjs";
 
-import { remoteLayout } from "./look-remote-layout.mjs";
+import { previewRemote, remoteFit } from "./look-remote-layout.mjs";
 import { paintFinish, paintRemote, paintPixelBurst } from "./look-art.mjs";
 import { PREVIEW_SOUNDS, previewSamples } from "./look-sounds.mjs";
 
@@ -53,7 +53,7 @@ export function mountLookPreview(host, options = {}) {
   function paintGlow(l, v, dpr) {
     if (options.glow === false) return;
     const remote = mode === "remote", hardware = ["wheel", "flight"].includes(mode);
-    const unit = remote ? remoteLayout(l.width, l.height, { hand: options.hand, buttons: ["2", "two"].includes(String(options.remoteButtons)) ? 2 : 1, stick: options.remoteStick }).scale : 1;
+    const unit = remote ? previewRemote(l.width, l.height, options).scale : 1;
     // A finish's own id names its glow; a custom body colour has the plain one.
     const body = { ...theme, bodyId: theme.bodyId || (colour ? null : skin) }, cut = seeThroughBody(theme);
     // A close-up is a window onto the controller: its glow ends at the window, like the picture.
@@ -102,9 +102,9 @@ export function mountLookPreview(host, options = {}) {
       paintHardwareDynamic(ctx,l,theme,s,status,0,()=>paintWheelRim(ctx,l),names);
     } else if(mode === "remote") {
       paintRemote(ctx,l.width,l.height,theme,{...options,input,labels:names,pressed:pressed||input.buttons[0]>.5,decorate:(c,p,r)=>{
-        c.save();const avoid=box=>{const q=new Path2D();q.rect(0,0,l.width,l.height);q.addPath(roundRect(box.x,box.y,box.width,box.height,8));c.clip(q,"evenodd");};
-        for(const box of [r.header,r.status,r.aim,r.deck])avoid(box);
-        avoid({x:l.width/2-100,y:l.height-29,width:200,height:25});
+        // As on the phone: the screens, the small keys, the thumb pad and the printed name keep a still backing.
+        c.save();const avoid=box=>{const q=new Path2D();q.rect(0,0,l.width,l.height);q.addPath(roundRect(box.x,box.y,box.width,box.height,box.radius));c.clip(q,"evenodd");};
+        for(const box of remoteBacking(r,l.width,l.height,r.hand))avoid(box);
         const body={...l,outline:p};paintFinish(c,body,theme,skin);bodyEffects(c,body,time);c.restore();
       }});
     } else {
@@ -147,7 +147,7 @@ export function mountLookPreview(host, options = {}) {
       targets = l.keys.map(([id, x, y]) => ({ id, label: names[id], center: [x, y] }));
       if (mode === "flight") targets.unshift({ id: "face.south", label: "FIRE", center: [l.fire.x, l.fire.y] });
     } else if (mode === "remote") {
-      const fit = screenFit(w, h); l = { width: fit.size[0], height: fit.size[1] }; v = { scale: fit.scale, x: 0, y: 0 };
+      ({ l, v } = remoteFit(w, h));
       transform(ctx, v, dpr); targets = paintRemote(ctx, l.width, l.height, theme, { ...options, labels: names, pressed });
     } else {
       // As the phone draws it: a squarer (tablet-shaped) box keeps a real pad's proportions, centred.
@@ -160,7 +160,7 @@ export function mountLookPreview(host, options = {}) {
       targets = [...previewPadTargets(l), ...(l.parts || l.hasDpad ? dpadTargets(l) : [])].map(t => ({ ...t, label: names[t.id] || t.id }));
     }
     if(options.framing){
-      const deck=mode==='remote'?remoteLayout(l.width,l.height,{hand:options.hand,buttons:['2','two'].includes(String(options.remoteButtons))?2:1,stick:options.remoteStick}).deck:null;
+      const deck=mode==='remote'?previewRemote(l.width,l.height,options).deck:null;
       const box=options.framing==='triggers'?{x:l.bounds.left,y:Math.min(...l.grips.map(g=>g.peak[1]))-80,w:(l.bounds.right-l.bounds.left)*.42,h:l.lcd[1]+l.lcd[3]/2-Math.min(...l.grips.map(g=>g.peak[1]))+80}
         // A part tile: one side of the pad, the same box for every part so their sizes compare; the
         // shoulder tiles show the left half of the top edge.

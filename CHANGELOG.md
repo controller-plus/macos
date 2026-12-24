@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.21.3 (2026-12-24)
+
+- The Motion remote in the app is now the one on your phone: both screens, the four small keys, the thumb pad and your buttons where you find them. Hold a button or move the stick on the phone to see it there.
+- With two buttons and no stick, the Remote on phones that play in the browser covered the bright edge of its body. The body is now a little wider there. The buttons keep their size.
+
 ## 1.21.2 (2026-12-24)
 
 - In the controller picture, the labels beside the buttons stay in place when the page changes. Before, they jumped for a moment.

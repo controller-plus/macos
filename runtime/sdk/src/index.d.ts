@@ -76,7 +76,7 @@ declare global {interface Window {controllerPlusOptions?:BrowserControllerOption
 export interface ControlState { axes: number[]; buttons: number[]; motion?: Motion; centre?:RemoteCentre; custom?: Record<string,number>; }
 export interface PhysicalGamepad { index:number;id:string;axes:readonly number[];buttons:ReadonlyArray<{value:number}>; }
 export const VERSION:1;
-export const SDK_VERSION:'0.34.4';
+export const SDK_VERSION:'0.37.1';
 export type AppPlatform = 'ios' | 'android' | 'web' | 'desktop';
 export type Network = 'wifi' | 'cellular' | 'ethernet' | 'other' | 'unknown';
 export interface AppInfo {platform:AppPlatform;version:string;}

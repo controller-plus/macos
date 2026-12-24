@@ -1,6 +1,11 @@
 /** The Remote's sculpted body in a width x height box of CSS pixels, as SVG path data: the one
- *  outline its shell, its finish and the glow behind it (body-glow.mjs) are all drawn from. */
-export const remoteOutline = (w, h) => `M44 3H${w-44}Q${w-3} 3 ${w-3} 48V${h*.31}C${w-3} ${h*.43} ${w-29} ${h*.47} ${w-25} ${h*.58}L${w-16} ${h*.84}C${w-12} ${h*.96} ${w-42} ${h-3} ${w-72} ${h-3}H72C42 ${h-3} 12 ${h*.96} 16 ${h*.84}L25 ${h*.58}C29 ${h*.47} 3 ${h*.43} 3 ${h*.31}V48Q3 3 44 3Z`;
+ *  outline its shell, its finish and the glow behind it (body-glow.mjs) are all drawn from. Its
+ *  waist leaves the thumb pad and the screens, 26 pixels from the box, clear of its bright rim;
+ *  sideways the lower corners are tighter, because a screen reaches into one of them. */
+export const remoteOutline = (w, h) => {
+  const corner = w > h * 1.12 ? 50 : 72, bend = corner * 7 / 12;
+  return `M44 3H${w-44}Q${w-3} 3 ${w-3} 48V${h*.31}C${w-3} ${h*.43} ${w-22} ${h*.47} ${w-19} ${h*.58}L${w-12} ${h*.84}C${w-9} ${h*.96} ${w-bend} ${h-3} ${w-corner} ${h-3}H${corner}C${bend} ${h-3} 9 ${h*.96} 12 ${h*.84}L19 ${h*.58}C22 ${h*.47} 3 ${h*.43} 3 ${h*.31}V48Q3 3 44 3Z`;
+};
 export const remoteBodyPath = (w, h) => new Path2D(remoteOutline(w, h));
 
 // Pack the whole raised deck, including collars and a clear 0.3-diameter margin.
@@ -43,10 +48,10 @@ export function remoteLayout(width, height, { hand = "right", buttons = 2, stick
   if (stick && stickHand === "other" && landscape) {
     const keys = remoteLayout(width, height, { hand, buttons, stick: false });
     const WELL = 150, CLEAR = 40, LEAST = 200, deckUnits = keys.deck.width / keys.scale;
-    const s = Math.min(keys.scale, (width - 22 - 14 - 28 - CLEAR - LEAST) / (deckUnits + WELL)), f = s / keys.scale;
+    const s = Math.min(keys.scale, (width - 26 - 14 - 28 - CLEAR - LEAST) / (deckUnits + WELL)), f = s / keys.scale;
     if (Math.min(...Object.values(keys.controls).map(c => c.size * f)) >= 44 && WELL * s >= 100) {
       const r = WELL * s / 2, right = hand === "right", deckWidth = deckUnits * s;
-      const deckX = right ? width - 22 - deckWidth : 22, deckY = Math.min(12, (height - keys.deck.height * f) / 2);
+      const deckX = right ? width - 26 - deckWidth : 26, deckY = Math.min(12, (height - keys.deck.height * f) / 2);
       const controls = Object.fromEntries(Object.entries(keys.controls).map(([id, c]) => [id, { x: deckX + (c.x - keys.deck.x) * f, y: deckY + (c.y - keys.deck.y) * f, size: c.size * f, rim: c.rim * f }]));
       controls.stick = { x: right ? 28 + r : width - 28 - r, y: 24 + r, size: 2 * r, rim: 0 };
       const from = right ? 28 + 2 * r + CLEAR : deckX + deckWidth + 14, to = right ? deckX - 14 : width - 28 - 2 * r - CLEAR;
@@ -96,13 +101,13 @@ export function remoteLayout(width, height, { hand = "right", buttons = 2, stick
       ...(stick && buttons === 2 ? [pack(86,93,true,"short"),pack(70,106,true,"narrow")] : []),
       ...(stick ? [pack(136,32), pack(140,24)] : []),
     ];
-    const fit = candidate => Math.min(portraitScale, (width - railWidth - 48) / candidate.width, (height - 64) / candidate.height);
+    const fit = candidate => Math.min(portraitScale, (width - railWidth - 58) / candidate.width, (height - 64) / candidate.height);
     packed = candidates.find(candidate => fit(candidate) >= portraitScale - .001)
       ?? candidates.reduce((best, candidate) => fit(candidate) > fit(best) ? candidate : best);
     scale = fit(packed);
     railX = hand === "right" ? 26 : width - 26 - railWidth;
-    const areaLeft = hand === "right" ? railX + railWidth + 6 : 22;
-    const areaRight = hand === "right" ? width - 22 : railX - 6;
+    const areaLeft = hand === "right" ? railX + railWidth + 6 : 26;
+    const areaRight = hand === "right" ? width - 26 : railX - 6;
     // A trigger's deck sits at the top and against the end the hand holds; the others in the middle.
     deckX = trigger ? (hand === "right" ? areaRight - packed.width * scale : areaLeft) : (areaLeft + areaRight - packed.width * scale) / 2;
     deckY = trigger ? Math.min(12, (height - packed.height * scale) / 2) : (height - packed.height * scale) / 2;
@@ -144,7 +149,9 @@ export function remoteLayout(width, height, { hand = "right", buttons = 2, stick
     const availableTop = aimTop + aimHeight + 14;
     // A trigger's deck sits low and against the side of the hand; the others high and in the middle.
     deckY = availableTop + Math.max(0, availableBottom - availableTop - packed.height * scale) * (trigger ? .8 : .22);
-    deckX = trigger ? (sign === 1 ? width - 22 - packed.width * scale : 22) : (width - packed.width * scale) / 2 + sign * Math.min(8, width * .015);
+    // A little toward the hand that holds the phone, as far as the pad keeps the screens' own margin.
+    const side = (width - packed.width * scale) / 2;
+    deckX = trigger ? (sign === 1 ? width - 26 - packed.width * scale : 26) : side + sign * Math.min(8, width * .015, Math.max(0, side - 26));
   }
   const controls = Object.fromEntries(packed.controls.map(c => [c.id, {
     x: deckX + (sign === 1 ? c.x - packed.left : packed.width - (c.x - packed.left)) * scale,
@@ -158,4 +165,22 @@ export function remoteLayout(width, height, { hand = "right", buttons = 2, stick
     keys: { x: keyX, y: keysTop, width: keyWidth, height: 44 },
     aim: { x: railX, y: aimTop, width: railWidth, height: aimHeight },
     deck: { x: deckX, y: deckY, width: packed.width * scale, height: packed.height * scale, radius: 60 * scale } };
+}
+
+/** CENTER, VIEW, MOTION and MENU, where the page shows them inside a layout's `keys`: one row, the other
+ *  way round for the left hand, or two by two beside a stick in the corner. */
+export function remoteSmallKeys({ keys }, hand = "right") {
+  const columns = keys.columns || 4, gap = columns === 2 ? 8 : 6, width = (keys.width - gap * (columns - 1)) / columns;
+  return Object.fromEntries(["center", "view", "motion", "menu"].map((id, i) => {
+    const at = columns === 4 && hand === "left" ? 3 - i : i;
+    return [id, { x: keys.x + at % columns * (width + gap), y: keys.y + Math.floor(at / columns) * (44 + gap), width, height: 44 }];
+  }));
+}
+
+/** Where a finish leaves the body plain, each part in its own shape: under the screens, the small keys, the thumb
+ *  pad and the printed name. */
+export function remoteBacking(l, width, height, hand = "right") {
+  const middle = l.landscape ? l.deck.x + l.deck.width / 2 : width / 2;
+  return [{ ...l.header, radius: 14 }, { ...l.aim, radius: 14 }, l.deck, ...Object.values(remoteSmallKeys(l, hand)).map(k => ({ ...k, radius: 22 })),
+    { x: middle - 52, y: height - 26, width: 104, height: 18, radius: 9 }];
 }

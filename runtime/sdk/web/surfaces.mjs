@@ -56,6 +56,8 @@ export function turnDegrees(g, level, offset = 0) { return (angleDiff(Math.atan2
 function storedCentre() {
   try { const v = Number(localStorage.getItem(CENTRE_KEY)); return Number.isFinite(v) && Math.abs(v) < Math.PI ? v : 0; } catch { return 0; }
 }
+// How a phone settles into a wheel or a flight stick (degrees, milliseconds; still is the cosine of 6 degrees).
+const ARRIVE = { turn: 35, low: 12, high: 68, usual: 40, still: Math.cos(Math.PI / 30), restMs: 300, waitMs: 2500 };
 const DETENT_IN = 0.015, DETENT_OUT = 0.06, LOCK_IN = 0.995, LOCK_OUT = 0.94;
 
 
@@ -71,7 +73,7 @@ export function padTilt(g, rotation, options = {}) {
   if (!usableGravity(g)) return 0;
   return steering(turnDegrees(g,levelAngle(rotation),storedCentre()),options.half,options.zone);
 }
-export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = () => {}, mode = "wheel", theme = null, animation = false, labels = () => CLASSIC_LABELS, onChange = () => {}, onMotion: onMotionState = () => {}, onDraw = () => {}, onMenu = null, onDisconnect = () => {}, insets = () => ({ left: 0, right: 0, bottom: 0 }) }) {
+export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = () => {}, mode = "wheel", theme = null, animation = false, labels = () => CLASSIC_LABELS, onChange = () => {}, onMotion: onMotionState = () => {}, onMotionChoice = () => {}, onDraw = () => {}, onMenu = null, onDisconnect = () => {}, insets = () => ({ left: 0, right: 0, bottom: 0 }) }) {
   const screenCtx = canvas.getContext("2d"), events = new AbortController();
   let t = theme || padTheme("classic");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -94,6 +96,22 @@ export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = 
   // and from LEVEL.
   let tilt = false, gravity = null, centre = storedCentre(), roll0 = 0, pitchBase = null, accelSign = 0, fusedAt = -Infinity;
   let dragSteer = 0, dragFlight = [0, 0];
+  // Tilt that came along from another controller starts while the phone is still on its way from the
+  // old hold to this one. So the wheel stays straight until the phone is held about level, and the
+  // flight stick also waits for a short rest, because climbing and diving count from there.
+  let arriving = null;
+  function arrived(g, turnDeg, faceUp) {
+    if (Math.abs(turnDeg) > ARRIVE.turn) { arriving = {}; return false; }
+    if (s.mode === "wheel") { arriving = null; return true; }
+    const now = performance.now(), size = Math.hypot(g.x, g.y, g.z), n = [g.x / size, g.y / size, g.z / size], up = (faceUp * 180) / Math.PI;
+    arriving.since ??= now;
+    if (!arriving.rest || n[0] * arriving.rest[0] + n[1] * arriving.rest[1] + n[2] * arriving.rest[2] < ARRIVE.still) { arriving.rest = n; arriving.restAt = now; }
+    if (up > ARRIVE.low && up < ARRIVE.high && now - arriving.restAt >= ARRIVE.restMs) pitchBase = faceUp;
+    else if (now - arriving.since >= ARRIVE.waitMs) pitchBase = (ARRIVE.usual * Math.PI) / 180;
+    else return false;
+    arriving = null;
+    return true;
+  }
   let flash = "", flashUntil = 0;
   let receiving=false,sampleTimer=0,motionPermission=typeof globalThis.DeviceMotionEvent?.requestPermission==="function"||typeof globalThis.DeviceOrientationEvent?.requestPermission==="function"?"needs-permission":null,lastMotion="";
   const available=()=>globalThis.isSecureContext!==false&&!!(globalThis.DeviceMotionEvent||globalThis.DeviceOrientationEvent);
@@ -182,6 +200,12 @@ export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = 
     const time = (Number.isFinite(stamp) && stamp > 0 ? stamp : performance.now()) / 1000;
     const turnDeg = turnDegrees(g, levelPlane(), s.mode === "wheel" ? centre : roll0);
     const faceUp = Math.atan2(-g.z, Math.hypot(g.x, g.y));
+    if (arriving) {
+      if (!arrived(g, turnDeg, faceUp)) { s.steer = s.roll = s.pitch = 0; emit(inputTime({timeStamp:stamp})); return; }
+      resetFilters();
+      flash = "TILT ON";
+      flashUntil = performance.now() + 900;
+    }
     if (pitchBase === null) pitchBase = faceUp;
     const pitchDeg = ((faceUp - pitchBase) * 180) / Math.PI;
     const smooth = (filter, v) => (raw || feel.smoothing ? filter.filter(v, time) : v);
@@ -209,6 +233,7 @@ export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = 
   }
   /** CENTER / LEVEL: the current hold becomes straight and level (held level, it clears). */
   function calibrate() {
+    arriving = null;
     steerFilter.reset();
     rollFilter.reset();
     pitchFilter.reset();
@@ -235,7 +260,8 @@ export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = 
       if (typeof globalThis.DeviceMotionEvent?.requestPermission === "function" && (await DeviceMotionEvent.requestPermission()) !== "granted") throw new Error("denied");
       if (typeof globalThis.DeviceOrientationEvent?.requestPermission === "function" && (await DeviceOrientationEvent.requestPermission())!=="granted")throw new Error("denied");
       motionPermission=null;
-      tilt = true;
+      tilt = true; arriving = null;
+      onMotionChoice(true);
       flash = "TILT ON";
       flashUntil = performance.now() + 900;
     } catch {
@@ -246,8 +272,15 @@ export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = 
     }
     receiving=false;reportMotion();
   }
+  /** Motion is already allowed on this page and in use: tilt starts here without another tap. */
+  function keepTilt() {
+    if (tilt || !available()) return;
+    motionPermission = null; tilt = true; receiving = false; arriving = {};
+    reportMotion();
+  }
   function disableTilt() {
-    tilt = false; gravity=null;resetFilters();
+    onMotionChoice(false);
+    tilt = false; arriving = null; gravity=null;resetFilters();
     receiving=false;clearTimeout(sampleTimer);reportMotion();
     s.steer = s.roll = s.pitch = 0;
     flash = "DRAG TO STEER";
@@ -469,6 +502,7 @@ export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = 
     setMode(next) {
       s.throttle=0; s.start=s.select=s.fire=s.center=s.menu=false;
       dragSteer=0; pitchBase=null; roll0=0; gravity=null; receiving=false; resetFilters();
+      arriving = tilt ? {} : null; // a game changed the controller in the player's hands
       s.mode = next;
       s.keys.clear();
       touches.clear();
@@ -485,6 +519,7 @@ export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = 
     resend() { emit(); },
     calibrate,
     enableTilt,
+    keepTilt,
     disableTilt,
     destroy() { clearTimeout(sampleTimer);events.abort(); partCache.clear(); staticCanvas=rimCanvas=glow=null; alive = false; cancelAnimationFrame(raf); removeEventListener("deviceorientation", onOrientation); removeEventListener("devicemotion", onMotion); },
     get motion(){return motion();},

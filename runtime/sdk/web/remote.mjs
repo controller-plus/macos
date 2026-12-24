@@ -1,5 +1,5 @@
 import { paintPlastic, paintFinish, paintEffects, roundRect } from "./gamepad-paint.mjs";
-import { remoteLayout, remoteOutline, remoteBodyPath } from "./remote-layout.mjs";
+import { remoteLayout, remoteOutline, remoteBodyPath, remoteBacking } from "./remote-layout.mjs";
 import { paintBodyGlow, bodyGlowColor, bodyGlowDensity, seeThroughBody, BODY_GLOW } from "./body-glow.mjs";
 import { createMotionGlass } from "./remote-motion-glass.mjs";
 import { createCentreHold } from "./remote-centre-feedback.mjs";
@@ -11,7 +11,9 @@ import { inputTime } from "./input-time.mjs";
 import { SHAPE_OF, shapeSVG, spokenLabel } from "./face-shapes.mjs";
 import { validateInstruments } from "../src/protocol.mjs";
 
-export function createRemote({ element, read, onChange, onEvent, onMotion, onStatus, onMenu, onDetails, onMotionHelp, onPress = () => {}, onCentre = () => {}, onDisconnect = () => {}, demonstration = false, labelSet = () => "standard" }) {
+// The room is over for this phone, unlike a game that is away for a moment.
+const ENDED = { J2: "REMOVED FROM GAME", J4: "GAME CLOSED" };
+export function createRemote({ element, read, onChange, onEvent, onMotion, onMotionChoice = () => {}, onStatus, onMenu, onDetails, onMotionHelp, onPress = () => {}, onCentre = () => {}, onDisconnect = () => {}, demonstration = false, labelSet = () => "standard" }) {
   const detector = new RemoteMotion(), state = NEUTRAL(), abort = new AbortController();
   let paused = true, enabled = false, receiving = false, pose = null, watchdog = null, view = null, touches = new Map(), flashTimer, lastReport = "", sampling = "off";
   // Chrome's orientation sensor while it delivers (startSensor, below), and when it last did.
@@ -89,14 +91,14 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onSta
   function paintLook(now=performance.now()) {
     cancelAnimationFrame(lookFrame);lookFrame=0;
     if(!lookTheme||!lookGeometry)return;
-    const {w,h,l,path}=lookGeometry,t=lookTheme,moving=lookAnimation&&!reduced.matches&&t.fx!=='none',ctx=lookCanvas.getContext('2d');
+    const {w,h,l,hand,path}=lookGeometry,t=lookTheme,moving=lookAnimation&&!reduced.matches&&t.fx!=='none',ctx=lookCanvas.getContext('2d');
     // A still body is drawn at the screen's own density, up to 3x; one redrawn every frame at 2x.
     const dpr=Math.min(devicePixelRatio||1,moving?2:3);
     lookCanvas.width=Math.round(w*dpr);lookCanvas.height=Math.round(h*dpr);ctx.scale(dpr,dpr);ctx.save();ctx.clip(path);
     const gradient=ctx.createLinearGradient(0,0,w*.85,h);gradient.addColorStop(0,t.top);gradient.addColorStop(1,t.bottom);ctx.fillStyle=gradient;ctx.fill(path);
     ctx.strokeStyle=t.rim;ctx.lineWidth=5;ctx.stroke(path);
     // The LCD, motion glass, thumb deck and printed brand keep a stable backing.
-    for(const r of [l.header,l.keys,l.aim,l.deck,{x:0,y:h-28,width:w,height:28}]){const mask=new Path2D();mask.rect(0,0,w,h);mask.addPath(roundRect(r.x-2,r.y-2,r.width+4,r.height+4,8));ctx.clip(mask,'evenodd');}
+    for(const r of remoteBacking(l,w,h,hand)){const mask=new Path2D();mask.rect(0,0,w,h);mask.addPath(roundRect(r.x,r.y,r.width,r.height,r.radius));ctx.clip(mask,'evenodd');}
     const body={width:w,height:h,outline:path};paintFinish(ctx,body,t,t.bodyId||'classic');if(lookAnimation&&!reduced.matches)paintEffects(ctx,body,t,t.bodyId||'classic',now);ctx.restore();
     if(visible&&!document.hidden&&lookAnimation&&!reduced.matches&&t.fx!=='none')lookFrame=requestAnimationFrame(paintLook);
   }
@@ -142,7 +144,7 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onSta
       const d = remoteOutline(w, h);
       shell.innerHTML = `<defs><linearGradient id="remote-plastic" x2=".85" y2="1"><stop stop-color="#e3e0d8"/><stop offset=".48" stop-color="#cac6bd"/><stop offset="1" stop-color="#aaa69e"/></linearGradient><linearGradient id="remote-edge" x2=".5" y2="1"><stop stop-color="#eeeae1"/><stop offset=".48" stop-color="#aaa59e"/><stop offset="1" stop-color="#79757a"/></linearGradient></defs><path class="remote-outline" d="${d}" fill="url(#remote-plastic)" stroke="url(#remote-edge)" stroke-width="6"/><path d="${d}" fill="none" stroke="#fff" stroke-opacity=".24" stroke-width="1" transform="translate(4 4) scale(${(w-8)/w} ${(h-8)/h})"/>`;
     }
-    lookGeometry={w,h,l,path:remoteBodyPath(w,h)};paintLook();
+    lookGeometry={w,h,l,hand:c.hand,path:remoteBodyPath(w,h)};paintLook();
     const put = (e, r) => Object.assign(e.style, { left: r.x + "px", top: r.y + "px", width: r.width + "px", height: r.height + "px" });
     put(header, l.header);
     put(keys, l.keys);
@@ -237,7 +239,7 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onSta
     // remain available on MENU's connection screen.
     const ping = routeParts.slice(1).find(part => /^(?:<\s*)?\d+(?:\.\d+)?\s*ms$/i.test(part));
     // In a room whose game is gone, the screen names the red key; with no room, the way to one.
-    routeName.textContent = leaves ? "GAME NOT RESPONDING" : noGame ? "NO GAME CONNECTED" : routeParts[0].toUpperCase();
+    routeName.textContent = status.ended ? ENDED[status.ended] || "NOT CONNECTED" : leaves ? "GAME NOT RESPONDING" : noGame ? "NO GAME CONNECTED" : routeParts[0].toUpperCase();
     routePing.textContent = !noGame && ping ? " · " + ping.toUpperCase() : "";
     notice.textContent = leaves ? "DISCONNECT TO LEAVE" : noGame ? "MENU → SCAN QR" : code ? `${code} · MENU FOR DETAILS` : shortNotice || centrePrompt || (hasNotice && status.hint ? "MENU → DETAILS" : "");
     notice.hidden = false; notice.style.visibility = notice.textContent ? "visible" : "hidden";
@@ -272,15 +274,16 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onSta
     detector.raw = null; detector.cancel(); detector.pointer = [0,0]; detector.lastT = null; detector.armed = false; detector.calmSince = null;
     paintCentre(); emit(); report();
   }
-  async function toggleMotion({ retry = false, enabled: requested } = {}) {
-    if (requested === false || requested !== true && enabled && receiving) { enabled = false; permission = "off"; stopSensor(); clearTimeout(watchdog); loseSamples(); sampling = "off"; report(); return; }
+  // allowed: motion is already in use on this page, so it starts without asking again.
+  async function toggleMotion({ retry = false, enabled: requested, allowed = false } = {}) {
+    if (requested === false || requested !== true && enabled && receiving) { onMotionChoice(false); enabled = false; permission = "off"; stopSensor(); clearTimeout(watchdog); loseSamples(); sampling = "off"; report(); return; }
     if (!available()) { enabled = false; stopSensor(); receiving = false; pose = null; delete state.motion; emit(); return report(); }
-    if (permission === "denied" && !retry) return onMotionHelp?.();
+    if (permission === "denied" && !retry && !allowed) return onMotionHelp?.();
     try {
       // Start both requests in this user gesture, before awaiting either result (Safari).
-      const results = await Promise.all([globalThis.DeviceOrientationEvent, globalThis.DeviceMotionEvent].map(api => typeof api?.requestPermission === "function" ? api.requestPermission() : "granted"));
+      const results = allowed ? [] : await Promise.all([globalThis.DeviceOrientationEvent, globalThis.DeviceMotionEvent].map(api => typeof api?.requestPermission === "function" ? api.requestPermission() : "granted"));
       if (results.some(result => result !== "granted")) throw new Error("denied");
-      enabled = true; permission = "off"; receiving = false; sampling = "starting"; pose = null; detector.reset(); startSensor();
+      onMotionChoice(true); enabled = true; permission = "off"; receiving = false; sampling = "starting"; pose = null; detector.reset(); startSensor();
       clearTimeout(watchdog); watchdog = setTimeout(loseSamples, 1200);
     } catch { enabled = false; stopSensor(); permission = "denied"; sampling = "off"; pose = null; delete state.motion; }
     report();

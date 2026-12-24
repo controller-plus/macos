@@ -40,8 +40,8 @@ test('every preview shape has the contract\'s glow on the studio\'s dark backgro
       // The flight stick's LINK, AB and STALL lamps sit just under the hood's top edge, and a lit
       // lamp's own light (a 9-point blur) reaches past that edge onto the screen.
       if (config.mode === 'flight') for (let i = 0; i < 3; i++) { const p = new Path2D(); p.rect(l.W / 2 - 117 + i * 82 - 12, l.hood.y + 6 - 12, 70 + 24, 18 + 24); ignore.push(p); }
-      if (config.mode === 'remote') { const r = local.remoteLayout(l.width, l.height, {hand: 'right', buttons: 2, stick: true}); for (const box of [r.header, r.status, r.aim, r.deck].filter(Boolean)) { const p = new Path2D(); p.rect(box.x, box.y, box.width, box.height); ignore.push(p); } }
-      const unit = k * (config.mode === 'remote' ? local.remoteLayout(l.width, l.height, {hand: 'right', buttons: 2, stick: true}).scale : 1);
+      if (config.mode === 'remote') { const r = local.previewRemote(l.width, l.height, config); for (const box of [r.header, r.keys, r.aim, r.deck]) { const p = new Path2D(); p.rect(box.x, box.y, box.width, box.height); ignore.push(p); } }
+      const unit = k * (config.mode === 'remote' ? local.previewRemote(l.width, l.height, config).scale : 1);
       // The studio's Remote strokes its 5-unit rim on the outline, so half of the rim lies outside
       // it, over the glow: the falloff is judged clear of the rim.
       const edge = config.mode === 'remote' ? Math.ceil(2.5 * k) + 2 : 2;

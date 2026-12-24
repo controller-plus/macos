@@ -4,7 +4,7 @@
 //
 //   import { createRoom } from "https://controller.plus/sdk/src/relay-host.mjs";
 //   const room = await createRoom({ game: { id: "space-race", name: "Space Race" } });
-//   document.querySelector("#qr").innerHTML = room.qrSVG;   // players scan this
+//   document.querySelector("img#qr").src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(room.qrSVG);
 //   room.on("join", ({ playerId, name, resumed }) => resumed ? resumeShip(playerId) : addShip(playerId, name));
 //   room.on("input", ({ playerId, input }) => steer(playerId, input.axes[0], input.buttons[0]));
 //   room.on("disconnect", ({ playerId }) => pauseShip(playerId));
@@ -727,7 +727,7 @@ export class RelayRoom {
       this.#connection(playerId, { route: "relay", pingMs: null });
     }
   }
-  #left({ playerId, reservedUntil, reason }) {
+  #left({ playerId, reservedUntil, reason }, notifyPeer = false) {
     const p = this.players.get(playerId);
     if (!this.#present(playerId, p) && this.#seatState(p) !== "removal-pending") return;
     return this.#finish(() => {
@@ -735,7 +735,7 @@ export class RelayRoom {
         this.#seatStates.set(p, "removal-pending");
         this.#forgetPlayer(playerId);
       }
-      this.#dropLink(playerId, false);
+      this.#dropLink(playerId, notifyPeer);
       if (this.closed || this.players.get(playerId) !== p) return;
       this.tracks.get(playerId)?.set(NEUTRAL());
       if (!p.connected) return;
@@ -923,9 +923,9 @@ export class RelayRoom {
       if (!this.#present(playerId, player)) return;
       if (player.source === "gamepad") return this.#dropPad(playerId, "removed");
       if (player.source !== "phone") return;
-      this.#seatStates.set(player, "removal-pending");
-      this.#forgetPlayer(playerId);
-      this.#dropLink(playerId, true);
+      // Stop local control now. The roster still owns the final removed event.
+      // The same transition handles a relay notice so leave cannot fire twice.
+      this.#left({ playerId, reason: "removed" }, true);
       if (!this.closed && this.players.get(playerId) === player && this.#seatState(player) === "removal-pending") this.removalUpdates.update(playerId);
     }));
   }

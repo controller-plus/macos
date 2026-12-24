@@ -4,7 +4,7 @@ export interface TrackedPlayer {
   readonly id: string;
   name: string;
   source: "phone" | "gamepad" | string;
-  /** False while the phone is away; its seat is kept until `reservedUntil`. */
+  /** False while the phone is away or awaiting removal. Keep the seat until the removed event. */
   connected: boolean;
   /** The newest input; neutral whenever the phone is away. */
   input: ControlState;

@@ -4,6 +4,11 @@ import { CENTRE_CUES, centreCue } from "./remote-centre-feedback.mjs";
 
 const COLORS = ["#8e201c", "#125127", "#20448b"], AXES = ["X", "Y", "Z"], WINDOW = 4000;
 const GRID = { class: "remote-motion-grid", fill: "none", stroke: "var(--remote-ink,#203323)", "stroke-opacity": .14, "stroke-width": 1, "vector-effect": "non-scaling-stroke" };
+/** X, Y and Z on a look's glass: lighter on a dark glass, and in its ink where a colour would not show. */
+export const axisColors = t => {
+  const dark = luminance(t.lcd) < .2;
+  return t.mixed || dark ? (dark ? ["#ffaca6", "#b5ffd0", "#afd5ff"] : ["#6b0b08", "#063410", "#0b245a"]).map(c => contrast(c, t.lcd) >= 4.5 ? c : t.ink) : COLORS;
+};
 const RANGES = { gyro: [90, 180, 360, 720, 1440, 2880, 5760], accel: [.5, 1, 2, 5, 10, 20, 50, 100] };
 const dot = (a, b) => a.reduce((sum, v, i) => sum + v * b[i], 0);
 // Shared orthographic basis. Screen Y is down; world Z is up. Apply the
@@ -216,7 +221,7 @@ export function createMotionGlass(element) {
   return {
     setTheme(t) {
       element.style.setProperty('--remote-ink',t.ink);element.style.setProperty('--remote-glass',t.lcd);
-      const colors=t.mixed||luminance(t.lcd)<.2?(luminance(t.lcd)<.2?['#ffaca6','#b5ffd0','#afd5ff']:['#6b0b08','#063410','#0b245a']).map(c=>contrast(c,t.lcd)>=4.5?c:t.ink):COLORS;
+      const colors=axisColors(t);
       axisLines.forEach((axis,i)=>{axis.line.setAttribute('stroke',colors[i]);axis.leader.setAttribute('stroke',colors[i]);axis.tip.setAttribute('fill',colors[i]);axis.label.setAttribute('fill',colors[i]);axis.label.setAttribute('stroke',t.lcd);traces[i].setAttribute('stroke',colors[i]);values[i].style.color=colors[i];});
     },
     setCentre,

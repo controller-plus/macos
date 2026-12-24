@@ -40,7 +40,7 @@ html.playing-remote .top,html.playing-remote #status-card,html.playing-remote #s
 .remote-keys .remote-small:active { translate:0 2px;box-shadow:inset 0 1px #ffffff3b,0 1px #2d2932,0 0 0 3px #a49e9c; }
 .remote-aim { position:absolute;min-height:44px;border:7px solid #49464e;border-radius:14px;background:repeating-linear-gradient(0deg,#0000 0 2px,#20332305 2px 3px),linear-gradient(#ffffff0a,#ffffff00 40%),#b8c6a2;color:#203323;box-shadow:inset 0 2px 5px #26301e22,0 2px #eee9df,0 -2px #8d898a;touch-action:none;overflow:hidden; }
 .remote-aim[data-touch="true"] { cursor:crosshair; }
-.remote-dot { position:absolute;z-index:1;width:24px;height:24px;border:1px solid #203323;background:linear-gradient(#203323,#203323) center/12px 1px no-repeat,linear-gradient(#203323,#203323) center/1px 12px no-repeat;transform:translate(-50%,-50%);left:50%;top:50%;pointer-events:none; }
+.remote-dot { position:absolute;z-index:1;width:24px;height:24px;--line:var(--remote-ink,#203323);border:1px solid var(--line);background:linear-gradient(var(--line),var(--line)) center/12px 1px no-repeat,linear-gradient(var(--line),var(--line)) center/1px 12px no-repeat;transform:translate(-50%,-50%);left:50%;top:50%;pointer-events:none; }
 .remote-motion-title,.remote-motion-page,.remote-motion-footer,.remote-motion-values,.remote-motion-off,.remote-motion-range,.remote-motion-duration,.remote-motion-zero { font:400 10px/1.4 Pixel,monospace;pointer-events:none; }
 .remote-motion-title { position:absolute;left:7px;top:5px;font-weight:700; }
 .remote-motion-page { position:absolute;right:6px;top:5px; }
@@ -195,7 +195,6 @@ html.playing-remote .panel-route,html.playing-remote #copy-note { font-size:10px
 /* The glow behind the body lies under every other layer; remote.mjs sizes it to the room the screen has. */
 .remote-glow{position:absolute;pointer-events:none;z-index:-3}
 
-.remote-dot{border-color:var(--remote-ink,#203323)}
 
 .remote-menu-shell{position:relative;isolation:isolate}.remote-menu-art{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1}.remote-menu-glow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1}.remote-menu-row[aria-pressed=true]{background:var(--menu-ink,#203323);color:var(--menu-glass,#b8c6a2)}
 

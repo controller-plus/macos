@@ -3,7 +3,7 @@
 export async function heldFeedbackMatrix({desktop=false,capture=false}={}){
  const paint=await import('/sdk/web/gamepad-paint.mjs'),layout=await import('/sdk/web/gamepad-layout.mjs'),hardware=await import('/sdk/web/wheel-flight-paint.mjs');
  const {FINISHES}=await import('/sdk/web/finish-catalogue.mjs'),{NEUTRAL,STANDARD_LABELS}=await import('/sdk/src/controls.mjs'),{surfaceLayout,gamepadInstruments}=await import('/sdk/web/surface-layout.mjs');
- const preview=desktop?await import('/web/look-preview.mjs'):null,remote=desktop?await import('/web/look-remote-layout.mjs'):null;
+ const preview=desktop?await import('/web/look-preview.mjs'):null,remote=desktop?await import('/sdk/web/remote-layout.mjs'):null;
  const {circle,pill,roundRect,bodyPath}=paint;
  const variants=[{name:'classic',layout:'classic'},{name:'two-sticks',layout:'full',complete:true},{name:'stacked',layout:'full',complete:true,triggers:'stacked',triggerStyle:'stacked'},
   {name:'one-stick',layout:'stick',analog:true},{name:'two-buttons',layout:'two',twoButtons:true},
@@ -15,8 +15,8 @@ export async function heldFeedbackMatrix({desktop=false,capture=false}={}){
   const out=[],add=(id,path,cut=null)=>out.push({id,path,cut});
   if(mode==='remote'){
    const r=remote.remoteLayout(l.width,l.height,{hand:config.hand,buttons:2,stick:true});
-   for(const [name,c]of Object.entries(r.controls))add(name==='stick'?'stick.left':name==='a'?'face.south':'face.east',circle(c.x,c.y,c.size*(name==='stick'?.34:.5)));
-   for(const [i,name]of ['center','menu'].entries()){const x=config.hand==='left'?r.header.x:r.header.x+r.header.width-60,y=r.header.y+i*(r.header.height+12)/2,h=(r.header.height-12)/2;add(name,roundRect(x,y,60,h,12));}return out;
+   for(const [name,c]of Object.entries(r.controls))add(name==='stick'?'stick.left':name==='a'?'face.south':'face.east',circle(c.x,c.y,c.size*(name==='stick'?.31:.5)));
+   const keys=remote.remoteSmallKeys(r,config.hand);for(const name of ['center','menu']){const k=keys[name];add(name,roundRect(k.x,k.y,k.width,k.height,k.height/2));}return out;
   }
   if(['wheel','flight'].includes(mode)){
    for(const [id,x,y,r]of l.keys)add(id,circle(x,y,r));if(mode==='wheel')for(const i of [0,1]){

@@ -2,7 +2,7 @@ import { NEUTRAL } from "./controls.mjs";
 
 export const VERSION = 1;
 /** This SDK's version; the browser controller reports it as its app version. */
-export const SDK_VERSION = "0.34.4";
+export const SDK_VERSION = "0.37.1";
 /**
  * Controller app versions. A phone says which app and version it is in its hello
  * (`app: { platform, version }`); a game can require a minimum (`requires: { controller }`).

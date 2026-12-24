@@ -1,3 +1,4 @@
+import { pairingStatus, pairingText } from "./pairing-language.mjs";
 import { SDK_VERSION, validateNotice } from "../src/protocol.mjs";
 import { bindLCDScroll } from "./lcd-scroll.mjs";
 import { LCD_PAGE_MS } from "./lcd-text.mjs";
@@ -73,6 +74,10 @@ export function statusForError(code) {
 }
 export function statusForClose(code, reason = "") {
   if (reason === "Removed") return "J2";
+  // The game said goodbye and took its room along. Any other 4003 is a code that no longer works.
+  if (code === 4003 && reason === "Session ended") return "J4";
+  // Not heard for a while, the seat still waits (relays before 24 December 2026): the page reconnects.
+  if (code === 4003 && reason === "Connection timed out") return null;
   return ({4001:"J6",4005:"J6",4003:"S3",4004:"J4",1009:"V1"})[code] || null;
 }
 /** Defense in depth for user-supplied names/notices. Logs never receive raw frames/URLs. */
@@ -105,6 +110,19 @@ export class ConnectionDetails {
   }
 }
 
+let touchedAt = -Infinity, watchingTouches = false;
+/** A tap ends in a click of its own. When the tap already changed the screen, that click comes a few
+ * frames later on a busy phone and lands on whatever the new screen shows under the finger. Returns a
+ * function to call as the new screen appears: a click whose touch began before that is then dropped.
+ * After a second every click counts again, so a click without a touch (a screen reader) is never locked out. */
+export function dropLateClicks(element) {
+  if (!watchingTouches) { watchingTouches = true; document.addEventListener("pointerdown", () => { touchedAt = performance.now(); }, true); }
+  let openedAt = -Infinity;
+  element.addEventListener("click", event => {
+    if (event.isTrusted && event.detail && touchedAt < openedAt && performance.now() - openedAt < 1000) { event.preventDefault(); event.stopPropagation(); }
+  }, true);
+  return () => { openedAt = performance.now(); };
+}
 export function createStatusUI({ getContext, getPicture, onStatus, onPress = () => {}, onPause = () => {}, onDisconnect = () => {}, canRetry = () => false, onRetry = () => {} }) {
   const details = new ConnectionDetails(), $ = id => document.getElementById(id);
   // The page's own support address. controller.plus's copy of the controller (the one every hosted
@@ -159,9 +177,9 @@ export function createStatusUI({ getContext, getPicture, onStatus, onPress = () 
     const disconnect = !!host || ["S3","J2","J3","J4","J5","J6","J7","V1","N5","D6","C1"].includes(network?.code);
     const motionExit = disconnect && !remote;
     $("status-motion").hidden = !remote && !motionExit && (!current || !["M1", "M2", "M4", "M5"].includes(current.code));
-    $("status-motion").textContent = motionExit ? "DISCONNECT" : remote ? "MOTION" : current?.code === "M4" ? "Motion off" : "Enable motion";
+    $("status-motion").textContent = motionExit ? pairingText("DISCONNECT", "DESCONECTAR") : remote ? "MOTION" : current?.code === "M4" ? "Motion off" : "Enable motion";
     $("status-motion").classList.toggle("status-disconnect", motionExit);
-    $("status-motion").setAttribute("aria-label", motionExit ? "Disconnect" : remote ? "Toggle motion" : current?.code === "M4" ? "Turn motion off" : "Enable motion");
+    $("status-motion").setAttribute("aria-label", motionExit ? pairingText("Disconnect", "Desconectar") : remote ? "Toggle motion" : current?.code === "M4" ? "Turn motion off" : "Enable motion");
     document.documentElement.style.setProperty("--status-bottom", current ? $("status-card").getBoundingClientRect().bottom + "px" : "0px");
     if (!keepStatusScroll) statusScroll.reset();
     onStatus?.(current);
@@ -169,7 +187,8 @@ export function createStatusUI({ getContext, getPicture, onStatus, onPress = () 
   };
   function show(code, extra = "", channel = "network") {
     const base = code ? STATUS_CODES[code] : null;
-    const entry = base && getContext().computer ? computerStatus(code, base) : base;
+    const computer = base && getContext().computer;
+    const entry = pairingStatus(code, computer ? computerStatus(code, base) : base, computer);
     const action = entry && channel === "motion" && remote ? entry[1].replace("Enable motion", "MOTION") : entry?.[1];
     const value = entry ? { code, text: entry[0] + (extra ? " " + extra : ""), action, level: ["N1", "N2", "J2", "J3", "J4", "S3", "V3"].includes(code) ? "error" : "warning" } : null;
     if (channel === "motion") motion = value;
@@ -294,15 +313,10 @@ export function createStatusUI({ getContext, getPicture, onStatus, onPress = () 
     requestAnimationFrame(() => { if (mode === "report") sizeReport(); panelScroll.update(); readDOMMessage(); });
   }
   // The touch that opens the sheet from a menu row (the A key sits under the Done key) must not
-  // also press a key on the sheet, which closed Connection details as it opened: a real click whose
-  // touch began before the sheet opened is the opening key's, and is dropped.
-  let openedAt = -Infinity, touchedAt = -Infinity;
-  document.addEventListener("pointerdown", () => { touchedAt = performance.now(); }, true);
-  $("connection-sheet").addEventListener("click", (event) => {
-    if (event.isTrusted && touchedAt < openedAt && performance.now() - openedAt < 1000) { event.preventDefault(); event.stopPropagation(); }
-  }, true);
+  // also press a key on the sheet, which closed Connection details as it opened.
+  const sheetOpens = dropLateClicks($("connection-sheet"));
   function open(next = "details") {
-    if (!$("connection-sheet").open) openedAt = performance.now();
+    if (!$("connection-sheet").open) sheetOpens();
     onPause();
     $("report-preview").value = "";
     screen(next);

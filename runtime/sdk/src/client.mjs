@@ -340,7 +340,9 @@ export class Session {
         this.#stopPeer(false);
         this.connectionReports.close();
         this.lastState = NEUTRAL();
-        if ([4001,4003,4004,4005,1009].includes(code) || reason === "Removed") { this.reconnect = false; this.finalError = true; }
+        // A relay that heard nothing for a while lets go of the connection, not of the seat: come back for it (4010; older relays say 4003).
+        const silent = code === 4003 && reason === "Connection timed out";
+        if (!silent && [4001,4003,4004,4005,1009].includes(code) || reason === "Removed") { this.reconnect = false; this.finalError = true; }
         this.updateConnection({
           state: [4001,4005].includes(code) ? "moved" : this.closed || !this.established || this.finalError ? "disconnected" : "reconnecting",
           roundTripMs: null,

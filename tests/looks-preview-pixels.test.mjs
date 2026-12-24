@@ -5,7 +5,7 @@ import {studioBrowser,studioPage} from './support/studio-browser.mjs';
 test('desktop painter keeps effects below wheel, flight, Remote and compact controls',{timeout:180000},async t=>{
  const browser=await studioBrowser(t),{page}=await studioPage(t,browser,1200,900);
  const result=await page.evaluate(async()=>{
-  const {mountLookPreview}=await import('/web/look-preview.mjs'),{FINISHES}=await import('/web/look-model.mjs'),{previewTheme}=await import('/web/look-themes.mjs'),{paintFinish}=await import('/sdk/web/gamepad-paint.mjs'),{remoteLayout}=await import('/web/look-remote-layout.mjs');
+  const {mountLookPreview}=await import('/web/look-preview.mjs'),{FINISHES}=await import('/web/look-model.mjs'),{previewTheme}=await import('/web/look-themes.mjs'),{paintFinish}=await import('/sdk/web/gamepad-paint.mjs'),{previewRemote}=await import('/web/look-remote-layout.mjs'),{remoteBacking}=await import('/sdk/web/remote-layout.mjs');
   const {mixTheme,EFFECTS}=await import('/sdk/web/look-mix.mjs');
   const errors=[];let cases=0,samples=0,printedSamples=0,oldFailures=0,bodyChanges=0;
   let textCanvas=null,textMask=null;const originalText=CanvasRenderingContext2D.prototype.fillText,originalClear=CanvasRenderingContext2D.prototype.clearRect;
@@ -21,7 +21,7 @@ test('desktop painter keeps effects below wheel, flight, Remote and compact cont
    }
    const {l,v,dpr}=pair[0].g,points=pair[0].g.targets.map(t=>[t.id,...t.center]);
    if(config.mode==='gamepad') {points.push(['lcd',l.lcd[0]+20,l.lcd[1]+20],['bezel',l.lcd[0]+5,l.lcd[1]+l.lcd[3]/2],['dish',...l.face]);if(l.hasDpad)points.push(['dpad-recess',l.dpad[0]+l.recess*.85,l.dpad[1]]);for(const c of [l.leftStick,l.rightStick].filter(Boolean))points.push(['well',c[0]+l.well*.9,c[1]]);}
-   else if(config.mode==='remote'){const r=remoteLayout(l.width,l.height,{hand:config.hand,buttons:2,stick:true});for(const name of ['header','status','aim','deck']){const b=r[name];points.push([name,b.x+b.width/2,b.y+b.height/2]);}points.push(['brand',l.width/2,l.height-17]);}
+   else if(config.mode==='remote'){for(const [n,b]of remoteBacking(previewRemote(l.width,l.height,config),l.width,l.height,config.hand).entries())points.push([['header','aim','deck','center','view','motion','menu','brand'][n],b.x+b.width/2,b.y+b.height/2]);}
    else {points.push(['lcd',l.glass.x+16,l.glass.y+16]);for(const name of ['select','start','menu','center'])points.push([name,...l[name].center]);if(config.mode==='wheel'){for(const name of ['gas','brake']){const r=l[name];points.push([name,r.x+r.w/2,r.y+r.h/2]);}points.push(['rim',l.cx,l.cy-l.R+10],['hub',l.cx,l.cy]);}else{points.push(['lever',l.lever.x+l.lever.w/2,l.lever.y+l.lever.h],['attitude',l.cx,l.cy]);}}
    const off=pair[0].canvas.getContext('2d'),on=pair[1].canvas.getContext('2d');
    for(const [id,x,y]of points){const px=Math.round((v.x+x*v.scale)*dpr),py=Math.round((v.y+y*v.scale)*dpr);if(px<1||py<1||px>=pair[0].canvas.width-1||py>=pair[0].canvas.height-1)continue;const a=off.getImageData(px-1,py-1,3,3).data,b=on.getImageData(px-1,py-1,3,3).data;samples++;if(a.some((v,i)=>v!==b[i]))errors.push({finish,config,held,id});}

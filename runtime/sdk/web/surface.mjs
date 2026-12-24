@@ -346,11 +346,11 @@ export function createSurfaceView({ element, skin = "classic", theme: suppliedTh
         const touches = [...pointers.values()].filter((p) => p.kind === "pad").map((p) => p.at);
         if (touches.length) paintTrackpadTouches(lctx, rect, touches, pad.dragging ? "#ffc94a" : "#9fd0ff");
       } else if (node.type === "keyboard") {
-        const { keys: list } = boardKeys(node, rect);
+        const { keys: list } = boardKeys(node, rect), held = [...pointers.values()].filter((p) => p.kind === "board" && p.node.path === node.path);
         for (const { key, rect: r } of list) {
           if (key.kind === "gap") continue;
-          const look = boardLabel(key, node);
-          paintKey(lctx, { ...look, disabled: suspended || !node.enabled }, r, theme, { shape: "square", pressed: pressedIds.has(node.path + "/" + keyId(key)) });
+          const look = boardLabel(key, node), now = { kind: "board", key, rect: r };
+          paintKey(lctx, { ...look, disabled: suspended || !node.enabled }, r, theme, { shape: "square", pressed: held.some((p) => p.id === node.path + "/" + keyId(key) || sameLetterKey(p, now)) });
         }
       }
     }
