@@ -158,6 +158,18 @@ test("new codes and removed phones renew the relay link as well", async (t) => {
   assert.equal(app.seats.has(seat.id), false);
 });
 
+test("a phone removed while it is away loses its seat in the relay room too", async (t) => {
+  const { app, room, owner } = await setup(t);
+  room.ready();
+  room.on.join("ABCDEF:p1", "Here"); room.on.join("ABCDEF:p2", "Locked phone");
+  const seat = seatOf(app, "ABCDEF:p2");
+  room.on.leave("ABCDEF:p2", { reservedUntil: Date.now() + 300000 });
+  assert.equal(seat.ws, null);
+  assert.equal((await owner({ action: "remove", playerId: seat.id })).status, 200);
+  assert.deepEqual(room.calls.filter((c) => c[0] === "remove").map((c) => c[1]), ["ABCDEF:p2"]);
+  assert.equal(app.seats.has(seat.id), false);
+});
+
 test("a full computer turns further remote phones away", async (t) => {
   const { app, room } = await setup(t);
   room.ready();

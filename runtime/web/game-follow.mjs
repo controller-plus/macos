@@ -17,11 +17,12 @@ const memory = new Map();
 const stateOf = id => { if (!memory.has(id)) memory.set(id, {open: false, shelf: null, search: '', counting: 0, timer: null}); return memory.get(id); };
 export const chooserOpen = id => !!memory.get(id)?.open;
 
-// The computer's apps and Steam games, and their pictures, kept between redraws.
+// The computer's apps and Steam games, and their pictures, kept between redraws. An answer that
+// failed is not kept: the next time the chooser opens, the computer is asked again.
 let apps = null, steam = null;
 const pictures = new Map();
-function loadApps(request) { return apps ? Promise.resolve(apps) : (loadApps.pending ||= request('/api/apps').then(r => r.json()).then(list => (apps = Array.isArray(list) ? list : [])).catch(() => (apps = []))); }
-function loadSteam(request) { return steam ? Promise.resolve(steam) : (loadSteam.pending ||= request('/api/steam/library').then(r => r.json()).then(list => (steam = Array.isArray(list) ? list : [])).catch(() => (steam = []))); }
+function loadApps(request) { return apps ? Promise.resolve(apps) : (loadApps.pending ||= request('/api/apps').then(r => r.json()).then(list => (apps = Array.isArray(list) ? list : [])).catch(() => []).finally(() => { loadApps.pending = null; })); }
+function loadSteam(request) { return steam ? Promise.resolve(steam) : (loadSteam.pending ||= request('/api/steam/library').then(r => r.json()).then(list => (steam = Array.isArray(list) ? list : [])).catch(() => []).finally(() => { loadSteam.pending = null; })); }
 function picture(request, url) { if (!pictures.has(url)) pictures.set(url, request(url).then(r => r.blob()).then(b => URL.createObjectURL(b)).catch(() => null)); return pictures.get(url); }
 
 /** A game's picture: its Steam art, its app's icon, or its first letter on a key. */
@@ -136,9 +137,10 @@ export function gameChooser({p, profile, games, request, link, unlink, profileNa
     b.addEventListener('click', () => (on ? unlink(l) : link(t.steam ? {source: 'steam', steam: t.steam} : {source: 'app', app: t.value})).catch(report));
     return b;
   }
+  let asked = false;
   function show() {
     s.search = search.value;
-    const q = s.search.trim().toLowerCase(), looking = !steam || !apps;
+    const q = s.search.trim().toLowerCase(), looking = !asked && (!steam || !apps);
     const steamTiles = (steam || []).map(g => ({name: g.name, steam: g.appId})), appTiles = (apps || []).map(a => ({name: a.name, value: a.value}));
     if (!s.shelf && steam && apps) { s.shelf = steamTiles.length ? 'steam' : 'apps'; shelfChips(); }
     const shown = q ? [...steamTiles, ...appTiles].filter(t => t.name.toLowerCase().includes(q)) : s.shelf === 'apps' ? appTiles : steamTiles;
@@ -149,7 +151,7 @@ export function gameChooser({p, profile, games, request, link, unlink, profileNa
   }
   search.addEventListener('input', show);
   shelfChips(); show();
-  if (!steam || !apps) Promise.all([loadSteam(request), loadApps(request)]).then(() => { if (box.isConnected) { shelfChips(); show(); } });
+  if (!steam || !apps) Promise.all([loadSteam(request), loadApps(request)]).then(() => { asked = true; s.shelf ||= steam?.length ? 'steam' : 'apps'; if (box.isConnected) { shelfChips(); show(); } });
   return box;
 }
 

@@ -177,8 +177,12 @@ function modeBar(p){const bar=el('div',{className:'mode-bar roles',role:'radiogr
  return bar;
 }
 const sharedReviewed=new Set(),sharedPending=new Map();
+// The question on screen while an edit waits for its answer. Every action after it waits too, so it is never
+// lost: a page drawn again for the same phone and profile keeps it, and going anywhere else answers Cancel.
+let sharedAsk=null;
+function keepAsking(p,profile,editor){if(!sharedAsk)return;if(p&&editor&&sharedAsk.phone===p.id&&sharedAsk.profile===profile?.id)editor.append(sharedAsk.note);else sharedAsk.done(false);}
 function usersOf(profile,p){return allPhones().filter(q=>q.id!==p.id && modeOf(q)===profile.mode && profileOf(q)?.id===profile.id).map(q=>q.name);}
-async function beforeEdit(profile,p){const users=usersOf(profile,p);if(!users.length||profile.builtin||sharedReviewed.has(profile.id))return true;if(sharedPending.has(profile.id))return sharedPending.get(profile.id);const host=document.querySelector('.inspector');const pending=new Promise(resolve=>{const note=el('div',{className:'shared-edit-notice',role:'status'},el('span',{textContent:tr('Also on {0}. Apply this change to their phones too?',users.join(', '))}));const done=ok=>{if(ok)sharedReviewed.add(profile.id);note.remove();resolve(ok);};note.append(button(tr('Edit for everyone'),()=>done(true),'btn primary'),button(tr('Cancel'),()=>done(false)));host.append(note);note.scrollIntoView({block:'nearest'});});sharedPending.set(profile.id,pending);try{return await pending;}finally{sharedPending.delete(profile.id);}}
+async function beforeEdit(profile,p){const users=usersOf(profile,p);if(!users.length||profile.builtin||sharedReviewed.has(profile.id))return true;if(sharedPending.has(profile.id))return sharedPending.get(profile.id);const host=document.querySelector('.inspector');const pending=new Promise(resolve=>{const note=el('div',{className:'shared-edit-notice',role:'status'},el('span',{textContent:tr('Also on {0}. Apply this change to their phones too?',users.join(', '))}));const done=ok=>{if(sharedAsk?.note===note)sharedAsk=null;if(ok)sharedReviewed.add(profile.id);note.remove();resolve(ok);};note.append(button(tr('Edit for everyone'),()=>done(true),'btn primary'),button(tr('Cancel'),()=>done(false)));sharedAsk={phone:p.id,profile:profile.id,note,done};host.append(note);note.scrollIntoView({block:'nearest'});});sharedPending.set(profile.id,pending);try{return await pending;}finally{sharedPending.delete(profile.id);}}
 let stopLook,surfaceMonitorTimer;
 function offer(p,message,source){const line=document.querySelector('.pro-offer');if(!line)return;line.replaceChildren(el('span',{textContent:message||tr('Get Pro in the phone app.')}));line.hidden=false;if(p.canOpenPro)line.append(button(tr('Open Pro on ')+p.name,safely(()=>action({action:'open-pro',playerId:p.id,...(source?{source}:{})}))));}
 function dismissFirstMinute(p){
@@ -223,7 +227,7 @@ function showGame(){
  $('play-now').hidden=!playNow;
  if(!playNow){gameView?.destroy();gameView=null;return;}
  $('stage-empty').hidden=true;$('stage-phone').hidden=true;
- teardown();stageKey='';
+ keepAsking();teardown();stageKey='';
  emptyPreview?.();emptyPreview=null;
  gameView??=mountPlayNow($('play-now'),{close:safely(()=>action({action:'play-now-close'})),restart:safely(()=>action({action:'play-now-restart',playerId:rows.find(p=>p.connected&&p.approved)?.id}))});
  gameView.update(playNow);
@@ -242,7 +246,7 @@ function reveal(section){
 function renderStage(){
  if(playNow){showGame();return;}showGame();
  const p=allPhones().find(q=>q.id===selected);$('stage-empty').hidden=!!p;$('stage-phone').hidden=!p;$('input-test').hidden=true;
- if(!p){teardown();stageKey='';emptyPreview??=mountLookPreview(document.querySelector('.empty-controller'),{finish:'classic',layout:'classic',interactive:false,effects:false,name:'PLAYER 1',route:tr('READY TO PLAY')});return;}
+ if(!p){keepAsking();teardown();stageKey='';emptyPreview??=mountLookPreview(document.querySelector('.empty-controller'),{finish:'classic',layout:'classic',interactive:false,effects:false,name:'PLAYER 1',route:tr('READY TO PLAY')});return;}
  emptyPreview?.();emptyPreview=null;
  if(p.studioProfileId&&!catalog().some(q=>q.id===p.studioProfileId&&q.mode===modeOf(p)))return;
  const mode=modeOf(p),profile=profileOf(p),lcdText=()=>modeName(mode).toUpperCase()+' · '+profileLabel(profile).toLocaleUpperCase(document.documentElement.lang);
@@ -262,7 +266,7 @@ function renderStage(){
  // of a second at most.
  if(stageKey&&catalogRevision<roomRevision&&!stageOverdue){stageTimer??=setTimeout(()=>{stageTimer=null;stageOverdue=true;renderStage();},250);return;}
  clearTimeout(stageTimer);stageTimer=null;stageOverdue=false;stageKey=key;
- const stage=$('stage-phone'),active=document.activeElement,focused=active?.dataset.focusKey,selection=typeof active?.selectionStart==='number'?[active.selectionStart,active.selectionEnd,active.selectionDirection]:null;
+ const stage=$('stage-phone'),active=document.activeElement,focused=active?.dataset.focusKey,selection=typeof active?.selectionStart==='number'?[active.selectionStart,active.selectionEnd,active.selectionDirection]:null,written=active?.value;
  // The page keeps its place when a phone report or a save redraws it.
  if(stage.dataset.phone)pageScroll.set(stage.dataset.phone,scroller()?.scrollTop||0);
  teardown();
@@ -305,6 +309,7 @@ function renderStage(){
  const inputRow=mode==='gamepad'?inputModeRow(p,profile):null;
  const page=el('div',{className:'page'},header,notices,inputRow,what,picture,chooser,...(mode==='deck'?[editor,look]:[look,editor]),settings);
  stage.replaceChildren(page,side);
+ keepAsking(p,profile,editor);
  renderCodes(p);
  if(!profile)return;
  let savedId=profile.id;
@@ -362,7 +367,7 @@ function renderStage(){
  const problem=notices.childElementCount?p.inputProblem?.code||'notice':'',top=pageScroll.get(p.id);
  if(problem&&problem!==shownProblem.get(p.id))scroller().scrollTop=0;else if(top)scroller().scrollTop=top;
  shownProblem.set(p.id,problem);
- if(focused){const next=[...stage.querySelectorAll('[data-focus-key]')].find(n=>n.dataset.focusKey===focused);next?.focus({preventScroll:true});if(next&&selection&&typeof next.setSelectionRange==='function')next.setSelectionRange(...selection);}
+ if(focused){const next=[...stage.querySelectorAll('[data-focus-key]')].find(n=>n.dataset.focusKey===focused);next?.focus({preventScroll:true});if(next&&selection&&typeof next.setSelectionRange==='function')next.setSelectionRange(...(next.value===written?selection:[next.value.length,next.value.length]));}
 }
 // A phone's codes at the end of its connection line, as chips that never add a line (the page
 // must not move when a code comes or goes). Each names its words; a click opens Connection details.

@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.21.4 (2026-12-24)
+
+The studio keeps what you type and does what you asked:
+
+- Names, websites and text keep every letter, also when you pause while typing. Before, a website typed slowly could be saved scrambled.
+- Adding an app or a recorded shortcut to a key with several steps adds one more step. Before, it replaced all of them.
+- **Not listed? Switch to it** takes the app you switch to. Before, the countdown ended and nothing was added.
+- The question whether your other phones get a change too stays until you answer it. Before, it could disappear, and the studio stopped taking changes.
+- A key you drag to the right, or to the last place, lands where you drop it.
+- Glass keys can go back to bright ones.
+- The lists of apps and Steam games load again after a failed try.
+
+A phone that you remove while it is asleep or out of reach stays removed. Before, it could come back with its old place.
+
 ## 1.21.3 (2026-12-24)
 
 - The Motion remote in the app is now the one on your phone: both screens, the four small keys, the thumb pad and your buttons where you find them. Hold a button or move the stick on the phone to see it there.

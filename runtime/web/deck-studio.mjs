@@ -60,7 +60,7 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
   if (!pageOpen(d.pages[state.page])) state.page = 0;
   if (state.key && !page().keys.some(k => k.id === state.key)) { state.key = null; state.gesture = 'action'; }
   const events = new AbortController(), fieldTimers = new Map();
-  let dead = false, pressed = '', pressTimer = 0, effectFrame = 0, lastEffect = 0, drag = null;
+  let dead = false, drawing = false, pressed = '', pressTimer = 0, effectFrame = 0, lastEffect = 0, drag = null;
   const theme = mixLook ? mixTheme(mixLook) : previewTheme(finish, colour, lcdColour);
   const shelfEntries = catalog(platform);
 
@@ -76,21 +76,43 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
   // the latest saved deck, in order (desktop.mjs, edit-queue.mjs).
   // A save rebuilds the stage, and this editor with it (desktop.mjs): set what the next editor
   // shows (in `state`) before saving, and do nothing in this one after the save.
+  // The page may be drawn again while a question is open or while text waits to be saved. The edit
+  // still counts: only what it changed goes to the latest deck.
   async function edit(fn, {redraw = true} = {}) {
-    if (!await beforeEdit() || dead) return false;
+    if (!await beforeEdit()) return false;
     const before = structuredClone(d);
     fn(d);
-    if (redraw) { draw(); renderEditor(); }
+    if (redraw && !dead) { draw(); renderEditor(); }
     await save(structuredClone(d), before).catch(() => {});
     return !dead;
   }
-  // Typing saves after a short pause, not every letter.
-  function typed(input, commit) {
-    const flush = () => { clearTimeout(fieldTimers.get(input)?.timer); fieldTimers.delete(input); commit(input.value); };
-    input.addEventListener('input', e => { if (e.isComposing) return; clearTimeout(fieldTimers.get(input)?.timer); fieldTimers.set(input, {flush, timer: setTimeout(flush, 260)}); });
+  // Typing saves after a short pause, not every letter. The words as written stay in the field when
+  // the page is drawn again (`state.writing`), until the field is left: a saved name is trimmed and
+  // a website gets its https://, and neither may change under the hands of someone still writing.
+  function typed(input, id, commit) {
+    const place = JSON.stringify([id, page().id, state.key, state.gesture]), mine = () => state.writing?.input === input;
+    const stop = field => { clearTimeout(fieldTimers.get(field)); fieldTimers.delete(field); };
+    const save = () => { stop(input); if (mine()) state.writing.waiting = false; commit(input.value); };
+    const wait = () => { stop(input); fieldTimers.set(input, setTimeout(save, 260)); };
+    input.dataset.focusKey = id;
+    if (state.writing?.place === place) {
+      stop(state.writing.input);
+      input.value = state.writing.text; state.writing = {...state.writing, input, save};
+      if (state.writing.waiting) wait();
+    }
+    input.addEventListener('input', e => { if (e.isComposing) return; state.writing = {place, text: input.value, waiting: true, input, save}; wait(); });
     input.addEventListener('compositionend', () => input.dispatchEvent(new Event('input')));
-    input.addEventListener('change', flush);
+    // Taken off the page by a redraw, a field is not left; nor when only the window loses the keyboard.
+    const away = () => document.activeElement === input && !document.hasFocus();
+    input.addEventListener('change', () => { if (dead || drawing) return; if (mine() && !away()) state.writing = null; save(); });
+    input.addEventListener('blur', () => { if (dead || drawing || !mine() || away()) return; const {waiting} = state.writing; state.writing = null; if (waiting) save(); });
     return input;
+  }
+  // The page goes. If it is drawn again, its new field goes on with the words at once (typed);
+  // without one (another phone or another control) they are saved from here.
+  function keepWriting() {
+    const writing = state.writing;
+    if (writing) queueMicrotask(() => { if (state.writing !== writing) return; state.writing = null; if (writing.waiting) writing.save(); });
   }
   function needPro(text) {
     state.pro = text;
@@ -245,8 +267,9 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
   function renderEditor() {
     if (dead) return;
     const active = document.activeElement, focused = state.focus || (inspector.contains(active) ? active?.dataset.focusKey : null);
+    const caret = !state.focus && focused && typeof active.selectionStart === 'number' ? [active.value, active.selectionStart, active.selectionEnd, active.selectionDirection] : null;
     state.focus = null;
-    inspector.replaceChildren();
+    drawing = true; inspector.replaceChildren(); drawing = false;
     const box = el('div', {className: 'deck-editor'});
     // Choosing an app for a new page is about that page, not the one shown.
     if (state.panel?.kind !== 'new-page') box.append(pageBar());
@@ -258,7 +281,9 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
       box.append(shelf(k));
     }
     inspector.append(box);
-    if (focused) [...inspector.querySelectorAll('[data-focus-key]')].find(n => n.dataset.focusKey === focused)?.focus({preventScroll: true});
+    const next = focused && [...inspector.querySelectorAll('[data-focus-key]')].find(n => n.dataset.focusKey === focused);
+    next?.focus({preventScroll: true});
+    if (next && caret && next.value === caret[0]) next.setSelectionRange?.(...caret.slice(1));
   }
   function proNote() {
     const note = el('div', {className: 'deck-pro-note', role: 'status'}, el('span', {className: 'pro-tag', textContent: 'PRO'}), el('span', {textContent: state.pro}));
@@ -272,8 +297,8 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
   function pageBar() {
     const p = page(), apps = appsOf(p), first = state.page === 0;
     const bar = el('div', {className: 'deck-page-bar'});
-    const name = typed(el('input', {value: p.name, maxLength: 24, className: 'lcd-input', ariaLabel: tr('Page name')}), v => { const value = v.trim().slice(0, 24); if (value && value !== p.name) edit(x => { x.pages[state.page].name = value; }, {redraw: false}).then(live => { if (live) { renderPages(); draw(); } }); });
-    name.dataset.focusKey = 'deck-page-name'; name.dataset.helpOption = 'page-name';
+    const name = typed(el('input', {value: p.name, maxLength: 24, className: 'lcd-input', ariaLabel: tr('Page name')}), 'deck-page-name', v => { const value = v.trim().slice(0, 24); if (value && value !== p.name) edit(x => { const target = x.pages.find(q => q.id === p.id); if (target) target.name = value; }, {redraw: false}).then(live => { if (live) { renderPages(); draw(); } }); });
+    name.dataset.helpOption = 'page-name';
     bar.append(el('label', {className: 'inspector-field page-name-field'}, el('span', {textContent: tr('Page')}), name));
     const follow = el('div', {className: 'page-follow'});
     if (apps.length) {
@@ -324,32 +349,34 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
 
   // The selected key: as it looks on the phone, its name, colour, icon, what each gesture does.
   function keyCard(k) {
-    const card = el('section', {className: 'deck-keycard'});
+    const card = el('section', {className: 'deck-keycard'}), here = page().id, slot = state.gesture;
+    // The key these fields write to, wherever the studio is when the words are saved.
+    const written = x => x.pages.find(q => q.id === here)?.keys.find(y => y.id === k.id);
     card.setAttribute('aria-label', tr('Selected key'));
     const preview = el('canvas', {className: 'key-preview', width: 240, height: 240});
     paintTile(preview, k, 120);
     const fields = el('div', {className: 'keycard-fields'});
-    const name = typed(el('input', {value: k.label, maxLength: 14, className: 'lcd-input', ariaLabel: tr('Key name'), placeholder: tr('No name')}), v => {
+    const name = typed(el('input', {value: k.label, maxLength: 14, className: 'lcd-input', ariaLabel: tr('Key name'), placeholder: tr('No name')}), 'deck-key-name', v => {
       const value = short(v.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, ''));
-      if (value !== k.label) edit(x => { const target = x.pages[state.page].keys.find(y => y.id === k.id); if (target) target.label = value; }, {redraw: false}).then(live => { if (live) { draw(); paintTile(preview, key() || k, 120); } });
+      if (value !== k.label) edit(x => { const target = written(x); if (target) target.label = value; }, {redraw: false}).then(live => { if (live) { draw(); paintTile(preview, key() || k, 120); } });
     });
-    name.dataset.focusKey = 'deck-key-name'; name.dataset.helpOption = 'key-name';
+    name.dataset.helpOption = 'key-name';
     const does = el('p', {className: 'key-does', textContent: doesText(k.action, platform, d)});
     fields.append(el('div', {className: 'keycard-top'}, el('label', {className: 'inspector-field key-name-field'}, el('span', {textContent: tr('Name')}), name), does));
     // Text to type, or a website: written here, saved as you type.
     const a = k[state.gesture];
     if (a?.type === 'text') {
-      const box = typed(el('textarea', {value: a.text, maxLength: 1024, className: 'key-text', ariaLabel: tr('Text to type'), placeholder: tr('Write what this key types, such as your email address')}), v => edit(x => { const t = x.pages[state.page].keys.find(y => y.id === k.id); if (!t?.[state.gesture] || t[state.gesture].type !== 'text') return; t[state.gesture].text = v; if (state.gesture === 'action' && (!t.label || t.label === 'Text' || t.label === short(a.text))) t.label = short(v) || tr('Text'); }, {redraw: false}).then(live => { if (live) { draw(); does.textContent = doesText(key()?.[state.gesture], platform, d); } }));
-      box.dataset.focusKey = 'deck-key-text'; box.dataset.helpOption = 'key-text';
+      const box = typed(el('textarea', {value: a.text, maxLength: 1024, className: 'key-text', ariaLabel: tr('Text to type'), placeholder: tr('Write what this key types, such as your email address')}), 'deck-key-text', v => edit(x => { const t = written(x); if (!t?.[slot] || t[slot].type !== 'text') return; t[slot].text = v; if (slot === 'action' && (!t.label || t.label === 'Text' || t.label === short(a.text))) t.label = short(v) || tr('Text'); }, {redraw: false}).then(live => { if (live) { draw(); does.textContent = doesText(key()?.[slot], platform, d); } }));
+      box.dataset.helpOption = 'key-text';
       fields.append(el('label', {className: 'inspector-field key-text-field'}, el('span', {textContent: tr('Types')}), box));
     } else if (a?.type === 'open' && a.target.kind === 'url') {
-      const box = typed(el('input', {value: a.target.value, maxLength: 300, className: 'key-url', ariaLabel: tr('Website address'), placeholder: 'youtube.com/@yourchannel', spellcheck: false}), v => {
+      const box = typed(el('input', {value: a.target.value, maxLength: 300, className: 'key-url', ariaLabel: tr('Website address'), placeholder: 'youtube.com/@yourchannel', spellcheck: false}), 'deck-key-url', v => {
         let value = v.trim(); if (value && !/^[a-z][a-z0-9+.-]*:/i.test(value)) value = 'https://' + value;
         let url = null; try { url = value ? new URL(value) : null; } catch {}
         if (value && (!url || !['http:', 'https:'].includes(url.protocol) || !url.hostname)) { does.textContent = tr('Write a website address, such as youtube.com'); return; }
-        edit(x => { const t = x.pages[state.page].keys.find(y => y.id === k.id), s = t?.[state.gesture]; if (s?.type !== 'open') return; s.target.value = url ? url.href : ''; if (state.gesture === 'action' && url && ['Website', short(a.target.value.replace(/^https?:\/\/(www\.)?/, '').split('/')[0])].includes(t.label)) t.label = short(url.hostname.replace(/^www\./, '')); }, {redraw: false}).then(live => { if (live) { draw(); does.textContent = doesText(key()?.[state.gesture], platform, d); } });
+        edit(x => { const t = written(x), s = t?.[slot]; if (s?.type !== 'open') return; s.target.value = url ? url.href : ''; if (slot === 'action' && url && ['Website', short(a.target.value.replace(/^https?:\/\/(www\.)?/, '').split('/')[0])].includes(t.label)) t.label = short(url.hostname.replace(/^www\./, '')); }, {redraw: false}).then(live => { if (live) { draw(); does.textContent = doesText(key()?.[slot], platform, d); } });
       });
-      box.dataset.focusKey = 'deck-key-url'; box.dataset.helpOption = 'key-website';
+      box.dataset.helpOption = 'key-website';
       fields.append(el('label', {className: 'inspector-field key-url-field'}, el('span', {textContent: tr('Website')}), box));
     } else if (a?.type === 'multi') fields.append(stepsEditor(k, a));
     // Colours and icons: lit LEDs and little keycaps, not lists.
@@ -412,14 +439,14 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
   }
   // Several steps on one key (Pro): the steps in order, each with its wait.
   function stepsEditor(k, a) {
-    const box = el('div', {className: 'key-steps'});
+    const box = el('div', {className: 'key-steps'}), here = page().id, slot = state.gesture;
     box.append(el('p', {className: 'steps-hint', textContent: a.steps.length ? tr('One press runs these in order. Click keys below to add more steps.') : tr('Click keys below to add them as steps. One press runs them in order.')}));
     const list = el('ol', {className: 'step-list'});
     a.steps.forEach((step, i) => {
       const c = el('canvas', {width: 72, height: 72}); paintTile(c, {...stepKey(step.action), id: 'step'}, 36);
       const wait = el('input', {type: 'number', min: 0, max: 10, step: 0.1, value: step.delay / 1000, className: 'step-wait', ariaLabel: tr('Wait before step ') + (i + 1) + ' (seconds)'});
-      wait.dataset.helpOption = 'step-wait'; wait.dataset.focusKey = 'deck-step-wait:' + i;
-      typed(wait, v => edit(x => { const s = x.pages[state.page].keys.find(y => y.id === k.id)?.[state.gesture]?.steps?.[i]; if (s) s.delay = Math.max(0, Math.min(10000, Math.round(Number(v) * 1000) || 0)); }, {redraw: false}));
+      wait.dataset.helpOption = 'step-wait';
+      typed(wait, 'deck-step-wait:' + i, v => edit(x => { const s = x.pages.find(q => q.id === here)?.keys.find(y => y.id === k.id)?.[slot]?.steps?.[i]; if (s) s.delay = Math.max(0, Math.min(10000, Math.round(Number(v) * 1000) || 0)); }, {redraw: false}));
       const remove = el('button', {type: 'button', className: 'step-remove', textContent: '×'}); remove.setAttribute('aria-label', tr('Remove step ') + (i + 1)); remove.dataset.helpOption = 'remove-step';
       remove.addEventListener('click', () => edit(x => { x.pages[state.page].keys.find(y => y.id === k.id)?.[state.gesture]?.steps.splice(i, 1); }));
       list.append(el('li', {className: 'step'}, el('span', {className: 'step-wait-line'}, tr('Wait '), wait, ' s'), c, el('span', {className: 'step-name', textContent: doesText(step.action, platform, d)}), remove));
@@ -544,13 +571,8 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
     if (e.id === 'record') { state.recording ? stopRecording() : startRecording(); return; }
     stopRecording();
     if (e.id === 'app') { state.panel = {kind: 'key-app'}; renderEditor(); return; }
-    // A key of several steps takes what is clicked as its next step.
-    if (k?.[slot]?.type === 'multi') {
-      if (['website', 'text', 'multi'].includes(e.id)) return;
-      const action = structuredClone(e.key.action);
-      if (k[slot].steps.length >= 16) return;
-      return edit(x => { x.pages[state.page].keys.find(y => y.id === k.id)?.[slot]?.steps.push({action, delay: 0}); });
-    }
+    // A key of several steps takes what is clicked as its next step (see place); what is written first has no words yet.
+    if (k?.[slot]?.type === 'multi' && ['website', 'text', 'multi'].includes(e.id)) return;
     const made = e.id === 'website' ? {label: 'Website', icon: 'globe', color: COLORS.web, action: {type: 'open', target: {kind: 'url', value: ''}}}
       : e.id === 'text' ? {label: 'Text', icon: 'chat', color: COLORS.text, action: {type: 'text', text: ''}}
       : e.id === 'multi' ? {label: 'Steps', icon: 'right', color: '#f59e0b', action: {type: 'multi', steps: []}}
@@ -561,6 +583,11 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
   // A picked key: a new key on the page, or the selected key's tap, hold or double tap.
   async function place(made, {select = false} = {}) {
     const k = key(), slot = state.gesture;
+    // A key of several steps takes it as its next step (an app or a pressed shortcut, as any key on the shelf).
+    if (k?.[slot]?.type === 'multi') {
+      if (made.action.type === 'multi') return;
+      return edit(x => { const target = x.pages[state.page].keys.find(y => y.id === k.id)?.[slot]; if (target?.type === 'multi' && target.steps.length < 16) target.steps.push({action: made.action, delay: 0}); });
+    }
     if (k) {
       return edit(x => {
         const t = x.pages[state.page].keys.find(y => y.id === k.id); if (!t) return;
@@ -617,14 +644,20 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
     if (i < 0 || j < 0 || j >= list.length) return;
     edit(x => { const keys = x.pages[state.page].keys, [moved] = keys.splice(i, 1); keys.splice(j, 0, moved); });
   }
-  function moveKeyTo(id, beforeId) {
-    if (!id || id === beforeId) return;
-    edit(x => { const keys = x.pages[state.page].keys, from = keys.findIndex(k => k.id === id); if (from < 0) return; const [moved] = keys.splice(from, 1), to = beforeId ? keys.findIndex(k => k.id === beforeId) : keys.length; keys.splice(to < 0 ? keys.length : to, 0, moved); });
+  // The dragged key takes the place it is dropped on; on the + key it becomes the last one.
+  function moveKeyTo(id, placeId) {
+    if (!id || id === placeId) return;
+    edit(x => {
+      const keys = x.pages[state.page].keys, from = keys.findIndex(k => k.id === id), to = placeId ? keys.findIndex(k => k.id === placeId) : keys.length - 1;
+      if (from < 0 || to < 0) return;
+      const [moved] = keys.splice(from, 1); keys.splice(to, 0, moved);
+    });
   }
 
   // ------------------------------------------------------------------------------------------
   // The computer's apps: to open with a key, to follow with a page, or a new page for one.
-  function loadApps() { return appsList ? Promise.resolve(appsList) : (loadApps.pending ||= request('/api/apps').then(r => r.json()).then(list => (appsList = Array.isArray(list) ? list : [])).catch(() => (appsList = []))); }
+  // An answer that failed is not kept: the next time the list opens, the computer is asked again.
+  function loadApps() { return appsList ? Promise.resolve(appsList) : (loadApps.pending ||= request('/api/apps').then(r => r.json()).then(list => (appsList = Array.isArray(list) ? list : [])).catch(() => []).finally(() => { loadApps.pending = null; })); }
   function iconURL(app) {
     if (!iconURLs.has(app.id)) iconURLs.set(app.id, request(app.icon).then(r => r.blob()).then(b => URL.createObjectURL(b)).catch(() => null));
     return iconURLs.get(app.id);
@@ -642,20 +675,22 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
     const search = el('input', {type: 'search', className: 'shelf-search', placeholder: tr('Find an app'), ariaLabel: tr('Find an app'), value: state.panel.search || '', spellcheck: false});
     search.dataset.focusKey = 'deck-app-search'; search.dataset.helpOption = 'deck-apps-search';
     const grid = el('div', {className: 'app-grid', role: 'list'});
-    const front = el('button', {type: 'button', className: 'chip-btn pick-front', textContent: tr('Not listed? Switch to it')});
+    const front = el('button', {type: 'button', className: 'chip-btn pick-front'});
     front.dataset.helpOption = 'pick-front-app';
-    front.addEventListener('click', () => pickFront(front, kind));
+    front.addEventListener('click', () => pickFront(kind).catch(reportError));
+    frontWords(front);
     box.append(el('div', {className: 'shelf-tools'}, search, kind === 'key-app' ? null : front), grid);
     // "Just a page" is drawn once and never redrawn: the computer's apps arrive a moment after the
     // chooser opens, and redrawing it then would lose a click that had already started on it.
     const blank = kind === 'new-page' ? el('button', {type: 'button', className: 'deck-app blank'}, el('span', {className: 'app-icon blank', textContent: '+'}), el('span', {className: 'app-name', textContent: tr('Just a page')})) : null;
     if (blank) { blank.setAttribute('role', 'listitem'); blank.addEventListener('click', () => addPage(null)); grid.append(blank); }
+    let asked = false;
     const show = () => {
       const q = search.value.trim().toLowerCase(); state.panel.search = search.value;
       while (grid.lastChild && grid.lastChild !== blank) grid.lastChild.remove();
-      if (!appsList) { grid.append(el('p', {className: 'shelf-empty', textContent: tr('Looking for your apps…')})); return; }
-      const list = appsList.filter(a => !q || a.name.toLowerCase().includes(q));
-      if (!list.length) grid.append(el('p', {className: 'shelf-empty', textContent: appsList.length ? tr('No app matches “') + search.value + '”.' : tr('No apps were found on this ') + computer + '.'}));
+      if (!appsList && !asked) { grid.append(el('p', {className: 'shelf-empty', textContent: tr('Looking for your apps…')})); return; }
+      const list = (appsList || []).filter(a => !q || a.name.toLowerCase().includes(q));
+      if (!list.length) grid.append(el('p', {className: 'shelf-empty', textContent: appsList?.length ? tr('No app matches “') + search.value + '”.' : tr('No apps were found on this ') + computer + '.'}));
       for (const app of list.slice(0, 120)) {
         const on = following.has(app.value), b = el('button', {type: 'button', className: 'deck-app' + (on ? ' on' : '')});
         b.setAttribute('role', 'listitem'); b.dataset.app = app.value; b.dataset.focusKey = 'deck-app:' + app.value;
@@ -674,7 +709,7 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
     };
     search.addEventListener('input', show);
     show();
-    if (!appsList) loadApps().then(() => { if (!dead && state.panel) show(); });
+    if (!appsList) loadApps().then(() => { asked = true; if (!dead && state.panel) show(); });
     return box;
   }
   function openAppKey(app) {
@@ -701,18 +736,28 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
   }
   // For an app the list does not have (and on computers whose list names launchers, not apps):
   // a short countdown while the owner switches to it, then the computer says what is in front.
-  async function pickFront(button, kind) {
-    const pageId = page().id;
-    button.disabled = true;
-    for (let s = 3; s > 0; s--) { button.textContent = tr('Switch to the app now… ') + s; await new Promise(r => setTimeout(r, 1000)); if (dead || page().id !== pageId) return; }
+  // Another app in front draws the whole page again, so the countdown is kept with the open list
+  // (`state.panel`): every new page shows it, and the one on screen at the end takes the app.
+  function frontWords(button = inspector.querySelector('.pick-front')) {
+    if (!button) return;
+    const {count, unknown} = state.panel || {};
+    button.disabled = !!count || !!unknown;
+    button.textContent = count ? tr('Switch to the app now… ') + count : unknown ? tr('This ') + computer + tr(' cannot tell which app is in front') : tr('Not listed? Switch to it');
+  }
+  async function pickFront(kind) {
+    const list = state.panel;
+    for (list.count = 3; list.count > 0; list.count--) { state.editor.frontWords(); await new Promise(r => setTimeout(r, 1000)); if (state.panel !== list) return; }
     try {
       const front = await (await request('/api/front-app')).json();
-      if (!front?.supported || !front.id) { button.textContent = tr('This ') + computer + tr(' cannot tell which app is in front'); return; }
-      if (kind === 'new-page') addPage(front.id, front.name);
-      else if (!appsOf(page()).includes(front.id)) toggleFollow(front.id);
-      if (!appsList?.some(a => a.value === front.id)) appsList = [...(appsList || []), {id: 'front-' + uid(), name: front.name || front.id, value: front.id, icon: null}];
-    } catch (error) { reportError(error); }
-    if (!dead && state.panel) renderEditor();
+      if (state.panel !== list) return;
+      if (front?.supported && front.id) state.editor.takeFront(kind, front); else { list.unknown = true; state.editor.frontWords(); }
+    } catch (error) { state.editor.frontWords(); throw error; }
+  }
+  function takeFront(kind, front) {
+    if (appsList && !appsList.some(a => a.value === front.id)) appsList = [...appsList, {id: 'front-' + uid(), name: front.name || front.id, value: front.id, icon: null}];
+    if (kind === 'new-page') addPage(front.id, front.name);
+    else if (!appsOf(page()).includes(front.id)) toggleFollow(front.id);
+    if (state.panel) renderEditor();
   }
 
   // ------------------------------------------------------------------------------------------
@@ -732,16 +777,16 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
   // ------------------------------------------------------------------------------------------
   function animate(now) { effectFrame = 0; if (dead || !moving()) return; if (!document.hidden && now - lastEffect >= 40) { lastEffect = now; draw(true, now); } effectFrame = requestAnimationFrame(animate); }
   reduced.addEventListener('change', () => { if (!effectFrame && moving()) effectFrame = requestAnimationFrame(animate); else if (!moving()) draw(); }, {signal: events.signal});
-  const redraw = () => draw();
-  state.redraw = redraw;
+  const redraw = () => draw(), editor = {frontWords, takeFront};
+  state.redraw = redraw; state.editor = editor;
   renderPages(); draw(); renderEditor();
   if (moving()) effectFrame = requestAnimationFrame(animate);
   if (!appsList) loadApps().then(() => { if (!dead) { renderPages(); if (state.panel || appsOf(page()).length) renderEditor(); } });
   return {
     monitor(frame) {
-      if (frame.page) { const i = d.pages.findIndex(p => p.id === frame.page); if (i >= 0 && i !== state.page && !state.key) { state.page = i; renderPages(); draw(); renderEditor(); } }
+      if (frame.page) { const i = d.pages.findIndex(p => p.id === frame.page); if (i >= 0 && i !== state.page && !state.key && !state.panel) { state.page = i; renderPages(); draw(); renderEditor(); } }
       if (frame.key) { pressed = frame.key; draw(); clearTimeout(pressTimer); pressTimer = setTimeout(() => { pressed = ''; if (!dead) draw(); }, 180); }
     },
-    destroy() { if (state.redraw === redraw) state.redraw = null; dead = true; cancelAnimationFrame(effectFrame); for (const f of [...fieldTimers.values()]) f.flush(); events.abort(); clearTimeout(pressTimer); wrap.remove(); },
+    destroy() { if (state.redraw === redraw) state.redraw = null; dead = true; cancelAnimationFrame(effectFrame); for (const timer of fieldTimers.values()) clearTimeout(timer); fieldTimers.clear(); keepWriting(); events.abort(); clearTimeout(pressTimer); wrap.remove(); },
   };
 }

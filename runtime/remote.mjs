@@ -860,8 +860,9 @@ export function createRemote({
       return false;
     },
     remove(id) {
-      const pid = own(id);
-      if (!pid) return;
+      // Also a seat the relay keeps for a phone that is away.
+      const at = id.indexOf(":"), pid = room && id.slice(0, at) === room.code ? id.slice(at + 1) : null;
+      if (!pid || (!live.has(id) && !room.players.has(pid))) return;
       live.delete(id);
       retireConnection(id);
       paired.delete(id);

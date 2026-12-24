@@ -1617,6 +1617,8 @@ export function createCompanion({
         const author=p||{pairingId:body.pairing,pro:false};
         const imported=body.deck?.version===1&&body.deck.deck?body.deck.deck:body.deck;
         const d={...source,...(imported || {}),id:source.id,name:body.name || source.name};delete d.mode;delete d.builtin;
+        // A deck without a style has Bright keys: the Glass one it replaces does not lend it its own.
+        if(imported&&!imported.style)delete d.style;
         if(copy || source.builtin){delete d.id;d.name=uniqueStudioName(body.name||'My '+source.name,mode);const creator=p?.pairingId||p?.proIdentity||body.pairing;if(creator)d.creator=creator;}else if(source.creator)d.creator=source.creator;else delete d.creator;
         if(reset){const original=starterList().find(d=>d.id===source.base) || starterList()[0];d.pages=original.pages;d.columns=original.columns;d.rows=original.rows;}
         if(author.pro!==true){
@@ -2772,7 +2774,10 @@ export function createCompanion({
             release(p);
             p.kicked = true;
             p.resume = null;
+            const away = !p.ws && p.remoteId;
             p.ws?.close(4003, "Removed");
+            // A phone that is away has no connection to close. Its seat in the relay room goes too, or it would resume into it.
+            if (away) remoteCtl?.remove(away);
             native({ type: "remove", player: p.slot });
             seats.delete(p.id);
             joinToken = token();

@@ -43,6 +43,12 @@ export function mountPhoneLink({request}) {
   footer.append(retry,details);
   panel.append(who,close,line,diagram,caption,steps,footer,note);
   document.body.append(panel);
+  // The panel is made once: after a change of language its fixed words follow.
+  document.addEventListener("controllerplus-languagechange", () => {
+    panel.setAttribute("aria-label",tr("Phone connection")); close.setAttribute("aria-label",tr("Close connection panel"));
+    phone.textContent = tr("Phone"); computer.textContent = tr("Computer");
+    retry.textContent = tr("Retry direct connection"); details.textContent = tr("Details");
+  });
   let key, current, platform, identity, routeKey, hintTimer, requesting, hintSeen = false, cooldown;
   function place() {
     if (panel.hidden || !key) return;
