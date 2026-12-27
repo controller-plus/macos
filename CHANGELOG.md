@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.21.11 (2026-12-27)
+
+A held button on the older JSON connection stays down while the phone keeps sending the same input. Repeated packets refresh the timeout without firing a second press. The safety release still applies when packets stop.
+
 ## 1.21.10 (2026-12-27)
 
 Pressing Jump after a brief stall while still holding Attack now fires only Jump. The browser host restores the continuing buttons first and preserves the recovery flag from a direct host.

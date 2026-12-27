@@ -520,7 +520,11 @@ export class RelayRoom {
       const previous = this.jsonSequences.get(f.playerId);
       if (previous && f.seq < previous.seq) return;
       const repeat = f.seq === previous?.seq;
-      if (repeat && JSON.stringify(track.input) === JSON.stringify(f.input)) return;
+      if (repeat && JSON.stringify(track.input) === JSON.stringify(f.input)) {
+        // Refresh liveness without replaying the input or sampling its old timestamp.
+        track.set(track.input);
+        return;
+      }
       let recovery;
       if (repeat) recovery = f.input;
       else if (previous && track.input !== previous.input && f.seq === previous.seq + 1 &&
