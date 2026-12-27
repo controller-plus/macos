@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.21.8 (2026-12-27)
+
+When you turn off Game sounds, the browser controller stops downloading game sound files. It remembers that choice when you reconnect. Game rumble and button sounds still follow their own settings.
+
 ## 1.21.7 (2026-12-27)
 
 When a gamepad disconnects, the browser controller releases its inputs and uses the next connected gamepad. A disconnected pad can no longer keep a button pressed or a stick tilted.

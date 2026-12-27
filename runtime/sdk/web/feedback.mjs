@@ -172,6 +172,8 @@ export class FeedbackPlayer {
     }
   }
   async unlock() {
+    if (!this.active || !this.preferences.sound) return;
+    const generation = this.catalogGeneration;
     if (!this.audio) {
       const Audio = globalThis.AudioContext || globalThis.webkitAudioContext;
       if (Audio) this.audio = new Audio();
@@ -179,9 +181,10 @@ export class FeedbackPlayer {
     try {
       await this.audio?.resume();
     } catch {}
-    if (!this.preloaded) {
+    if (!this.preloaded && generation === this.catalogGeneration) {
       this.preloaded = true;
       for (const [cue, value] of Object.entries(BUILTIN_FEEDBACK)) {
+        if (generation !== this.catalogGeneration || !this.preferences.sound) break;
         const sound = {
           ...value.sound,
           url: new URL(
@@ -196,8 +199,15 @@ export class FeedbackPlayer {
     }
   }
   configure(channel, on) {
-    this.stop();
+    this.stop(channel);
     this.preferences[channel] = !!on;
+    if (channel === "sound") {
+      if (!on) this.cancelDownloads();
+      else {
+        this.unlock().catch(() => {});
+        this.prefetch().catch(() => {});
+      }
+    }
     try {
       localStorage.setItem(
         "controller-plus-feedback",
@@ -234,10 +244,10 @@ export class FeedbackPlayer {
   }
   async prefetch() {
     const generation = this.catalogGeneration;
-    if (!this.active || navigator.connection?.saveData) return;
+    if (!this.active || !this.preferences.sound || navigator.connection?.saveData) return;
     for (const entry of this.catalog.values()) {
       if (generation !== this.catalogGeneration || !this.active) break;
-      if (entry.sound) await this.load(this.key(entry), entry.sound);
+      if (entry.sound) await this.load(this.key(entry), entry.sound).catch(() => {});
     }
   }
   async register(entries) {
@@ -259,14 +269,8 @@ export class FeedbackPlayer {
     this.catalogAt = performance.now();
     this.stop();
     this.cancelDownloads();
-    const generation = this.catalogGeneration;
     this.catalog = new Map(catalog.map((e) => [e.id, e]));
-    if (navigator.connection?.saveData) return;
-    for (const entry of catalog) {
-      if (generation !== this.catalogGeneration || !this.active) break;
-      if (entry.sound)
-        await this.load(this.key(entry), entry.sound).catch(() => {});
-    }
+    await this.prefetch();
   }
   key(entry) {
     return (
@@ -278,16 +282,19 @@ export class FeedbackPlayer {
     );
   }
   async load(key, sound) {
+    if (!this.active || !this.preferences.sound) return null;
+    const generation = this.catalogGeneration;
     const cached = await this.cache.get(key);
+    if (generation !== this.catalogGeneration || !this.active || !this.preferences.sound)
+      return null;
     if (cached) {
       try {
         inspectFeedbackWav(cached);
         if (sha256(cached) === sound.sha256) return cached;
       } catch {}
     }
-    if (!this.active || this.requests.size >= 2) return null;
-    const generation = this.catalogGeneration,
-      controller = new AbortController();
+    if (this.requests.size >= 2) return null;
+    const controller = new AbortController();
     this.requests.add(controller);
     const timeout = setTimeout(() => controller.abort(), 5000);
     try {
