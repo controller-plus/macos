@@ -41,11 +41,9 @@ import { validateRemoteView } from "../src/protocol.mjs";
 import { desktopSurface, desktopEvent } from "./desktop.mjs";
 import { createSettingsConsent, settingsPeer, originLine, connectionHost } from "./settings-consent.mjs";
 
-// The relay list, fetched again once it is older than controller.plus says. Pages a computer or
-// game serves on its own network fetch it only when a link names a relay it does not list.
-if (location.protocol === "https:") sharedRelayDirectory().refresh();
-// On controller.plus the controller is the phone's front page; link to the website from it.
+// Self-hosted pages check the relay list only when a link or move names an unknown relay.
 if (/(^|\.)controller\.plus$/.test(location.hostname)) {
+  if (location.protocol === "https:") sharedRelayDirectory().refresh();
   const about = document.createElement("a");
   about.className = "entry-about";
   about.href = "/?site";

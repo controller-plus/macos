@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.21.5 (2026-12-27)
+
+The built-in controller no longer requests the public relay list when opened directly over HTTPS. Joining a room on another relay still checks that the relay is trusted.
+
 ## 1.21.4 (2026-12-24)
 
 The studio keeps what you type and does what you asked:
