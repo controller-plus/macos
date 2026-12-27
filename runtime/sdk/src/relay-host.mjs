@@ -30,6 +30,7 @@ import { motionRevision, normalizeMotionInput } from "./motion-compatibility.mjs
 import { PeerLink, PEER_EXTENSIONS, validSignal } from "./peer.mjs";
 import { KIND, InputTrack, decodeInput, decodeRelayed, decodePing, encodePong, frameKind } from "./wire.mjs";
 import { NEUTRAL, fromGamepad } from "./controls.mjs";
+import { browserGamepads } from "./browser-gamepads.mjs";
 import { validateRequires, FEATURES, negotiateFeatures, validateMotionState, validateViewResult, validateEvent, validateConnectionReport } from "./protocol.mjs";
 import { ConnectionUpdates, playerConnection } from "./player-connection.mjs";
 import { InputClock } from "./timing.mjs";
@@ -767,7 +768,7 @@ export class RelayRoom {
     const frame = globalThis.requestAnimationFrame || ((fn) => setTimeout(fn, 16));
     const poll = () => this.#dispatch(() => this.#finish(() => {
       if (this.closed) return;
-      const pads = [...(nav.getGamepads() || [])].filter((pad) => pad?.connected);
+      const pads = [...browserGamepads(nav)].filter((pad) => pad?.connected);
       for (const pad of pads) {
         if (this.closed) return;
         const id = "pad" + (pad.index + 1);

@@ -6,6 +6,7 @@ import {
   deadzone, physicalStick,
   fromGamepad,
 } from "./controls.mjs";
+import { browserGamepads } from "./browser-gamepads.mjs";
 
 export const DEFAULT_BINDINGS = Object.freeze({
   move: {
@@ -238,7 +239,7 @@ export class ControllerManager {
   actions(player) {
     return evaluateActions(this.state(player), this.bindings);
   }
-  pollGamepads(gamepads = globalThis.navigator?.getGamepads?.() || []) {
+  pollGamepads(gamepads = browserGamepads()) {
     const seen = new Set();
     for (const gamepad of gamepads) {
       if (!gamepad) continue;

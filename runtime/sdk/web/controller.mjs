@@ -13,6 +13,7 @@ import {
   fromGamepad,
   clamp,
 } from "../src/controls.mjs";
+import { browserGamepads } from "../src/browser-gamepads.mjs";
 import { parseJoinURL, SDK_VERSION } from "../src/protocol.mjs";
 import { RELAY_SOCKET_PATH, sharedRelayDirectory } from "../src/relays.mjs";
 import { SHAPE_LABELS, shapeLabels, labelSet, spokenLabel } from "./face-shapes.mjs";
@@ -1791,7 +1792,7 @@ setInterval(() => {
     return;
   // Physical input is mirrored by the drawn controls; active touch/keyboard input wins.
   if (!gamepad?.active && controlMode === "gamepad" && latestView?.kind === "gamepad") {
-    const pad = [...(navigator.getGamepads?.() || [])].find(Boolean);
+    const pad = [...browserGamepads()].find(Boolean);
     if (pad) {
       const p = fromGamepad(pad);
       input.axes = p.axes;

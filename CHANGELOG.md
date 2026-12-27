@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.21.6 (2026-12-27)
+
+The built-in browser controller keeps sending touch input when the browser blocks physical gamepads. A lost gamepad permission releases any buttons the pad held.
+
 ## 1.21.5 (2026-12-27)
 
 The built-in controller no longer requests the public relay list when opened directly over HTTPS. Joining a room on another relay still checks that the relay is trusted.
