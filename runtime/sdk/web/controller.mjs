@@ -1792,7 +1792,7 @@ setInterval(() => {
     return;
   // Physical input is mirrored by the drawn controls; active touch/keyboard input wins.
   if (!gamepad?.active && controlMode === "gamepad" && latestView?.kind === "gamepad") {
-    const pad = [...browserGamepads()].find(Boolean);
+    const pad = [...browserGamepads()].find(pad => pad && pad.connected !== false);
     if (pad) {
       const p = fromGamepad(pad);
       input.axes = p.axes;

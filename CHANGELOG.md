@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.21.7 (2026-12-27)
+
+When a gamepad disconnects, the browser controller releases its inputs and uses the next connected gamepad. A disconnected pad can no longer keep a button pressed or a stick tilted.
+
 ## 1.21.6 (2026-12-27)
 
 The built-in browser controller keeps sending touch input when the browser blocks physical gamepads. A lost gamepad permission releases any buttons the pad held.

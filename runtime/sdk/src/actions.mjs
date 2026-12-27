@@ -242,7 +242,7 @@ export class ControllerManager {
   pollGamepads(gamepads = browserGamepads()) {
     const seen = new Set();
     for (const gamepad of gamepads) {
-      if (!gamepad) continue;
+      if (!gamepad || gamepad.connected === false) continue;
       const id = "gamepad:" + gamepad.index;
       seen.add(id);
       if (!this.devices.has(id))

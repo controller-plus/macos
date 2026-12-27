@@ -75,6 +75,7 @@ export function physicalStick(x, y, threshold) {
   return [x*gain,y*gain];
 }
 export function fromGamepad(gamepad, threshold = 0.12) {
+  if (gamepad.connected === false) return NEUTRAL();
   return {
     axes: [0,2].flatMap(i => physicalStick(clamp(gamepad.axes[i] || 0),clamp(gamepad.axes[i+1] || 0),threshold)),
     buttons: Array.from({ length: 16 }, (_, i) =>

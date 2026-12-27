@@ -74,7 +74,7 @@ export type {RemoteHandOptions, RemoteHandState} from './remote.js';
 export interface BrowserControllerOptions {supportEmail?:string;}
 declare global {interface Window {controllerPlusOptions?:BrowserControllerOptions;}}
 export interface ControlState { axes: number[]; buttons: number[]; motion?: Motion; centre?:RemoteCentre; custom?: Record<string,number>; }
-export interface PhysicalGamepad { index:number;id:string;axes:readonly number[];buttons:ReadonlyArray<{value:number}>; }
+export interface PhysicalGamepad { index:number;id:string;connected?:boolean;axes:readonly number[];buttons:ReadonlyArray<{value:number}>; }
 export const VERSION:1;
 export const SDK_VERSION:'0.37.1';
 export type AppPlatform = 'ios' | 'android' | 'web' | 'desktop';
@@ -131,7 +131,7 @@ export function deadzone(value:number,threshold?:number):number;
 export function controlValue(state:ControlState,id:string):number;
 export function movement(state:ControlState):[number,number];
 export function physicalStick(x:number,y:number,threshold:number):[number,number];
-export function fromGamepad(gamepad:Pick<PhysicalGamepad,'axes'|'buttons'>,threshold?:number):ControlState;
+export function fromGamepad(gamepad:Pick<PhysicalGamepad,'axes'|'buttons'|'connected'>,threshold?:number):ControlState;
 export function quantize(state:ControlState):ControlState;
 export class ProtocolError extends Error {code:string;constructor(code:string,message:string);}
 export interface Frame {v?:number;type:string;[key:string]:unknown;}
