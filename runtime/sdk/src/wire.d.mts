@@ -13,7 +13,7 @@ export function encodePong(id: number): Uint8Array;
 export function decodePong(data: BinaryData): { id: number };
 export function encodeRelayed(playerId: string, frame: BinaryData): Uint8Array;
 export function decodeRelayed(data: BinaryData): { playerId: string; frame: Uint8Array };
-export function continuesHold(previous: ControlState | null, next: ControlState): boolean;
+export function recoveryState(previous: ControlState | null, next: ControlState): ControlState | undefined;
 export function seqNewer(a: number, b: number): boolean;
 export const RELEASE_COPIES_MS: readonly number[];
 export interface PacerTimers {
@@ -36,6 +36,7 @@ export class InputTrack {
   readonly seq: number | null;
   readonly input: ControlState;
   readonly recovered: boolean;
+  readonly recoveryInput: ControlState | undefined;
   apply(seq: number, input: ControlState): boolean;
   set(input: ControlState): void;
   restart(): void;

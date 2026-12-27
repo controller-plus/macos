@@ -28,7 +28,7 @@ import { Session } from "./client.mjs";
 import { sharedRelayChooser } from "./relays.mjs";
 import { motionRevision, normalizeMotionInput } from "./motion-compatibility.mjs";
 import { PeerLink, PEER_EXTENSIONS, validSignal } from "./peer.mjs";
-import { KIND, InputTrack, continuesHold, decodeInput, decodeRelayed, decodePing, encodePong, frameKind } from "./wire.mjs";
+import { KIND, InputTrack, recoveryState, decodeInput, decodeRelayed, decodePing, encodePong, frameKind } from "./wire.mjs";
 import { NEUTRAL, fromGamepad } from "./controls.mjs";
 import { browserGamepads } from "./browser-gamepads.mjs";
 import { validateRequires, FEATURES, negotiateFeatures, validateMotionState, validateViewResult, validateEvent, validateConnectionReport } from "./protocol.mjs";
@@ -366,9 +366,10 @@ export class RelayRoom {
     if (!track) this.tracks.set(id, (track = new InputTrack()));
     return track;
   }
-  #input(playerId, input, at, recovered = false, p = this.players.get(playerId)) {
+  #input(playerId, sample, at, recovery, p = this.players.get(playerId)) {
     if (!this.#present(playerId, p)) return;
-    try { input = normalizeMotionInput(input, p.motionRevision); } catch { return; }
+    let input;
+    try { input = normalizeMotionInput(sample, p.motionRevision); } catch { return; }
     const received = performance.now();
     let time = received;
     if (at !== undefined && this.session.features.has("input-time")) {
@@ -376,7 +377,17 @@ export class RelayRoom {
       if (!clock) this.clocks.set(playerId, clock = new InputClock());
       time = clock.sample(at, received);
     }
-    this.#emit("input", { playerId, name: p?.name, input, source: p?.source || "phone", time, ...(recovered ? { recovered: true } : {}) });
+    const event = { playerId, name: p.name, input, source: p.source || "phone", time };
+    if (!recovery) return this.#emit("input", event);
+    if (recovery === sample) return this.#emit("input", { ...event, recovered: true });
+    // A listener can replace a player or release the controls in the first callback.
+    const owner = this.links.get(playerId);
+    const current = () => this.#live(playerId, p) && this.links.get(playerId) === owner &&
+      this.tracks.get(playerId)?.input === sample;
+    this.#finish(errors => {
+      this.#emit("input", { ...event, input: recovery, recovered: true }, errors, current);
+      if (current()) this.#emit("input", event, errors, current);
+    });
   }
   /** Ask only the currently seated phone to try a direct path. The relay remains live. */
   retryDirect(playerId) {
@@ -502,24 +513,25 @@ export class RelayRoom {
     const track = this.#track(f.playerId);
     if (f.wire === 1 && f.seq !== undefined) {
       const repeat = track.seq === f.seq;
-      if (track.apply(f.seq, f.input)) this.#input(f.playerId, track.input, repeat ? undefined : f.at, track.recovered, player);
+      if (track.apply(f.seq, f.input)) this.#input(f.playerId, track.input, repeat ? undefined : f.at, track.recoveryInput, player);
       return;
     }
     if (f.seq !== undefined) {
       const previous = this.jsonSequences.get(f.playerId);
       if (previous && f.seq < previous.seq) return;
       const repeat = f.seq === previous?.seq;
-      const recovered = repeat
-        ? JSON.stringify(track.input) !== JSON.stringify(f.input)
-        : previous && track.input !== previous.input && f.seq === previous.seq + 1 &&
-          track.input.buttons.every(v => v === 0) && continuesHold(previous.input, f.input);
+      if (repeat && JSON.stringify(track.input) === JSON.stringify(f.input)) return;
+      let recovery;
+      if (repeat) recovery = f.input;
+      else if (previous && track.input !== previous.input && f.seq === previous.seq + 1 &&
+          track.input.buttons.every(v => v === 0)) recovery = recoveryState(previous.input, f.input);
       track.set(f.input);
       if (!repeat) this.jsonSequences.set(f.playerId, { seq: f.seq, input: f.input });
-      if (!repeat || recovered) this.#input(f.playerId, f.input, repeat ? undefined : f.at, recovered, player);
+      this.#input(f.playerId, f.input, repeat ? undefined : f.at, recovery, player);
       return;
     }
     track.set(f.input);
-    this.#input(f.playerId, f.input, f.at, false, player);
+    this.#input(f.playerId, f.input, f.at, f.recovered === true ? f.input : undefined, player);
   }
   #acceptRelayInput(frame) {
     const player = this.players.get(frame.playerId);
@@ -555,7 +567,7 @@ export class RelayRoom {
         if (!this.#live(playerId, player) || link && (this.links.get(playerId) !== owner || !this.#ownsPeer(playerId, owner))) return;
         const track = this.#track(playerId);
         const repeat = track.seq === seq;
-        if (track.apply(seq, input)) this.#input(playerId, track.input, repeat ? undefined : at, track.recovered, player);
+        if (track.apply(seq, input)) this.#input(playerId, track.input, repeat ? undefined : at, track.recoveryInput, player);
       } else if (kind === KIND.PING && link) {
         const { id, roundTripMs } = decodePing(bytes);
         link.reply(encodePong(id));

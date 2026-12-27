@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.21.10 (2026-12-27)
+
+Pressing Jump after a brief stall while still holding Attack now fires only Jump. The browser host restores the continuing buttons first and preserves the recovery flag from a direct host.
+
 ## 1.21.9 (2026-12-27)
 
 The bundled browser host now recognizes a held button when the next input after a brief interruption moves the stick. Games can restore movement without treating the hold as a second press.

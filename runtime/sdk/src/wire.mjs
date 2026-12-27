@@ -66,13 +66,18 @@ function buttonMask(buttons) {
   return mask;
 }
 
-// An analog change can arrive before the first refresh after a safety release.
-// Only an adjacent sequence rules out a missing release and fresh press.
-// A newly pressed button must still reach games that skip edges on recovered frames.
-export function continuesHold(previous, next) {
-  if (!previous?.buttons || !next?.buttons) return false;
+// After a safety release, only adjacent samples can prove a button stayed down.
+// Restore either the whole sample or just the holds that precede a new press.
+// Never replay an old stick position or consume a new action as part of recovery.
+export function recoveryState(previous, next) {
+  if (!previous?.buttons || !next?.buttons) return;
   const down = buttonMask(next.buttons);
-  return down !== 0 && (down & ~buttonMask(previous.buttons)) === 0;
+  const held = down & buttonMask(previous.buttons);
+  if (!held) return;
+  if (held === down) return next;
+  const baseline = NEUTRAL();
+  for (let i = 0; i < 16; i++) if (held & (1 << i)) baseline.buttons[i] = next.buttons[i];
+  return baseline;
 }
 
 /** Encodes an input state ({ axes[4], buttons[16], motion? }) with a sequence number. */
@@ -370,24 +375,26 @@ export class InputTrack {
     this.seq = null;
     this.input = NEUTRAL();
     this.acceptedInput = this.input;
-    this.recovered = false;
+    this.recoveryInput = undefined;
     this.at = -Infinity;
   }
+  get recovered() { return this.recoveryInput !== undefined && this.recoveryInput === this.input; }
   /** Returns true when the input changed. */
   apply(seq, input) {
-    this.recovered = false;
+    this.recoveryInput = undefined;
     if (this.seq !== null && seq !== this.seq && !seqNewer(seq, this.seq)) return false;
     this.at = this.now();
     if (seq === this.seq) {
       if (neutralState(this.input) && !neutralState(this.acceptedInput)) {
         this.input = this.acceptedInput;
-        this.recovered = true;
+        this.recoveryInput = this.input;
         return true;
       }
       return false;
     }
-    this.recovered = this.input !== this.acceptedInput && this.seq !== null && seq === ((this.seq + 1) & 0xffff) &&
-      neutralState(this.input) && continuesHold(this.acceptedInput, input);
+    if (this.input !== this.acceptedInput && this.seq !== null && seq === ((this.seq + 1) & 0xffff) && neutralState(this.input)) {
+      this.recoveryInput = recoveryState(this.acceptedInput, input);
+    }
     this.seq = seq;
     this.input = input;
     this.acceptedInput = input;
@@ -395,6 +402,7 @@ export class InputTrack {
   }
   /** Replace the state without a sequence number (a relay neutral, a reset). */
   set(input) {
+    this.recoveryInput = undefined;
     this.input = input;
     this.at = this.now();
   }
@@ -402,7 +410,7 @@ export class InputTrack {
   restart() {
     this.seq = null;
     this.acceptedInput = this.input;
-    this.recovered = false;
+    this.recoveryInput = undefined;
   }
   /** True when a held state has not been refreshed in time and should be released. */
   stale() {
