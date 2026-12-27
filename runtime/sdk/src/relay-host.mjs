@@ -28,7 +28,7 @@ import { Session } from "./client.mjs";
 import { sharedRelayChooser } from "./relays.mjs";
 import { motionRevision, normalizeMotionInput } from "./motion-compatibility.mjs";
 import { PeerLink, PEER_EXTENSIONS, validSignal } from "./peer.mjs";
-import { KIND, InputTrack, decodeInput, decodeRelayed, decodePing, encodePong, frameKind } from "./wire.mjs";
+import { KIND, InputTrack, continuesHold, decodeInput, decodeRelayed, decodePing, encodePong, frameKind } from "./wire.mjs";
 import { NEUTRAL, fromGamepad } from "./controls.mjs";
 import { browserGamepads } from "./browser-gamepads.mjs";
 import { validateRequires, FEATURES, negotiateFeatures, validateMotionState, validateViewResult, validateEvent, validateConnectionReport } from "./protocol.mjs";
@@ -501,20 +501,24 @@ export class RelayRoom {
     if (!player || this.links.get(f.playerId)?.link.open) return;
     const track = this.#track(f.playerId);
     if (f.wire === 1 && f.seq !== undefined) {
-      if (track.apply(f.seq, f.input)) this.#input(f.playerId, track.input, track.recovered ? undefined : f.at, track.recovered, player);
+      const repeat = track.seq === f.seq;
+      if (track.apply(f.seq, f.input)) this.#input(f.playerId, track.input, repeat ? undefined : f.at, track.recovered, player);
       return;
     }
     if (f.seq !== undefined) {
       const previous = this.jsonSequences.get(f.playerId);
-      if (previous !== undefined && f.seq < previous) return;
-      const recovered = f.seq === previous && JSON.stringify(track.input) !== JSON.stringify(f.input);
+      if (previous && f.seq < previous.seq) return;
+      const repeat = f.seq === previous?.seq;
+      const recovered = repeat
+        ? JSON.stringify(track.input) !== JSON.stringify(f.input)
+        : previous && track.input !== previous.input && f.seq === previous.seq + 1 &&
+          track.input.buttons.every(v => v === 0) && continuesHold(previous.input, f.input);
       track.set(f.input);
-      if (f.seq === previous) {
-        if (recovered) this.#input(f.playerId, f.input, undefined, true, player);
-        return;
-      }
-      this.jsonSequences.set(f.playerId, f.seq);
-    } else track.set(f.input);
+      if (!repeat) this.jsonSequences.set(f.playerId, { seq: f.seq, input: f.input });
+      if (!repeat || recovered) this.#input(f.playerId, f.input, repeat ? undefined : f.at, recovered, player);
+      return;
+    }
+    track.set(f.input);
     this.#input(f.playerId, f.input, f.at, false, player);
   }
   #acceptRelayInput(frame) {
@@ -550,7 +554,8 @@ export class RelayRoom {
         }
         if (!this.#live(playerId, player) || link && (this.links.get(playerId) !== owner || !this.#ownsPeer(playerId, owner))) return;
         const track = this.#track(playerId);
-        if (track.apply(seq, input)) this.#input(playerId, track.input, track.recovered ? undefined : at, track.recovered, player);
+        const repeat = track.seq === seq;
+        if (track.apply(seq, input)) this.#input(playerId, track.input, repeat ? undefined : at, track.recovered, player);
       } else if (kind === KIND.PING && link) {
         const { id, roundTripMs } = decodePing(bytes);
         link.reply(encodePong(id));

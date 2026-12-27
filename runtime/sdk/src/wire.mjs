@@ -60,11 +60,25 @@ export function frameKind(data) {
   return b.length ? b[0] : 0;
 }
 
+function buttonMask(buttons) {
+  let mask = 0;
+  for (let i = 0; i < 16; i++) if ((buttons[i] || 0) >= 0.5) mask |= 1 << i;
+  return mask;
+}
+
+// An analog change can arrive before the first refresh after a safety release.
+// Only an adjacent sequence rules out a missing release and fresh press.
+// A newly pressed button must still reach games that skip edges on recovered frames.
+export function continuesHold(previous, next) {
+  if (!previous?.buttons || !next?.buttons) return false;
+  const down = buttonMask(next.buttons);
+  return down !== 0 && (down & ~buttonMask(previous.buttons)) === 0;
+}
+
 /** Encodes an input state ({ axes[4], buttons[16], motion? }) with a sequence number. */
 export function encodeInput(input, seq, { at: inputAt } = {}) {
   const axes = input?.axes || [], buttons = input?.buttons || [], motion = input?.motion;
-  let mask = 0;
-  for (let i = 0; i < 16; i++) if ((buttons[i] || 0) >= 0.5) mask |= 1 << i;
+  const mask = buttonMask(buttons);
   const sticks = [0, 1, 2, 3].map((i) => int8(axes[i]));
   const lt = uint8(buttons[6]), rt = uint8(buttons[7]);
   const plain = (v, bit) => (v === 0 && !(mask & bit)) || (v === 255 && mask & bit);
@@ -372,6 +386,8 @@ export class InputTrack {
       }
       return false;
     }
+    this.recovered = this.input !== this.acceptedInput && this.seq !== null && seq === ((this.seq + 1) & 0xffff) &&
+      neutralState(this.input) && continuesHold(this.acceptedInput, input);
     this.seq = seq;
     this.input = input;
     this.acceptedInput = input;

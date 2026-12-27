@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.21.9 (2026-12-27)
+
+The bundled browser host now recognizes a held button when the next input after a brief interruption moves the stick. Games can restore movement without treating the hold as a second press.
+
 ## 1.21.8 (2026-12-27)
 
 When you turn off Game sounds, the browser controller stops downloading game sound files. It remembers that choice when you reconnect. Game rumble and button sounds still follow their own settings.
