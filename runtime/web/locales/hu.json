@@ -199,7 +199,6 @@
   "Choose the apps “{0}” shows for": "Válaszd ki, mely alkalmazásokban jelenjen meg a(z) „{0}”",
   "Choose the body, buttons, screen and effect separately. Mixes need Pro on this phone.": "Válaszd ki külön a házat, a gombokat, a kijelzőt és az effektet. A kombinációkhoz Pro szükséges ezen a telefonon.",
   "Choose the colour of this deck button on your phone.": "Válaszd ki a panelgomb színét a telefonodon.",
-  "Choose the controller your game shows on screen. The phone’s buttons then carry the same letters or shapes: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are. Choose No controller when the game should get only keys and the mouse: this computer then shows it no gamepad, and a button with no key or mouse action does nothing.": "Válaszd ki a játék képernyőjén látható vezérlőt. A telefon gombjain ugyanazok a betűk vagy jelek jelennek meg: Xbox esetén alul az A, PlayStation esetén a négy alakzat, Nintendo esetén alul a B. A beállított billentyűk változatlanok maradnak. Ha a játék csak billentyűket és egérjeleket kapjon, válaszd a Nincs vezérlő lehetőséget. A számítógép ekkor nem mutat gamepadot a játéknak, a billentyű- vagy egérművelet nélküli gombok pedig hatástalanok.",
   "Choose the deck page this button will show on your phone.": "Válaszd ki, melyik paneloldalt jelenítse meg a gomb a telefonodon.",
   "Choose the four keys this stick presses, one for each direction. W A S D and the arrow keys are one click; or press your own key for each direction.": "Válaszd ki a kar négy billentyűjét, irányonként egyet. A W A S D vagy a nyílbillentyűk egy kattintással beállíthatók, de minden irányhoz saját billentyűt is lenyomhatsz.",
   "Choose the games for": "Válassz játékokat ehhez:",
@@ -1471,6 +1470,20 @@
   "“{0}” is full: {1} of {2} keys. Remove one, or add a page.": "A(z) „{0}” megtelt: {1}/{2} billentyű. Törölj egyet, vagy adj hozzá egy oldalt.",
   "“{0}” is now in front.": "Most a(z) „{0}” van előtérben.",
   "”. Sounds, pictures and apps stay on the computer that exported it: choose them again here.": "”. A hangok, képek és appok az exportálást végző számítógépen maradnak. Itt válaszd ki őket újra.",
-  "← Move": "← Mozgatás"
+  "← Move": "← Mozgatás",
+  "Dark": "Sötét",
+  "This deck has glass keys on Pro phones. This phone shows dark ones until it has Pro.": "A Pro verzióval rendelkező telefonokon ezen a panelen üveggombok vannak. Ezen a telefonon sötét gombok látszanak, amíg nincs rajta Pro.",
+  "Dark keys are rubber with a coloured picture. Glass keys are lit from behind, like a studio deck. Glass needs Pro on that phone.": "A sötét gombok gumiból készültek, és színes kép van rajtuk. Az üveggombok hátulról világítanak, mint egy stúdiópulton. Az üveggombokhoz az adott telefonon Pro szükséges.",
+  "In games this phone is": "A játékokban ez a telefon",
+  "What every button does": "Az egyes gombok funkciója",
+  "Use it for these games": "Használat ezekhez a játékokhoz",
+  "Profile and buttons": "Profil és gombok",
+  "Sound and feel": "Hang és érzet",
+  "Ready-made": "Kész stílusok",
+  "Build your own": "Állítsd össze a sajátod",
+  "Add my Steam games": "Steam-játékaim hozzáadása",
+  "Your own": "Saját",
+  "Lock screen": "Képernyő zárolása",
+  "Pick what your game shows on screen: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are.": "Válaszd ki, mit mutat a játék a képernyőn: Xbox esetén alul A, PlayStation esetén a négy alakzat, Nintendo esetén alul B. A beállított billentyűk nem változnak."
  }
 }

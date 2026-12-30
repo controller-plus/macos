@@ -10,7 +10,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {EventEmitter} from 'node:events';
 import {PassThrough} from 'node:stream';
-import {studioBrowser, studioPage} from './support/studio-browser.mjs';
+import {studioBrowser, studioPage, reach, openLine} from './support/studio-browser.mjs';
 import {pause, until} from './support/desktop-review-fixture.mjs';
 import {mixSettings} from './support/mix-match-fixture.mjs';
 import {ALLOWED_KEYS, BUILT_INS} from '../runtime/web/preset-model.mjs';
@@ -34,8 +34,10 @@ test('build your own controller from the page', {timeout:300000}, async t => {
   c.app.helperMessage({type:'system-permission', enabled:true});
   const p = await c.phone({name:'Alex’s iPhone'}), rows = phoneRows();
   p.frame({type:'settings', settings:rows}); p.frame({type:'status', pro:true, settingsKeys:rows.map(r => r.id)});
-  await page.waitForSelector('.page-settings [data-choice=part-right] .picture-choice');
-  const tap = async selector => { await page.waitForSelector(selector); await page.$eval(selector, e => e.scrollIntoView({block:'center'})); await page.locator(selector).click(); };
+  // A ready-made layout first: Build your own starts from it and brings the five parts.
+  await reach(page, '[data-choice=layout] .build-own');
+  await page.waitForSelector('.panel-choices [data-choice=part-right] .picture-choice');
+  const tap = selector => reach(page, selector);
   const shot = async name => { if (!out) return; await page.evaluate(() => document.fonts.ready); await pause(300); await fs.mkdir(out, {recursive:true}); await page.screenshot({path:path.join(out, 'studio-' + name + '.png')}); };
   const profile = async () => { const status = await (await fetch(c.base + '/api/status', {headers:{Authorization:'Bearer ' + c.app.ownerToken}})).json(); const id = status.room.players[0].effectivePresetId; return status.presets.presets.find(x => x.id === id); };
   const chosen = choice => page.$$eval(`[data-choice=${choice}] [role=radio]`, tiles => tiles.filter(b => b.getAttribute('aria-checked') === 'true').map(b => b.dataset.value));
@@ -44,7 +46,7 @@ test('build your own controller from the page', {timeout:300000}, async t => {
     const PICKERS = ['part-left', 'part-left-2', 'part-right', 'part-right-2', 'part-shoulders'];
     const facts = await page.evaluate(ids => Object.fromEntries(ids.map(id => {
       const group = document.querySelector(`[data-choice=${id}]`), field = group.closest('.inspector-field');
-      return [id, {title:field.querySelector('span').textContent.replace(/\?$/, ''), help:field.dataset.helpOption, values:[...group.querySelectorAll('[role=radio]')].map(b => b.dataset.value), names:[...group.querySelectorAll('[role=radio]')].map(b => b.textContent)}];
+      return [id, {title:field.querySelector('.pick-title').textContent, help:field.dataset.helpOption, values:[...group.querySelectorAll('[role=radio]')].map(b => b.dataset.value), names:[...group.querySelectorAll('[role=radio]')].map(b => b.textContent)}];
     })), PICKERS);
     assert.deepEqual(facts['part-left'].values, FIRST_IDS); assert.deepEqual(facts['part-right'].values, FIRST_IDS); assert.deepEqual(facts['part-shoulders'].values, SHOULDER_IDS);
     assert.deepEqual(PICKERS.map(id => facts[id].title), ['Left side', 'Left side, second part', 'Right side', 'Right side, second part', 'Shoulders']);
@@ -57,7 +59,7 @@ test('build your own controller from the page', {timeout:300000}, async t => {
     assert.deepEqual(await Promise.all(PICKERS.map(chosen)), [['stick'], ['dpad'], ['buttons-4'], ['stick'], ['lr-triggers']]);
     // Every tile is a painted picture of that part (not an empty box): the tiles are drawn lazily.
     // Each picture also has a glow canvas behind it (body-glow); only the pictures are counted.
-    await page.$eval('[data-choice=part-right-2]', e => e.scrollIntoView({block:'center'}));
+    for (const id of PICKERS) { await openLine(page, `[data-choice=${id}] .picture-choice`); await page.waitForFunction(id => [...document.querySelectorAll(`[data-choice=${id}] .choice-art`)].every(e => e.querySelector('canvas:not(.preview-glow)')), {}, id); }
     await until(async () => (await page.$$eval('[data-choice^=part-] .choice-art canvas:not(.preview-glow)', list => list.length)) === 22, 'every tile is painted');
     for (const id of ['part-right', 'part-right-2']) {
       const ink = await page.$$eval(`[data-choice=${id}] .choice-art canvas:not(.preview-glow)`, list => list.map(cv => { const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let k = 3; k < d.length; k += 4) if (d[k] > 0) n++; return n / (d.length / 4); }));

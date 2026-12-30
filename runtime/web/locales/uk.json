@@ -199,7 +199,6 @@
   "Choose the apps “{0}” shows for": "Виберіть програми, у яких з’являтиметься «{0}»",
   "Choose the body, buttons, screen and effect separately. Mixes need Pro on this phone.": "Виберіть корпус, кнопки, екран і ефект окремо. Для власних комбінацій потрібен Pro на цьому телефоні.",
   "Choose the colour of this deck button on your phone.": "Виберіть колір цієї кнопки панелі на телефоні.",
-  "Choose the controller your game shows on screen. The phone’s buttons then carry the same letters or shapes: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are. Choose No controller when the game should get only keys and the mouse: this computer then shows it no gamepad, and a button with no key or mouse action does nothing.": "Виберіть контролер, який гра показує на екрані. На кнопках телефона з’являться ті самі літери або символи: A внизу для Xbox, чотири символи для PlayStation, B внизу для Nintendo. Призначені клавіші не зміняться. Виберіть «Без контролера», якщо грі потрібні лише клавіатура й миша. Тоді комп’ютер не показуватиме грі геймпад, а кнопки без призначених дій клавіатури чи миші не працюватимуть.",
   "Choose the deck page this button will show on your phone.": "Виберіть сторінку панелі, яку кнопка покаже на телефоні.",
   "Choose the four keys this stick presses, one for each direction. W A S D and the arrow keys are one click; or press your own key for each direction.": "Виберіть чотири клавіші для стіка, по одній для кожного напрямку. W A S D і стрілки можна вибрати одним клацанням або натиснути власну клавішу для кожного напрямку.",
   "Choose the games for": "Виберіть ігри для",
@@ -1471,6 +1470,20 @@
   "“{0}” is full: {1} of {2} keys. Remove one, or add a page.": "«{0}» заповнено: {1} із {2} клавіш. Видаліть одну або додайте сторінку.",
   "“{0}” is now in front.": "«{0}» тепер на передньому плані.",
   "”. Sounds, pictures and apps stay on the computer that exported it: choose them again here.": "». Звуки, зображення й застосунки залишаються на комп’ютері, з якого експортовано панель. Виберіть їх тут знову.",
-  "← Move": "← Перемістити"
+  "← Move": "← Перемістити",
+  "Dark": "Темні",
+  "This deck has glass keys on Pro phones. This phone shows dark ones until it has Pro.": "На телефонах із Pro ця панель має скляні клавіші. На цьому телефоні відображатимуться темні клавіші, доки на ньому не буде Pro.",
+  "Dark keys are rubber with a coloured picture. Glass keys are lit from behind, like a studio deck. Glass needs Pro on that phone.": "Темні клавіші гумові, з кольоровим малюнком. Скляні клавіші підсвічуються знизу, як на студійному пульті. Для скляних клавіш на цьому телефоні потрібен Pro.",
+  "In games this phone is": "В іграх цей телефон працює як",
+  "What every button does": "За що відповідає кожна кнопка",
+  "Use it for these games": "Використовувати в цих іграх",
+  "Profile and buttons": "Профіль і кнопки",
+  "Sound and feel": "Звук і відчуття",
+  "Ready-made": "Готові стилі",
+  "Build your own": "Збери свій контролер",
+  "Add my Steam games": "Додати мої ігри зі Steam",
+  "Your own": "Свій варіант",
+  "Lock screen": "Заблокувати екран",
+  "Pick what your game shows on screen: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are.": "Вибери позначення, які гра показує на екрані: A внизу для Xbox, чотири фігури для PlayStation, B внизу для Nintendo. Призначені тобою клавіші клавіатури не зміняться."
  }
 }

@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.22.0 (2026-12-30)
+
+- **One page per phone.** The picture, what the buttons do, the look, the sound and the feel are on one page. Every choice is a line that says what is chosen. Click it and its pictures open there.
+- **Click a button on the picture** and the panel beside it changes that button. **Done** brings the other choices back.
+- **Button Deck.** Wider dark keys with one meaning per color: green plays, amber is sound, blue opens apps, red leaves or stops. A key lights up only while it is on. Dark keys are free now. Glass keys need Pro.
+- **Nine and six buttons, trackpad and keyboard** have the new keys of the phone apps.
+- The code for another phone is small once a phone is connected, so your controller gets the room.
+- A question mark appears when you point at a choice.
+- In a small window, and in every language, the four modes stay on one line.
+- On a new Mac, **Allow access** stands beside the modes that need it, and the page still fits the window.
+- The app says what games see: on a Mac that is a PlayStation controller, whatever letters your buttons show.
+
+This version also has the fixes of 1.21.5 to 1.21.11 below, which had no downloads of their own.
+
 ## 1.21.11 (2026-12-27)
 
 A held button on the older JSON connection stays down while the phone keeps sending the same input. Repeated packets refresh the timeout without firing a second press. The safety release still applies when packets stop.

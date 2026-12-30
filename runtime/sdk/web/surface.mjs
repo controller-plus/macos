@@ -7,8 +7,8 @@ import { surfaceSteps } from "./surface-transition.mjs";
 import { accentKeys, liveKey, liveText } from "../src/keyboard-input.mjs";
 import { layoutFor, keyRows, applyKey, textOf } from "../src/keyboards.mjs";
 import { padTheme } from "./gamepad-paint.mjs";
-import { surfaceOutline, paintSurfaceShell, paintSurfaceLCD, paintKey, paintMenuKey, paintQuickKey, paintStrokes, paintPaperNote, paintTurnGlow, paintTrackpadTouches, paintSecretCover, lcdGeometry } from "./surface-paint.mjs";
-import { paintBodyGlow, bodyGlowColor, bodyGlowDensity, seeThroughBody } from "./body-glow.mjs";
+import { surfaceOutline, paintSurfaceShell, paintSurfaceLCD, paintKey, paintMenuKey, paintQuickKey, paintStrokes, paintPaperNote, paintTurnGlow, paintTrackpadTouches, paintSecretCover, lcdGeometry, gridLabel } from "./surface-paint.mjs";
+import { paintBodyGlow, bodyGlowColor, bodyGlowDensity, onPlayerGlow, seeThroughBody } from "./body-glow.mjs";
 import { touchRects } from "./touch-layout.mjs";
 import { watchPixelFonts } from "./pixel-font.mjs";
 import { safeAreaReader } from "./safe-area.mjs";
@@ -66,7 +66,7 @@ export function createSurfaceView({ element, skin = "classic", theme: suppliedTh
   const events = new AbortController(), listen = (t, type, fn, o = {}) => t.addEventListener(type, fn, { ...o, signal: events.signal });
   const access = document.createElement("div"); access.className = "surface-access"; access.setAttribute("role","group"); access.setAttribute("aria-label","Game controller"); element.append(access);
   Object.assign(access.style,{position:"absolute",inset:"0",pointerEvents:"none"});
-  const accessNodes = new Map(), accessTimers = new Set(), revealed = new Set(), accessHeld = new Map();
+  const accessNodes = new Map(), accessTimers = new Map(), revealed = new Set(), accessHeld = new Map();
 
   let desc = null, layout = null, fit = surfaceFit(0, 0), viewport = { x: 0, y: 0, scale: 0 }, dpr = 1, sizeKey = "", frame = 0, dead = false;
   let receivedAt = 0, flash = null, flashSeen = new Set(), tipStart = 0, paused = false;
@@ -77,6 +77,16 @@ export function createSurfaceView({ element, skin = "classic", theme: suppliedTh
   // Per-surface local state: what the player has picked and typed. A new surface id resets it.
   let local = freshLocal(), accent = null;
   const pointers = new Map(); // pointerId -> { kind: "key" | "board" | "menu" | "draw", ... }
+  const pressedButtons = new Set();
+  // A gamepad button stays down while any touch or accessible control holds it.
+  function syncButton(index, event) {
+    const down = [...pointers.values()].some(p => p.kind === "key" && p.key.button === index)
+      || [...accessHeld.values()].includes(index);
+    if (pressedButtons.has(index) === down) return;
+    if (down) pressedButtons.add(index);
+    else pressedButtons.delete(index);
+    onButton(index, down, event ? { at: inputTime(event) } : undefined);
+  }
   function freshLocal() { return { toggles: new Map(), text: { text: "" }, page: "letters", layout: null, strokes: [], strokeId: 0, drawing: null }; }
 
   // ---------------------------------------------------------------------------------------
@@ -241,6 +251,7 @@ export function createSurfaceView({ element, skin = "classic", theme: suppliedTh
     ctx.setTransform(sx * viewport.scale, 0, 0, sy * viewport.scale, sx * viewport.x, sy * viewport.y);
     paintBodyGlow(ctx, surfaceOutline(fit), theme, { cut: cut ? surfaceOutline(fit) : null });
   }
+  const glowStops = onPlayerGlow(() => { if (sizeKey && viewport.scale) paintGlow(element.clientWidth, element.clientHeight, sizeKey); });
   function schedule() { if (!frame && !dead) frame = requestAnimationFrame(draw); }
 
   // ---------------------------------------------------------------------------------------
@@ -330,10 +341,11 @@ export function createSurfaceView({ element, skin = "classic", theme: suppliedTh
         if (part.menu) { const g = lcdGeometry(rect,true,node.quick); paintMenuKey(lctx, g.menu, g.menuRadius, theme, [...pointers.values()].some((p) => p.kind === "menu")); if(node.quick)paintQuickKey(lctx,g.quick,g.menuRadius,theme,node.quick.icon,[...pointers.values()].some(p=>p.kind==="quick")); }
         if (node.timer || turn?.you || live.entry || node.tips?.length > 1 || flash) animate = true;
       } else if (node.type === "keys") {
-        for (const { key, rect: r, hit } of keyHits(node, rect)) {
+        const grid = keyHits(node, rect), labelSize = node.shape === "screen" ? gridLabel(lctx, grid) : undefined;
+        for (const { key, rect: r } of grid) {
           const selected = key.toggle ? local.toggles.get(key.toggle) === key.id : !!key.selected;
           const look = blocked({kind:"key",key}) || key.send && !local.toggles.get(key.send) ? { ...key, disabled: true } : key;
-          paintKey(lctx, look, r, theme, { shape: node.shape, pressed: pressedIds.has(node.path + "/" + key.id), selected, accent: "#ffc94a", tool: key.tool });
+          paintKey(lctx, look, r, theme, { shape: node.shape, pressed: pressedIds.has(node.path + "/" + key.id), selected, accent: "#ffc94a", tool: key.tool, labelSize });
         }
       } else if (node.type === "canvas") {
         const strokes = suspended ? [] : local.drawing ? [...local.strokes, local.drawing] : local.strokes;
@@ -446,7 +458,7 @@ export function createSurfaceView({ element, skin = "classic", theme: suppliedTh
       const rec = { ...t, start: point, board: local.layout + "/" + local.page };
       pointers.set(e.pointerId, rec);
       if (t.kind !== "reveal") onPress(t.kind === "board" ? "small" : "button");
-      if (t.kind === "key" && t.key.button != null) onButton(t.key.button, true, { at: inputTime(e) });
+      if (t.kind === "key" && t.key.button != null) syncButton(t.key.button, e);
       if (t.kind === "board" && t.key.alt?.length) {
         rec.holdTimer=setTimeout(()=>{if(pointers.get(e.pointerId)===rec)openAccent(t,e.pointerId)},450);
       } else if (t.kind === "board" && t.node.input || t.kind === "key" && t.key.repeat) {
@@ -501,7 +513,7 @@ export function createSurfaceView({ element, skin = "classic", theme: suppliedTh
       schedule();return;
     }
     if (p.kind === "pad") { if(!cancelled)padMove(e.pointerId,p,toDesign(e)); return padUp(p,cancelled); }
-    if (p.kind === "key" && p.key.button != null) { onButton(p.key.button, false, { at: inputTime(e) }); schedule(); return; }
+    if (p.kind === "key" && p.key.button != null) { syncButton(p.key.button, e); schedule(); return; }
     if (p.kind === "draw") {
       if (local.drawing) { sendStroke(p.node, true); local.strokes.push({ ...local.drawing, sent: true }); local.drawing = null; }
     } else if (!cancelled && !p.held) {
@@ -622,10 +634,11 @@ export function createSurfaceView({ element, skin = "classic", theme: suppliedTh
 
   // Semantic controls share the painted controls' actions and local state. Pointer touches still
   // go to the live canvas; this layer adds keyboard and assistive activation without artwork.
-  function releaseAccessible() {
-    for (const timer of accessTimers) clearTimeout(timer); accessTimers.clear();
-    const held=[...accessHeld.values()];accessHeld.clear();
-    surfaceSteps(held.map(index=>()=>onButton(index,false)));
+  function releaseAccessible(token, event) {
+    clearTimeout(accessTimers.get(token));
+    accessTimers.delete(token);
+    const index = accessHeld.get(token);
+    if (accessHeld.delete(token)) syncButton(index, event);
   }
   function suspendInputs(discardDrawing = false, preserveHeld = false) {
     accent=null; revealed.clear();
@@ -633,10 +646,15 @@ export function createSurfaceView({ element, skin = "classic", theme: suppliedTh
     const old=[...pointers];
     for(const [id,p] of old) { clearTimeout(p.holdTimer);if(!(preserveHeld&&p.kind==="key"&&p.key.button!=null))pointers.delete(id); }
     if (discardDrawing) local.drawing=null;
-    surfaceSteps([()=>pad.cancel(),()=>releaseAccessible(),...old.filter(([,p])=>!(preserveHeld&&p.kind==="key"&&p.key.button!=null)).map(([id,p])=>()=>{
-      if(p.kind==="key"&&p.key.button!=null)onButton(p.key.button,false);
-      else if(p.kind==="draw"&&local.drawing){sendStroke(p.node,true);local.drawing=null;}
-    })]);
+    const released = old.filter(([,p]) => !(preserveHeld && p.kind === "key" && p.key.button != null));
+    surfaceSteps([
+      () => pad.cancel(),
+      ...Array.from(accessHeld.keys(), token => () => releaseAccessible(token)),
+      ...released.map(([,p]) => () => {
+        if (p.kind === "key" && p.key.button != null) syncButton(p.key.button);
+        else if (p.kind === "draw" && local.drawing) { sendStroke(p.node,true); local.drawing=null; }
+      }),
+    ]);
   }
   function syncAccess(now) {
     const seen = new Set();
@@ -654,8 +672,11 @@ export function createSurfaceView({ element, skin = "classic", theme: suppliedTh
             const p=el.surfaceRecord; if(!p)return;
             if(p.kind==="reveal"){if(revealed.has(p.node.path))revealed.delete(p.node.path);else revealed.add(p.node.path);return schedule();}
             if(p.key?.button!=null){
-              const index=p.key.button; accessHeld.set(id,index);onButton(index,true,{at:inputTime(e)});
-              const timer=setTimeout(()=>{accessTimers.delete(timer);if(accessHeld.delete(id))onButton(index,false);schedule();},120);accessTimers.add(timer);
+              const index=p.key.button;
+              clearTimeout(accessTimers.get(el));
+              accessHeld.set(el,index);
+              accessTimers.set(el,setTimeout(()=>{releaseAccessible(el);schedule();},120));
+              syncButton(index,e);
             } else if(p.gesture)onEvent(p.key.event,{...(p.key.payload||{}),gesture:p.gesture});
             else if(p.kind==="trackpad"){onEvent(p.node.clickEvent,{button:0,down:true});onEvent(p.node.clickEvent,{button:0,down:false});}
             else activate(p);
@@ -664,13 +685,21 @@ export function createSurfaceView({ element, skin = "classic", theme: suppliedTh
           listen(el,"keydown",e=>{
             if(!["Space","Enter"].includes(e.code)||el.surfaceRecord?.key?.button==null||paused||el.disabled)return;
             e.preventDefault();e.stopPropagation();if(e.repeat)return;
-            const index=el.surfaceRecord.key.button;accessHeld.set(id,index);onButton(index,true,{at:inputTime(e)});schedule();
+            const index=el.surfaceRecord.key.button;
+            accessHeld.set(id+"/"+e.code,index);syncButton(index,e);schedule();
           });
           listen(el,"keyup",e=>{
-            if(!["Space","Enter"].includes(e.code)||!accessHeld.has(id))return;
-            e.preventDefault();e.stopPropagation();const index=accessHeld.get(id);accessHeld.delete(id);onButton(index,false,{at:inputTime(e)});schedule();
+            const token=id+"/"+e.code;
+            if(!["Space","Enter"].includes(e.code)||!accessHeld.has(token))return;
+            e.preventDefault();e.stopPropagation();releaseAccessible(token,e);schedule();
           });
-          listen(el,"blur",()=>{if(accessHeld.has(id)){const index=accessHeld.get(id);accessHeld.delete(id);onButton(index,false);}if(el.surfaceRecord?.kind==="reveal")revealed.delete(el.surfaceRecord.node.path);schedule();});
+          listen(el,"blur",()=>{
+            releaseAccessible(el);
+            releaseAccessible(id+"/Space");
+            releaseAccessible(id+"/Enter");
+            if(el.surfaceRecord?.kind==="reveal")revealed.delete(el.surfaceRecord.node.path);
+            schedule();
+          });
         } else Object.assign(el.style,{overflow:"hidden",clipPath:"inset(50%)",whiteSpace:"nowrap"});
         accessNodes.set(id,el);access.append(el);
       }
@@ -772,6 +801,6 @@ export function createSurfaceView({ element, skin = "classic", theme: suppliedTh
     },
     setTurn(next) { if (next !== turn) { turn = next; sizeKey = ""; resize(); } },
     get id() { return desc?.id || null; },
-    destroy() { suspendInputs(true);dead = true; cancelAnimationFrame(frame); observer.disconnect(); events.abort(); backdrop.remove(); shell.remove(); live.remove(); access.remove(); },
+    destroy() { suspendInputs(true);dead = true; glowStops(); cancelAnimationFrame(frame); observer.disconnect(); events.abort(); backdrop.remove(); shell.remove(); live.remove(); access.remove(); },
   };
 }

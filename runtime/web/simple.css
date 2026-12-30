@@ -1,0 +1,269 @@
+/* The simple page: the picture, one panel beside it, one row of looks, one row for sound and feel. */
+.studio-body{--card:#17151f;--card-line:#ffffff17;--field:#100e18}
+.studio{grid-template-columns:236px minmax(0,1fr)}
+/* The rail: the phones, a small way to add one, help and settings. */
+.rail{gap:14px;padding:18px 14px 14px;background:#0d0c14}
+.studio-body:not(.first-open) .rail .phones-card{order:1}
+.studio-body:not(.first-open) .rail .pairing-panel{order:2}
+.studio-body:not(.first-open) .rail .usage-notice{order:7}
+.studio-body:not(.first-open) .rail .rail-contact{order:8;margin-top:auto}
+.studio-body:not(.first-open) .rail .rail-tools{order:9;margin-top:0}
+.studio-body:not(.first-open) .rail .add{grid-template-columns:64px minmax(0,1fr);gap:4px 12px;padding:10px;border-radius:14px;background:var(--card);box-shadow:none;border-color:var(--card-line)}
+.studio-body:not(.first-open) .add h2{font-size:14px}
+.studio-body:not(.first-open) .add p{font-size:11px;line-height:1.3;margin-top:3px}
+.studio-body:not(.first-open) .qr-wrap{padding:4px;border-radius:8px}
+.studio-body:not(.first-open) .qr-wrap .code,.studio-body:not(.first-open) .add-tools{display:none}
+.rail .contact-label,.rail .contact-copy{display:none}
+.rail-head h2,.rail-head .chip{font:600 12px/1.3 Body;letter-spacing:0;text-transform:none;color:var(--dim)}
+.free-seat{display:none}
+.phone-card:not(.waiting){box-shadow:none!important}
+/* One column that ends at the window's edge. */
+#stage-phone,.studio-body #stage-phone{display:block;overflow:hidden}
+.studio-body #stage-phone{--picture-h:clamp(300px,50vh,620px)}
+.studio-body .stage{padding:0}
+.page{height:100%;padding:0 22px 20px;gap:12px;overflow-y:auto}
+.studio-body .page>.stage-head{padding-top:15px;min-height:0;gap:8px}
+.studio-body .stage-title{display:flex;flex-direction:row;align-items:center;gap:12px}
+.studio-body .stage-title h1{font-size:23px;margin:0}
+.studio-body .stage-title p{margin:0}
+.studio-body .stage-head .btn.danger{border-color:transparent;background:none;color:var(--dim)}
+.studio-body .stage-head .btn.danger:hover{color:#ff8a8d;border-color:#ff5a5f55}
+.studio-body .page .btn.primary{background:var(--mode);color:#210b0c;box-shadow:none}
+.page-label{display:none}
+.card-title{font:700 14px/1.2 Body!important;margin:0!important;color:var(--text)}
+/* Four modes on one line, by name. */
+.mode-bar{padding:4px;border-radius:14px;background:var(--card);border-color:var(--card-line);box-shadow:none;gap:4px}
+.mode-tile{height:40px;flex-direction:row;justify-content:center;text-align:start;border-radius:10px;gap:10px;padding:4px 10px}
+.mode-tile small,.mode-tile.on::after{display:none}
+.mode-slot .mode-choice-help{right:auto;inset-inline-end:10px;bottom:auto;top:50%;transform:translateY(-50%);line-height:0}
+.mode-slot .mode-choice-help .help{width:20px!important;height:20px!important;min-width:20px!important;font-size:12px!important}
+.mode-tile b{font:700 14px/1.1 Body}
+/* A mode that still waits for something says so beside its name: the page stays as tall as ever. */
+@media(min-width:1180px){.studio .mode-slot:has(.mode-fix){display:flex;align-items:center;justify-content:center;gap:8px;height:40px;min-height:0}.studio .mode-slot:has(.mode-fix) .mode-tile{width:auto;min-width:min-content;flex:0 1 auto;height:40px;padding-inline:0;gap:8px}html .studio .mode-slot:has(.mode-fix) .mode-copy{min-width:min-content}html .studio .mode-slot:has(.mode-fix) .mode-copy b{overflow-wrap:normal}.studio .mode-slot .mode-help{flex:none;margin:0}.studio .mode-slot .mode-help .help{position:absolute;top:50%;transform:translateY(-50%);inset-inline-end:6px}}
+.studio .mode-slot .mode-fix{max-width:104px;padding:5px 9px;border:1px solid #ffc83d66;border-radius:999px;font:700 11px/1.1 Body}
+.studio .mode-slot .mode-fix:hover{border-color:#ffc83d;background:#ffc83d1a}
+@media(max-width:1050px){.mode-tile{justify-content:flex-start;gap:7px;padding:4px 8px}.mode-slot .mode-choice-help{inset-inline-end:4px}}
+.mode-tile .role-art{width:33px;height:25px;border:0;background-color:transparent;color:inherit;background-size:contain}
+/* The gamepad is a line drawing in the colour of the word beside it, like the other three. */
+.role-gamepad.mode-tile .role-art{border-radius:0;background:currentColor;-webkit-mask:url('/web/mode-gamepad.svg') center/contain no-repeat;mask:url('/web/mode-gamepad.svg') center/contain no-repeat}
+.role-trackpad .role-art::after,.role-keyboard .role-art::after,.role-deck .role-art::after{line-height:25px;color:inherit}
+.mode-tile.on{background:var(--mode);border-color:var(--mode);box-shadow:none;color:#1d0a0b}
+/* The picture and the panel beside it. */
+.bench{display:grid;grid-template-columns:minmax(0,1fr) 324px;gap:12px;align-items:stretch}
+.bench .page-picture{position:static;margin:0;padding:0;background:none;min-width:0}
+.studio-body .page-picture .hero{height:var(--picture-h);border-color:var(--card-line);border-radius:18px;background:radial-gradient(620px 320px at 50% 46%,#26222f,transparent 78%),var(--card)}
+.hero-strip.plain .lcdbar{display:none}
+.hero-strip{justify-content:center}
+.page-picture .hero-strip{padding:10px 14px 0}
+.hero-hint{color:var(--dim)}
+.surface-hero{border-radius:20px;overflow:hidden;background:#000}
+/* What a button sends is written beside it only when it is not what is printed on it. */
+.control-hit.as-printed:not(.selected) kbd,.control-hit.as-printed:not(.selected) .control-leader{opacity:0}
+.control-hit.as-printed:hover kbd,.control-hit.as-printed:focus-visible kbd{opacity:1}
+.panel{height:var(--picture-h);overflow-y:auto;scrollbar-width:thin;border:1px solid var(--card-line);border-radius:18px;background:var(--card);padding:14px}
+.panel-home{display:flex;flex-direction:column;gap:11px}
+.panel-choices{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px}
+.panel-choices:empty{display:none}
+.panel-choices>small,.panel-choices>p{grid-column:1/-1}
+.panel-control{display:none}
+.panel.editing .panel-home{display:none}
+.panel.editing .panel-control,.panel.settings-here .panel-control{display:block}
+.panel.settings-here .panel-control{margin-top:14px;border-top:1px solid var(--card-line);padding-top:4px}
+.studio-body .panel .page-editor.inspector{background:none;border:0;padding:0;border-radius:0}
+.panel .input-mode{background:none;border:0;padding:0;gap:9px}
+.panel .input-mode-label{font:700 14px/1.2 Body;letter-spacing:0;text-transform:none;color:var(--text);flex:1}
+.panel .input-mode>.help{order:1}
+.panel .input-keys{order:2;width:100%;display:grid;grid-template-columns:2fr 3fr}
+.panel .input-key{min-height:34px;white-space:nowrap}
+.panel .input-mode-line{order:3;flex-basis:100%;color:var(--dim)}
+.panel .play-offer{margin:0;padding:14px;gap:11px;background:#2a1a21;border-color:#ff5a5f66}
+.panel .play-offer h3{font-size:17px}
+.panel .play-offer-actions{gap:10px}
+.panel .play-offer p{display:none}
+.panel-page.inspector{margin:0;padding:0;border:0;background:none;display:block;overflow:visible}
+.panel-page .deck-page-bar,.deck-editor.panel-page .deck-page-bar{flex-direction:column;align-items:stretch;padding:0;gap:11px;border:0;background:none;box-shadow:none}
+.panel-page .page-name-field.inspector-field{flex-direction:column;align-items:stretch;gap:5px}
+.panel-page .page-name-field>span,.panel-page .page-name-field .option-label{font:500 11px/1.2 Body!important;letter-spacing:0;text-transform:none;color:var(--dim)}
+.inspector.panel-page.deck-editor input.lcd-input:not([type=checkbox]){width:100%}
+.panel-page .page-follow{flex:none;justify-content:space-between}
+.panel-page .page-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.panel-page .deck-style{flex:1}
+.panel-page .style-choice{flex:1;justify-content:center}
+.panel-page .deck-style::before{content:none}
+/* The colour of a tag never argues with the colour of the button beside it. */
+.studio-body .pad-dot.pad-xbox{background:#26222f;color:#fff}
+/* The clicked button's own page in the panel. */
+.panel .target-kinds{grid-template-columns:1fr 1fr;gap:7px}
+.panel .kind-tile{min-height:44px;padding:7px 9px;grid-template-rows:auto;column-gap:8px;border-radius:11px;background:var(--field)}
+.panel .kind-tile small{display:none}
+.panel .kind-tile b{font:700 12px/1.2 Body;align-self:center}
+.panel .kind-icon{grid-row:1;width:22px;height:22px}
+.panel .target-body{gap:9px}
+/* A choice as one line. */
+.pick{position:relative;min-width:0;width:100%}
+.pick>summary{list-style:none;display:flex!important;flex-direction:column;gap:3px;border:1px solid #ffffff1f;border-radius:11px;background:var(--field);padding:7px 28px 7px 11px;position:relative;min-height:48px;justify-content:center;cursor:default}
+.pick>summary::-webkit-details-marker{display:none}
+.pick>summary::after{content:'';position:absolute;right:13px;top:50%;width:6px;height:6px;margin-top:2px;border:solid var(--dim);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.pick>summary:hover{border-color:#ffffff40}
+.pick[open]>summary{border-color:var(--mode)}
+.pick-title{font:500 11px/1.2 Body;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pick-value{min-width:0}
+.pick-now{font:700 13px/1.2 Body;color:var(--text);display:block;overflow-wrap:anywhere}
+.panel-choices .pick>summary{padding-right:24px}
+.panel-choices .pick>summary::after{right:11px}
+.pick-value small{font:11px/1.3 Body;color:var(--dim)}
+.pick-pop{position:absolute;z-index:40;top:calc(100% + 6px);left:0;min-width:100%;width:max-content;max-width:min(560px,86vw);max-height:62vh;overflow:auto;padding:12px;border-radius:14px;border:1px solid #ffffff2e;background:#211e2c;box-shadow:0 18px 50px #000c}
+.pick.up>.pick-pop{top:auto;bottom:calc(100% + 6px)}
+.pick:not([open])>.pick-pop{display:none}
+.panel:has(.pick[open]){overflow:visible}
+.pick-pop .picture-choices{flex-wrap:wrap;width:auto}
+.pick-pop .picture-choice{flex:0 0 118px}
+.pick-pop .types{display:flex;flex-wrap:wrap;gap:7px}
+.build-art{display:grid!important;place-items:center;font:300 34px/1 Body;color:var(--dim)}
+.profile-pick .pick-pop{width:284px;display:flex;flex-direction:column;gap:12px}
+.profile-pick .pick-pop>*{flex:none}
+.profile-pick .pick-pop h4{display:none}
+.profile-pick .cartridges{overflow:visible;gap:6px;padding:0;min-height:0!important}
+.profile-pick .cartridge{border-radius:10px;background:#15131e;box-shadow:none}
+.profile-pick .cartridge.in{background:#2d1b22;box-shadow:none}
+.profile-pick .cartridge::before,.profile-pick .loaded-tag{display:none!important}
+/* Look: every finish in one row. */
+.page-look,.settings-group{border:1px solid var(--card-line);border-radius:18px!important;background:var(--card);padding:12px 14px!important}
+.page-look{display:flex;flex-direction:column;gap:8px;position:relative;border:1px solid var(--card-line)!important}
+.look-row{gap:0}
+.card-head{display:flex;align-items:center;gap:12px;min-width:0;margin-inline-end:120px}
+.card-head .settings-note{flex:1;min-width:0}
+.panel.more::after{content:'';position:sticky;bottom:-14px;display:block;height:44px;margin-top:-44px;background:linear-gradient(#0000,var(--card) 85%);pointer-events:none}
+.look-row .shelf-chips{position:absolute;right:14px;top:9px;z-index:2;gap:4px}
+.look-row .shelf-chip{display:none}
+.look-row .shelf-chip[data-shelf=mix-match],.look-row .shelf-chip[data-shelf=free]{display:inline-flex}
+.studio-body .look-row .finish-gallery{display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:0}
+.studio-body .look-row .finish-shelf{flex:none}
+.look-row .finish-grid{flex-wrap:nowrap;gap:8px}
+.look-row .finish-tile{flex:0 0 104px;max-width:none;background:var(--field);position:relative}
+.look-row .finish-shelf h5{display:none}
+.studio-body .look-row .mix-panel{flex:1;padding:0;border:0;background:none}
+/* Sound and feel: one row. */
+.settings-fields{display:block}
+.settings-structure{display:none!important}
+.studio-body .settings-feel{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+.settings-feel .card-head{grid-column:1/-1;margin-inline-end:0}
+.page-settings .inspector-field,.panel-choices .inspector-field{gap:3px;position:relative;align-items:stretch}
+:is(.page-settings,.panel-choices) .inspector-field:not(.compact){border:1px solid #ffffff1f;border-radius:11px;background:var(--field);padding:7px 11px;min-height:48px;justify-content:center}
+:is(.page-settings,.panel-choices) .inspector-field:not(.compact) .option-label,:is(.page-settings,.panel-choices) .inspector-field:not(.compact)>span{font:500 11px/1.2 Body;color:var(--dim)}
+:is(.page-settings,.panel-choices) .inspector-field:not(.compact) select{border:0;background:none;padding:0;min-height:0;font:700 13px/1.25 Body;color:var(--text);width:100%}
+.page-settings .range-line{gap:6px}
+.page-settings .range-line input{min-width:0;flex:1}
+.page-settings .range-line output{font:700 13px Body;color:var(--text)}
+/* The question marks wait for the pointer or the keyboard. */
+.page .help{visibility:hidden}
+.panel .input-mode>.help,.page .option-with-help:hover .help,.page .option-with-help:focus-within .help,.page .inspector-field:hover .help,.page .inspector-field:focus-within .help,.page .cartridge:hover .help,.page .profile-name:is(:hover,:focus-within) .help,.mode-slot:is(:hover,:focus-within) .help,.page-look:is(:hover,:focus-within) .card-title .help,.mix-panel:is(:hover,:focus-within) h5 .help{visibility:visible}
+.card-title:has(.help){display:flex;align-items:center;gap:8px;min-height:20px}
+:is(.page-settings,.panel-choices) :is(.option-with-help,.option-label){position:static}
+:is(.page-settings,.panel-choices) .inspector-field .help{position:absolute;right:6px;top:5px;margin:0}
+.compact>.help{width:20px;height:20px;min-width:20px;border-radius:50%;padding:0;display:inline-flex;align-items:center;justify-content:center;font:700 12px Body;line-height:1;z-index:2}
+.compact .pick-title{padding-right:12px}
+:is(.page-settings,.panel-choices) .option-label>span,:is(.page-settings,.panel-choices) .inspector-field>span{white-space:nowrap}
+.settings-feel>.option-with-help,.settings-feel .compact,.panel-choices>.option-with-help{width:100%;min-width:0}
+/* Settings: plain rows with a switch. */
+.studio-body .settings-dialog .settings-lcd{background:var(--field)!important;background-image:none!important;border:1px solid #ffffff1f;border-radius:13px;box-shadow:none;padding:12px 14px;margin:0 0 9px;color:var(--text)!important;text-shadow:none}
+.studio-body .settings-dialog .settings-lcd :is(label,p){font-family:Body;letter-spacing:0;text-transform:none;color:var(--text)!important;text-shadow:none}
+.studio-body .settings-dialog .settings-lcd label{font:700 14px/1.3 Body}
+.studio-body .settings-dialog .settings-lcd p{font:12px/1.4 Body;color:var(--dim)!important;margin:4px 0 0}
+.settings-dialog .settings-lcd::before,.settings-dialog .settings-lcd::after{display:none!important}
+@media(max-width:1099px){.bench{grid-template-columns:minmax(0,1fr)}.panel{height:auto;max-height:none}}
+
+/* The games this profile switches on for by itself: one more line under the choices. */
+.games-pick .game-follow{background:none;border:0;padding:4px 2px;gap:9px}
+.games-pick .pick-now{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+/* While the first game is on offer, the panel holds only that and what games get. */
+.panel:has(.play-offer) :is(.panel-choices,.games-pick){display:none}
+/* Every box of the row is as wide as its cell. */
+.settings-feel .inspector-field{width:100%;max-width:none;min-width:0;margin:0}
+.settings-feel .compact>.pick{width:100%}
+.settings-feel .pick>summary{width:100%;margin:0;box-sizing:border-box}
+.settings-feel .pick-now{overflow-wrap:normal}
+.settings-feel .pick>summary{padding-right:20px}
+.settings-feel .pick>summary::after{right:10px}
+.settings-feel .pick{padding:0!important}
+.settings-feel :is(.compact,.pick)>*{max-width:none}
+.settings-feel .pick{display:block!important}
+.settings-feel .pick>summary{min-height:52px}
+
+/* The deck on one page: the keys to pick from take the height that is left, with a scroll of their own. */
+.page-deck{display:flex;flex-direction:column;overflow:hidden;--picture-h:clamp(290px,46vh,600px)}
+.page-deck>*{flex:none}
+.studio-body .page-deck>.page-editor.inspector{flex:1;min-height:0;display:flex;padding:12px 14px;border:1px solid var(--card-line);border-radius:18px;background:var(--card);overflow:hidden}
+.page-deck>.page-editor>*{flex:1;min-width:0;min-height:0}
+.page-deck>.page-editor .deck-editor{height:100%;gap:9px;overflow-y:auto;scrollbar-width:thin}
+.page-deck .deck-shelf{flex:1;min-height:150px;gap:9px}
+.page-deck .deck-shelf>*{flex:none}
+.page-deck .shelf-line{display:flex;align-items:center;gap:12px}
+.page-deck .deck-shelf .shelf-head{flex:1;min-width:0;display:flex;align-items:baseline;gap:12px}
+.page-deck .deck-shelf .shelf-head h3{font:700 14px/1.2 Body;white-space:nowrap}
+.page-deck .deck-shelf .shelf-head p{margin:0;font:12px/1.3 Body;color:var(--dim);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.page-deck .deck-shelf.full .shelf-head p{color:var(--text)}
+.page-deck .deck-editor input.shelf-search:not([type=checkbox]){flex:0 0 250px;min-width:0}
+.page-deck .deck-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:4px;padding:1px}
+.page-deck .deck-chip{height:28px;border-radius:9px;border-color:transparent;background:none;box-shadow:none;font:600 12px/1 Body;flex:none}
+.page-deck .deck-chip:hover{background:#ffffff0d}
+.page-deck .deck-chip.on{background:#ffffff1c;color:var(--text);border-color:transparent}
+.page-deck .deck-chip .pro-tag{position:static;margin-left:5px}
+.page-deck .deck-shelf .deck-tiles{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;align-content:start;padding:8px;background:var(--field);box-shadow:none;border:1px solid var(--card-line)}
+/* The deck's own lines in the panel. */
+.panel-page .style-choice.on{border-color:var(--mode)}
+.panel .deck-style{border-radius:11px;background:var(--field);border-color:#ffffff1f}
+.look-pick .pick-pop{width:100%;box-sizing:border-box;padding:10px}
+.look-pick .page-look{border:0!important;padding:0!important;background:none;gap:10px}
+.look-pick .look-row .shelf-chips{position:static;margin-bottom:8px}
+.studio-body .look-pick .look-row .finish-gallery{display:block;overflow:visible}
+.studio-body .look-pick .look-row .finish-shelf{margin:0 0 8px}
+.look-pick .look-row .finish-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.look-pick .look-row .finish-tile{width:auto;min-width:0;flex:none}
+.look-pick .look-row .shelf-chip.pro-chip{display:none}
+/* The clicked key's own page in the panel. */
+.panel .deck-editor .deck-keycard{display:block;padding:0;border:0;border-radius:0;background:none;box-shadow:none}
+.panel-control .deck-editor.inspector{margin:0;padding:0;border:0;background:none;display:block;overflow:visible}
+.panel-control .keycard-fields{gap:12px}
+.panel-control .keycard-top{flex-wrap:nowrap;gap:12px}
+.panel-control .key-preview-tray{width:78px;height:78px;border-radius:16px;flex:none;align-self:center}
+.panel-control .key-preview{width:72px;height:72px}
+.panel-control .key-name-field.inspector-field{flex:1;min-width:0;flex-direction:column;align-items:stretch;gap:5px;margin:0}
+.panel-control .key-name-field>span,.panel-control .key-name-field .option-label,.panel-control :is(.key-text-field,.key-url-field)>span:first-child{font:500 11px/1.2 Body!important;letter-spacing:0;text-transform:none;color:var(--dim)}
+.inspector.panel-control .deck-editor .key-name-field input.lcd-input:not([type=checkbox]),.panel-control .deck-editor .key-name-field input.lcd-input:not([type=checkbox]){width:100%;box-sizing:border-box}
+.panel-control .gesture-field{flex-direction:row;align-items:center;gap:6px}
+.panel-control .key-gestures{flex:1;flex-wrap:nowrap;gap:3px;padding:3px;border:1px solid #ffffff1f;border-radius:11px;background:var(--field)}
+.panel-control .gesture{flex:1;width:auto;align-items:center;padding:8px 4px;border-color:transparent;background:none;box-shadow:none;font:600 12px/1.1 Body;text-align:center}
+.panel-control .gesture.on{background:var(--mode);color:#210b0c;border-color:transparent}
+.panel-control .gesture.set:not(.on){color:var(--text);text-decoration:underline;text-underline-offset:3px}
+.panel-control .deck-editor .key-does,.deck-editor.inspector .key-does{font:600 13px/1.35 Body;color:var(--text)}
+.panel-control .keycard-looks{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.panel-control .keycard-looks .pick-now{display:flex;align-items:center;min-height:22px}
+.pick-led{width:18px;height:18px;border-radius:50%;background:var(--led);box-shadow:0 0 0 1px #ffffff2e}
+.pick-icon{width:24px;height:24px;display:block}
+.panel-control .keycard-looks .pick-pop{width:270px;box-sizing:border-box}
+.panel-control .key-colours{gap:9px}
+.panel-control .colour-led{width:30px;height:30px}
+.panel-control :is(.key-text-field,.key-url-field){flex-direction:column;align-items:stretch;gap:5px}
+.panel-control .keycard-tools{justify-content:space-between}
+.panel-control .key-done{background:var(--mode);border-color:var(--mode);color:#210b0c;flex:1 0 100%;height:36px;justify-content:center;font:700 13px/1 Body}
+.panel-control .step-list{flex-direction:column}
+@media(max-height:759px){.page-deck{overflow-y:auto}.studio-body .page-deck>.page-editor.inspector{flex:none;height:330px}}
+@media(max-width:1099px){.page-deck{overflow-y:auto}.studio-body .page-deck>.page-editor.inspector{flex:none;height:380px}}
+/* A line's question mark never takes room from it. */
+.page-deck .option-with-help{position:relative}
+.panel-page .deck-page-bar .option-with-help>.help,.panel-control .option-with-help>.help,.page-deck .shelf-line .option-with-help>.help{position:absolute;right:4px;top:4px;z-index:2}
+.page-deck .shelf-line .option-with-help>.help{top:50%;margin-top:-9px;right:8px}
+.panel-page .choice-label,.panel-control :is(.key-moves>span:first-child,.key-moves>.option-label){font:500 11px/1.2 Body!important;letter-spacing:0;text-transform:none;color:var(--dim)}
+.panel-control .gesture-field>:is(.choice-label,.option-label){display:none}
+.panel-page .page-name-field.inspector-field{flex-direction:row;align-items:center;gap:10px}
+.inspector.panel-page.deck-editor .page-name-field input.lcd-input:not([type=checkbox]){flex:1;width:auto;min-width:0}
+.panel-page .page-tools{width:100%;margin:0}
+.panel-page .deck-style{margin-left:auto;flex:0 1 auto}
+.panel-page .page-tools:has(.page-remove) .deck-style{flex:1}
+.page-deck .panel-home{gap:10px}
+.panel-control .pick-pop .choice-label{display:none}
+.panel-control .key-icons{gap:4px}
+.panel-control .icon-cap{width:36px;height:36px}
+.panel-control .icon-cap canvas{width:32px;height:32px}
+.panel-control .keycard-looks .pick-pop{width:294px;padding:9px}

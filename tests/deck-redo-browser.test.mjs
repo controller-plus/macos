@@ -8,7 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import {studioBrowser, studioPage} from './support/studio-browser.mjs';
+import {openLine, studioBrowser, studioPage} from './support/studio-browser.mjs';
 import {pause, until} from './support/desktop-review-fixture.mjs';
 import {ALLOWED_KEYS} from '../runtime/web/preset-model.mjs';
 import {createDeckStore} from '../runtime/decks.mjs';
@@ -29,6 +29,8 @@ async function appsForPictures() {
   return pictureApps.length ? pictureApps : FIXED_APPS;
 }
 
+// The keys of a deck page: the one block of screens, wherever it stands in the layout.
+const keysOf = surface => { const find = n => n.shape === 'screen' ? n : (n.children || []).map(find).find(Boolean); return find(surface.root); };
 async function open(t, browser, [w, h], {pro = false, pictures = false, newIcons = false} = {}) {
   const actions = [], decks = createDeckStore({platform: 'darwin', installed: INSTALLED});
   const apps = pictures ? await appsForPictures() : FIXED_APPS;
@@ -42,7 +44,7 @@ async function open(t, browser, [w, h], {pro = false, pictures = false, newIcons
   await until(() => p.seat()?.pro === pro, 'pro status');
   await c.api({action: 'first-minute-dismiss', playerId: p.id});
   const counts = {}; let step = '';
-  const click = async selector => { await page.waitForSelector(selector); await page.$eval(selector, e => e.scrollIntoView({block: 'center'})); await page.locator(selector).click(); if (step) counts[step] = (counts[step] || 0) + 1; await pause(140); };
+  const click = async selector => { await openLine(page, selector); await page.$eval(selector, e => e.scrollIntoView({block: 'center'})); await page.locator(selector).click(); if (step) counts[step] = (counts[step] || 0) + 1; await pause(140); };
   const begin = name => { step = name; counts[name] = 0; };
   // The flow is measured: keep its count and stop counting.
   const end = () => { if (step) measuredClicks[step] = counts[step]; step = ''; };
@@ -51,7 +53,7 @@ async function open(t, browser, [w, h], {pro = false, pictures = false, newIcons
   const page0 = () => deck().pages.find(x => x.id === (p.seat().deckPage || deck().pages[0].id));
   const saved = async (check, label) => until(async () => { try { return !!check(deck()); } catch { return false; } }, label);
   const view = () => [...p.frames].reverse().find(f => f.type === 'view')?.view;
-  const grid = v => v.surface.root.children[1].children.find(n => n.shape === 'screen');
+  const grid = v => keysOf(v.surface);
   return {c, page, p, actions, decks, deck, page0, saved, view, grid, click, begin, end, counts, shot};
 }
 
@@ -180,8 +182,8 @@ test('fewest clicks: add in one, change in two, record by pressing, apps, text a
   await s.click('.gesture[data-gesture=action]');
   await page.$eval('.key-name-field input', e => e.select()); await page.keyboard.type('Music');
   await s.saved(d => d.pages[0].keys.find(k => k.id === 'play-pause').label === 'Music', 'renamed');
-  await s.click('.colour-led[aria-label="Colour #ec4899"]');
-  await s.saved(d => d.pages[0].keys.find(k => k.id === 'play-pause').color === '#ec4899', 'recoloured');
+  await s.click('.colour-led[aria-label="Colour #ff6fae"]');
+  await s.saved(d => d.pages[0].keys.find(k => k.id === 'play-pause').color === '#ff6fae', 'recoloured');
   await s.click('.icon-cap[aria-label="Picture: heart"]');
   await s.saved(d => d.pages[0].keys.find(k => k.id === 'play-pause').icon === 'heart', 'new picture');
   // Remove.
@@ -209,13 +211,13 @@ test('pages: a free phone is offered Pro where it asks; a Pro phone adds an app 
   await free.click('.style-choice[data-style=glass]');
   assert.match(await free.page.$eval('.deck-pro-note', e => e.textContent), /Glass keys come with Pro/);
   assert.equal(free.deck().id, 'home', 'nothing was changed');
-  // A glass deck made on a Pro phone, given to this free phone: the phone draws its keys Bright,
-  // the page shows Bright chosen, and asking for Glass says why. The deck stays glass.
+  // A glass deck made on a Pro phone, given to this free phone: the phone draws its keys Dark,
+  // the page shows Dark chosen, and asking for Glass says why. The deck stays glass.
   await free.decks.save({...structuredClone(free.decks.get('home')), id: 'glassy', name: 'Glassy', style: 'glass'});
   assert.equal((await free.c.api({action: 'studio-select', playerId: free.p.id, mode: 'deck', id: 'glassy'})).status, 200);
   await free.page.waitForSelector('.cartridge-load[data-profile=glassy][aria-pressed=true]');
-  await until(() => { try { return free.grid(free.view()).keys.every(k => k.fill === true); } catch { return false; } }, 'the free phone draws Bright keys');
-  await free.page.waitForSelector('.style-choice[data-style=bright].on', {timeout: 5000});
+  await until(() => { try { return free.grid(free.view()).keys.every(k => k.fill === true); } catch { return false; } }, 'the free phone draws Dark keys');
+  await free.page.waitForSelector('.style-choice[data-style=dark].on', {timeout: 5000});
   assert.equal(await free.page.$eval('.style-choice[data-style=glass]', e => e.classList.contains('on') || e.getAttribute('aria-checked') === 'true'), false);
   assert.equal(await free.page.$$eval('.style-choice[data-style=glass] .pro-tag', es => es.length), 1);
   await free.click('.style-choice[data-style=glass]');

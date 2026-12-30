@@ -209,8 +209,8 @@ dialog .guide dd{margin:2px 0 0}
 .entry-shell #code-message{margin:12px 0 0;min-height:3.3em}
 .entry-shell #code-message.error{width:fit-content;max-width:100%;padding:2px 6px;background:#35442a;color:#c9d7ac}
 @media(prefers-reduced-motion:reduce){.code-cells:focus-within .code-cell.cursor::after{animation:none}}
-/* JOIN lights up (red, like SCAN) only once all six characters are in. */
-.entry-scroll-keys #code-join:disabled{border-color:#35313b;background:linear-gradient(#66616b,#44404b);box-shadow:inset 0 2px #ffffff38,0 3px #2d2932,0 0 0 3px #a49d98;color:#9d969e}
+/* JOIN is pale until all six characters are in. Then it lights up. */
+.entry-scroll-keys #code-join:disabled{opacity:.45}
 
 /* SCAN QR (Kaan, 18 Dec 2026): the scan screen's own key, lime rubber with a viewfinder printed on
    it and a ring that breathes round it, the one light on the handheld to follow (steady when motion
@@ -232,6 +232,16 @@ dialog .guide dd{margin:2px 0 0}
 .scan-art path{fill:none}.scan-art rect{stroke:none}
 .entry.scan-prompt:not(.camera-on) .scan-art{display:block}
 @media(max-height:560px){.entry.scan-prompt .scan-art{display:none!important}}
+/* controller.plus adds where a code is (noCodeText). A short glass keeps the title and that line: the
+   picture goes first, then the shorter line, then the address, which HELP has too. */
+@media(max-height:700px){.entry.scan-prompt.no-code .scan-art{display:none!important}}
+@media(max-height:600px){.entry.scan-prompt.no-code #join-message{display:none}}
+@media(max-height:360px){
+  .entry.scan-prompt.no-code #entry-contact{display:none}
+  .entry.scan-prompt.no-code #entry-viewport{gap:6px}
+  .entry.scan-prompt.no-code #entry-viewport h1{font-size:min(24px,7cqi)}
+  .entry.scan-prompt.no-code #entry-viewport p{font-size:12px}
+}
 .scan-pointer{display:none;position:absolute;left:var(--scan-x,30%);bottom:8px;width:22px;height:20px;margin-left:-11px;background:#2a3820;clip-path:polygon(32% 0,68% 0,68% 45%,100% 45%,50% 100%,0 45%,32% 45%);pointer-events:none}
 .entry.scan-prompt:not(.camera-on):not(.entering-code) .scan-pointer{display:block}
 @media(prefers-reduced-motion:reduce){.scan-key::after{animation:none;opacity:.85}}

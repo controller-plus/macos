@@ -199,7 +199,6 @@
   "Choose the apps “{0}” shows for": "Choisir les applis où afficher « {0} »",
   "Choose the body, buttons, screen and effect separately. Mixes need Pro on this phone.": "Choisissez séparément le boîtier, les boutons, l’écran et l’effet. Les combinaisons nécessitent Pro sur ce téléphone.",
   "Choose the colour of this deck button on your phone.": "Choisissez la couleur de ce bouton du panneau sur votre téléphone.",
-  "Choose the controller your game shows on screen. The phone’s buttons then carry the same letters or shapes: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are. Choose No controller when the game should get only keys and the mouse: this computer then shows it no gamepad, and a button with no key or mouse action does nothing.": "Choisissez la manette que le jeu affiche à l’écran. Les boutons du téléphone porteront les mêmes lettres ou symboles : A en bas pour Xbox, les quatre symboles pour PlayStation et B en bas pour Nintendo. Les touches attribuées restent inchangées. Choisissez Aucune manette si le jeu doit recevoir uniquement les commandes du clavier et de la souris. L’ordinateur ne présentera alors aucune manette au jeu et les boutons sans action de clavier ou de souris seront sans effet.",
   "Choose the deck page this button will show on your phone.": "Choisissez la page du panneau que ce bouton affichera sur votre téléphone.",
   "Choose the four keys this stick presses, one for each direction. W A S D and the arrow keys are one click; or press your own key for each direction.": "Choisissez les quatre touches actionnées par ce levier, une par direction. Sélectionnez W A S D ou les flèches en un clic, ou appuyez sur la touche de votre choix pour chaque direction.",
   "Choose the games for": "Choisir les jeux pour",
@@ -1471,6 +1470,20 @@
   "“{0}” is full: {1} of {2} keys. Remove one, or add a page.": "« {0} » est plein : {1} touches sur {2}. Retirez une touche ou ajoutez une page.",
   "“{0}” is now in front.": "« {0} » est maintenant au premier plan.",
   "”. Sounds, pictures and apps stay on the computer that exported it: choose them again here.": "». Les sons, les images et les apps restent sur l’ordinateur qui a exporté le panneau. Sélectionnez-les de nouveau ici.",
-  "← Move": "← Déplacer"
+  "← Move": "← Déplacer",
+  "Dark": "Foncées",
+  "This deck has glass keys on Pro phones. This phone shows dark ones until it has Pro.": "Ce panneau a des touches en verre sur les cellulaires avec Pro. Sur ce cellulaire, les touches restent foncées tant qu’il n’a pas Pro.",
+  "Dark keys are rubber with a coloured picture. Glass keys are lit from behind, like a studio deck. Glass needs Pro on that phone.": "Les touches foncées sont en caoutchouc avec une image en couleur. Les touches en verre sont rétroéclairées, comme sur une console de studio. Il faut Pro sur le cellulaire en question pour avoir les touches en verre.",
+  "In games this phone is": "Dans les jeux, ce cellulaire est",
+  "What every button does": "Le rôle de chaque bouton",
+  "Use it for these games": "Utiliser pour ces jeux",
+  "Profile and buttons": "Profil et boutons",
+  "Sound and feel": "Son et sensations",
+  "Ready-made": "Styles prédéfinis",
+  "Build your own": "Crée ta manette",
+  "Add my Steam games": "Ajouter mes jeux Steam",
+  "Your own": "À ton goût",
+  "Lock screen": "Verrouiller l’écran",
+  "Pick what your game shows on screen: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are.": "Choisis ce que ton jeu affiche à l’écran : A en bas pour Xbox, les quatre symboles pour PlayStation, B en bas pour Nintendo. Les touches du clavier que tu as assignées restent les mêmes."
  }
 }

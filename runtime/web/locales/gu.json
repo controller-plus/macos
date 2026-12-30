@@ -199,7 +199,6 @@
   "Choose the apps “{0}” shows for": "જે ઍપમાં “{0}” દેખાય તે પસંદ કરો",
   "Choose the body, buttons, screen and effect separately. Mixes need Pro on this phone.": "બૉડી, બટનો, સ્ક્રીન અને ઇફેક્ટ અલગ અલગ પસંદ કરો. સંયોજનો માટે આ ફોન પર Pro જરૂરી છે.",
   "Choose the colour of this deck button on your phone.": "ફોન પર પૅનલના આ બટનનો રંગ પસંદ કરો.",
-  "Choose the controller your game shows on screen. The phone’s buttons then carry the same letters or shapes: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are. Choose No controller when the game should get only keys and the mouse: this computer then shows it no gamepad, and a button with no key or mouse action does nothing.": "ગેમ સ્ક્રીન પર જે કંટ્રોલર બતાવે છે તે પસંદ કરો. ફોનનાં બટનો પર એ જ અક્ષરો કે આકારો દેખાશે: Xbox માટે નીચે A, PlayStation માટે ચાર આકારો અને Nintendo માટે નીચે B. તમે સેટ કરેલી કી બદલાશે નહીં. ગેમને ફક્ત કી અને માઉસનું ઇનપુટ આપવું હોય તો કંટ્રોલર વિના પસંદ કરો. ત્યારે કમ્પ્યુટર ગેમને કોઈ ગેમપૅડ બતાવશે નહીં અને કી કે માઉસની ક્રિયા વગરનું બટન કંઈ નહીં કરે.",
   "Choose the deck page this button will show on your phone.": "આ બટન ફોન પર જે પૅનલ પેજ બતાવશે તે પસંદ કરો.",
   "Choose the four keys this stick presses, one for each direction. W A S D and the arrow keys are one click; or press your own key for each direction.": "આ સ્ટિક જે ચાર કી દબાવશે તે પસંદ કરો, દરેક દિશા માટે એક. W A S D અથવા તીરવાળી કી એક ક્લિકથી પસંદ કરો અથવા દરેક દિશા માટે તમારી પોતાની કી દબાવો.",
   "Choose the games for": "આ માટે ગેમ્સ પસંદ કરો:",
@@ -1471,6 +1470,20 @@
   "“{0}” is full: {1} of {2} keys. Remove one, or add a page.": "“{0}” ભરાઈ ગયું છે: {2} માંથી {1} કી. એક કી દૂર કરો અથવા પેજ ઉમેરો.",
   "“{0}” is now in front.": "“{0}” હવે સામે છે.",
   "”. Sounds, pictures and apps stay on the computer that exported it: choose them again here.": "”. અવાજો, ચિત્રો અને ઍપ્સ પૅનલ એક્સપોર્ટ કરનાર કમ્પ્યુટર પર જ રહે છે. અહીં તેમને ફરી પસંદ કરો.",
-  "← Move": "← ખસેડો"
+  "← Move": "← ખસેડો",
+  "Dark": "ઘેરી",
+  "This deck has glass keys on Pro phones. This phone shows dark ones until it has Pro.": "Pro ધરાવતા ફોન પર આ પૅનલમાં કાચની કી હોય છે. આ ફોનમાં Pro આવે ત્યાં સુધી ઘેરી કી દેખાશે.",
+  "Dark keys are rubber with a coloured picture. Glass keys are lit from behind, like a studio deck. Glass needs Pro on that phone.": "ઘેરી કી રબરની હોય છે અને તેના પર રંગીન ચિત્ર હોય છે. કાચની કી સ્ટુડિયોની પૅનલની જેમ પાછળથી પ્રકાશિત થાય છે. કાચની કી માટે એ ફોનમાં Pro હોવું જરૂરી છે.",
+  "In games this phone is": "ગેમમાં આ ફોન છે",
+  "What every button does": "દરેક બટન શું કરે છે",
+  "Use it for these games": "આ ગેમ માટે વાપરો",
+  "Profile and buttons": "પ્રોફાઇલ અને બટનો",
+  "Sound and feel": "અવાજ અને અનુભવ",
+  "Ready-made": "તૈયાર લુક",
+  "Build your own": "તમારું પોતાનું બનાવો",
+  "Add my Steam games": "મારી Steam ગેમ ઉમેરો",
+  "Your own": "તમારી પસંદગી",
+  "Lock screen": "સ્ક્રીન લૉક કરો",
+  "Pick what your game shows on screen: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are.": "ગેમ સ્ક્રીન પર જે બતાવે છે તે પસંદ કરો: Xbox માટે નીચે A, PlayStation માટે ચાર આકાર, Nintendo માટે નીચે B. તમે સેટ કરેલી કીબોર્ડની કી બદલાશે નહીં."
  }
 }

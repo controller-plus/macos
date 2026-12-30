@@ -1,16 +1,16 @@
 import type { Session, ControlState, FeedbackRequest, ControllerRequirements, PeerConnectionConstructor } from "./index.js";
-import type { GamepadInstruments, InstrumentPatch } from "./index.js";
+import type { GamepadInstruments, InstrumentPatch, VolumeKeys } from "./index.js";
 import type { Feature, ClockEstimate, MotionState, ViewResult } from "./index.js";
 import type { PlayerConnection, PlayerConnectionEvent, PlayerDisconnect } from "./index.js";
 export type { PlayerConnection, PlayerConnectionEvent, PlayerDisconnect } from "./index.js";
 import type { SurfacePatch } from "./surface.js";
-export type { GamepadInstruments, InstrumentPatch } from "./index.js";
+export type { GamepadInstruments, InstrumentPatch, VolumeKeys, VolumeButton } from "./index.js";
 export { movement, BUTTONS, NEUTRAL } from "./controls.js";
-export { trackPlayers } from "./players.js";
+export { trackPlayers, hasVolumeKeys } from "./players.js";
 export type { TrackedPlayer, TrackedPlayers, TrackPlayersOptions, TrackableRoom } from "./players.js";
 export declare const DEFAULT_RELAY: string;
 export type ControllerInput = ControlState;
-export interface PlayerView { id?: string; kind: "remote" | "gamepad" | "choices" | "secret-role" | "waiting" | "surface" | string; notice?:import('./index.js').Notice; title?: string; text?: string; choices?: Array<{ id: string; label: string; event?: string }>; submitted?: boolean; instruments?: GamepadInstruments|null; /** Gamepad and Remote views: the game's name for this player ("P1 RED"), up to 16 printable ASCII characters, shown in place of the name the player typed. */ playerLabel?: string; [key: string]: unknown }
+export interface PlayerView { id?: string; kind: "remote" | "gamepad" | "choices" | "secret-role" | "waiting" | "surface" | string; notice?:import('./index.js').Notice; title?: string; text?: string; choices?: Array<{ id: string; label: string; event?: string }>; submitted?: boolean; instruments?: GamepadInstruments|null; /** Gamepad, Remote and surface views: the buttons (on a surface, the ids of its keys) that an Android phone's volume buttons press too. */ volumeKeys?: VolumeKeys<string>|null; /** Gamepad and Remote views: the game's name for this player ("P1 RED"), up to 16 printable ASCII characters, shown in place of the name the player typed. */ playerLabel?: string; /** Every kind of view: the game's color for this player as "#rrggbb". The light around the controller takes it. */ playerColor?: string; [key: string]: unknown }
 export {remotePointer,remoteAngles,remoteSwing,createRemotePlayer} from './index.js';
 export type {RemoteView,Notice,Swing,Flick,RemoteEvent} from './index.js';
 /** The oldest Controller+ app this game works with, e.g. { controller: "0.2.0" }, or one per platform: { controller: { ios: "1.4.0", android: "1.5.0" } }. */
@@ -51,10 +51,12 @@ export interface CreateRoomOptions {
   allowedOrigins?: string[];
   WebSocketImpl?: typeof WebSocket;
   fetchImpl?: typeof fetch;
+  /** Cancel pending room setup, including the socket handshake. Once opened, use room.close(). */
+  signal?: AbortSignal;
   /** Direct phone links when both sides can (default true). */
   peer?: boolean;
   RTCPeerConnectionImpl?: PeerConnectionConstructor;
-  /** Gamepads plugged into this computer become players too (default true). */
+  /** Gamepads plugged into this computer become players too (default true). Phones still work if the browser blocks gamepads. */
   localControllers?: boolean;
   requires?: AppRequirement;
   features?: readonly string[];
@@ -75,6 +77,8 @@ export interface RelayPlayer {
   link?: number;
   app?: { platform: string; version: string } | null;
   motionRevision?: number | null;
+  /** What the phone said it can do when it joined; empty where the relay does not pass it on. */
+  capabilities?: readonly string[];
   network?: string;
   route?: Route;
   roundTripMs?: number | null;
@@ -86,7 +90,7 @@ export interface RelayPlayer {
 export type FeedbackStatus = "played" | "fallback" | "unavailable" | "rate_limited";
 /** Hooks may remove seats, close peers or close the room. Retirement stops only work owned by that lifetime. */
 export declare class RelayRoom {
-  constructor(created: { room: string; joinURL: string; joinCode?: string | null; qrSVG?: string; expires?: string; hostToken: string; endpoint: string }, WebSocketImpl: unknown, options?: Omit<CreateRoomOptions, "game" | "RTCPeerConnectionImpl"> & { game?: {id:string;name:string}; RTCPeerConnectionImpl?: unknown });
+  constructor(created: { room: string; joinURL: string; joinCode?: string | null; qrSVG?: string; expires?: string; hostToken: string; endpoint: string }, WebSocketImpl: unknown, options?: Omit<CreateRoomOptions, "game" | "RTCPeerConnectionImpl" | "signal"> & { game?: {id:string;name:string}; RTCPeerConnectionImpl?: unknown });
   /** The room's id on the relay. Not for players to type: show joinCode for that. */
   readonly code: string;
   /** The origin of the relay this room lives on (https://host). */
@@ -110,7 +114,7 @@ export declare class RelayRoom {
   /** Runs before old input and peer resources are retired for a new socket incarnation. */
   on(type: "reconnect", callback: (value: { playerId: string; previousLink?: number; link?: number }) => void): () => void;
   /** A phone (or a gamepad on this computer) connected; resumed is true when a phone came back to the seat this room kept for it. */
-  on(type: "join", callback: (value: { playerId: string; name: string; source: "phone" | "gamepad"; resumed?: boolean; app?: { platform: string; version: string } | null; network?: string }) => void): () => void;
+  on(type: "join", callback: (value: { playerId: string; name: string; source: "phone" | "gamepad"; resumed?: boolean; app?: { platform: string; version: string } | null; capabilities?: string[]; network?: string }) => void): () => void;
   /** A phone disconnected; its seat is kept for five minutes. */
   on(type: "leave", callback: (value: { playerId: string; name: string }) => void): () => void;
   /** The same seat is reserved. Pause only this player until join with resumed: true. */

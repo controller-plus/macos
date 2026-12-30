@@ -59,8 +59,9 @@ export function createControllerHero({host,phone,profile,backend,selected=-1,onS
  options.mode=overrides.mode||profile.shape||options.mode;
  // Draw what the phone draws: its letters follow the family games see, shapes only if it can draw them.
  // A phone that cannot draw a profile's parts shows the built-in layout the computer asks for.
+ const own=phone.settings?.find(r=>r.id==='labels')?.value,ownLabels=['standard','classic','playstation'].includes(own)?own:null;
  const labels=presetFaceLabels(profile,table.physical),captions=presetCaptions(profile,table.physical);
- options.view={...options.view,completeControls:profile.parts&&normalizeParts(profile.parts)?partsView(profile.parts).completeControls:true,labels:presetLabelSet(profile,!!phone.labelShapes),...(labels?{faceLabels:labels}:{}),...(captions&&!tags?{captions}:{})};
+ options.view={...options.view,completeControls:profile.parts&&normalizeParts(profile.parts)?partsView(profile.parts).completeControls:true,labels:ownLabels||presetLabelSet(profile,!!phone.labelShapes),...(labels?{faceLabels:labels}:{}),...(captions&&!tags?{captions}:{})};
  // A controller built from parts is drawn from them (the phone draws the same).
  options.parts=built?.parts||null;
  // A resize may replace the buttons while a key is down.
@@ -110,7 +111,9 @@ export function createControllerHero({host,phone,profile,backend,selected=-1,onS
   const tag=stick?stickTag(profile.sticks[i-STICK],{type,off}):targetTag(table.get(profile,i),{type,off});
   b.dataset.control='b'+i;b.dataset.focusKey='control:'+i;b.setAttribute('aria-pressed',String(current===i));
   b.setAttribute('aria-label',controlName(i,type,names)+' · sends '+(stick?stickLabel(profile.sticks[i-STICK],type):targetLabel(table.get(profile,i),type))+(off&&tag.classList.contains('tag-pad')?tr(' · gamepad buttons do nothing on this computer yet'):''));
-  b.style.left=x+'%';b.style.top=y+'%';b.append(tag);art.append(b);hits.set(i,b);
+  b.style.left=x+'%';b.style.top=y+'%';b.append(tag);
+  const sent=stick?null:table.get(profile,i);if(stick?profile.sticks[i-STICK].mode===(i===STICK?'left':'right'):sent?.type==='pad'&&sent.button===i)b.classList.add('as-printed');
+  art.append(b);hits.set(i,b);
  }
  // Each tag sits on the nearest clear piece of the body: never over another tag, a control's own
  // letter, the LCD or the printed SELECT and START, and always inside the picture.

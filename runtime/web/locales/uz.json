@@ -199,7 +199,6 @@
   "Choose the apps “{0}” shows for": "“{0}” ko‘rsatiladigan ilovalarni tanlang",
   "Choose the body, buttons, screen and effect separately. Mixes need Pro on this phone.": "Korpus, tugmalar, ekran va effektni alohida tanlang. Kombinatsiyalar uchun bu telefonda Pro kerak.",
   "Choose the colour of this deck button on your phone.": "Telefoningizdagi bu panel tugmasining rangini tanlang.",
-  "Choose the controller your game shows on screen. The phone’s buttons then carry the same letters or shapes: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are. Choose No controller when the game should get only keys and the mouse: this computer then shows it no gamepad, and a button with no key or mouse action does nothing.": "O‘yiningiz ekranda ko‘rsatadigan kontrollerni tanlang. Telefon tugmalarida ham shu harf yoki shakllar ko‘rinadi: Xbox uchun pastda A, PlayStation uchun to‘rtta shakl, Nintendo uchun pastda B. Belgilangan klaviatura tugmalari o‘zgarmaydi. O‘yin faqat klaviatura va sichqoncha buyruqlarini olishi uchun Kontroller yo‘q variantini tanlang. Bunda kompyuter o‘yinga geympadni ko‘rsatmaydi va klaviatura yoki sichqoncha amali belgilanmagan tugmalar ishlamaydi.",
   "Choose the deck page this button will show on your phone.": "Bu tugma telefoningizda ko‘rsatadigan panel sahifasini tanlang.",
   "Choose the four keys this stick presses, one for each direction. W A S D and the arrow keys are one click; or press your own key for each direction.": "Bu stik bosadigan to‘rtta tugmani tanlang, har bir yo‘nalishga bittadan. W A S D yoki strelka tugmalarini bir bosishda tanlang yoki har bir yo‘nalish uchun o‘z tugmangizni bosing.",
   "Choose the games for": "O‘yinlarni tanlang:",
@@ -1471,6 +1470,20 @@
   "“{0}” is full: {1} of {2} keys. Remove one, or add a page.": "“{0}” to‘lgan: {2} ta tugmadan {1} tasi band. Bitta tugmani olib tashlang yoki sahifa qo‘shing.",
   "“{0}” is now in front.": "Hozir “{0}” oynasi faol.",
   "”. Sounds, pictures and apps stay on the computer that exported it: choose them again here.": "”. Tovushlar, rasmlar va ilovalar panel eksport qilingan kompyuterda qoladi. Ularni bu yerda qayta tanlang.",
-  "← Move": "← Surish"
+  "← Move": "← Surish",
+  "Dark": "To‘q rangli",
+  "This deck has glass keys on Pro phones. This phone shows dark ones until it has Pro.": "Pro bor telefonlarda bu panelning tugmalari shishadan. Bu telefonda Pro bo‘lguncha to‘q rangli tugmalar ko‘rinadi.",
+  "Dark keys are rubber with a coloured picture. Glass keys are lit from behind, like a studio deck. Glass needs Pro on that phone.": "To‘q rangli tugmalar rezinadan yasalgan, ustida rangli rasm bor. Shisha tugmalar studiya pultidagi kabi orqadan yoritiladi. Shisha tugmalar uchun o‘sha telefonda Pro bo‘lishi kerak.",
+  "In games this phone is": "O‘yinlarda bu telefon",
+  "What every button does": "Har bir tugmaning vazifasi",
+  "Use it for these games": "Shu o‘yinlar uchun ishlat",
+  "Profile and buttons": "Profil va tugmalar",
+  "Sound and feel": "Ovoz va his",
+  "Ready-made": "Tayyor uslublar",
+  "Build your own": "O‘z kontrolleringni yarat",
+  "Add my Steam games": "Steam o‘yinlarimni qo‘shish",
+  "Your own": "O‘zingniki",
+  "Lock screen": "Ekranni qulflash",
+  "Pick what your game shows on screen: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are.": "O‘yin ekranida nima ko‘rinsa, shuni tanla: Xbox uchun pastda A, PlayStation uchun to‘rtta shakl, Nintendo uchun pastda B. Sen belgilagan klaviatura tugmalari o‘zgarmaydi."
  }
 }

@@ -199,7 +199,6 @@
   "Choose the apps “{0}” shows for": "Kies bij welke apps ‘{0}’ verschijnt",
   "Choose the body, buttons, screen and effect separately. Mixes need Pro on this phone.": "Kies de behuizing, knoppen, het scherm en het effect afzonderlijk. Voor eigen combinaties heb je Pro nodig op deze telefoon.",
   "Choose the colour of this deck button on your phone.": "Kies de kleur van deze deckknop op je telefoon.",
-  "Choose the controller your game shows on screen. The phone’s buttons then carry the same letters or shapes: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are. Choose No controller when the game should get only keys and the mouse: this computer then shows it no gamepad, and a button with no key or mouse action does nothing.": "Kies de controller die je game op het scherm toont. De knoppen op je telefoon krijgen dezelfde letters of symbolen: A onderaan voor Xbox, de vier symbolen voor PlayStation en B onderaan voor Nintendo. Je ingestelde toetsen blijven ongewijzigd. Kies Geen controller als de game alleen toetsenbord- en muisinvoer moet krijgen. De computer toont de game dan geen gamepad en een knop zonder toets- of muisactie doet niets.",
   "Choose the deck page this button will show on your phone.": "Kies de deckpagina die deze knop op je telefoon toont.",
   "Choose the four keys this stick presses, one for each direction. W A S D and the arrow keys are one click; or press your own key for each direction.": "Kies de vier toetsen die deze stick indrukt, één per richting. W A S D en de pijltjestoetsen kies je met één klik. Je kunt ook voor elke richting een eigen toets indrukken.",
   "Choose the games for": "Kies de games voor",
@@ -1471,6 +1470,20 @@
   "“{0}” is full: {1} of {2} keys. Remove one, or add a page.": "‘{0}’ is vol: {1} van {2} toetsen. Verwijder een toets of voeg een pagina toe.",
   "“{0}” is now in front.": "‘{0}’ staat nu op de voorgrond.",
   "”. Sounds, pictures and apps stay on the computer that exported it: choose them again here.": "”. Geluiden, afbeeldingen en apps blijven op de computer die het deck heeft geëxporteerd. Kies ze hier opnieuw.",
-  "← Move": "← Verplaatsen"
+  "← Move": "← Verplaatsen",
+  "Dark": "Donker",
+  "This deck has glass keys on Pro phones. This phone shows dark ones until it has Pro.": "Op telefoons met Pro heeft dit paneel glazen toetsen. Op deze telefoon zie je donkere toetsen totdat je er Pro op hebt.",
+  "Dark keys are rubber with a coloured picture. Glass keys are lit from behind, like a studio deck. Glass needs Pro on that phone.": "Donkere toetsen zijn van rubber en hebben een afbeelding in kleur. Glazen toetsen zijn van achteren verlicht, zoals op een studiopaneel. Voor glazen toetsen heb je Pro nodig op die telefoon.",
+  "In games this phone is": "In spellen is deze telefoon",
+  "What every button does": "Wat elke knop doet",
+  "Use it for these games": "Gebruiken voor deze spellen",
+  "Profile and buttons": "Profiel en knoppen",
+  "Sound and feel": "Geluid en gevoel",
+  "Ready-made": "Kant-en-klaar",
+  "Build your own": "Stel je eigen controller samen",
+  "Add my Steam games": "Mijn Steam-spellen toevoegen",
+  "Your own": "Zelf instellen",
+  "Lock screen": "Scherm vergrendelen",
+  "Pick what your game shows on screen: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are.": "Kies wat je spel op het scherm toont: A onderaan voor Xbox, de vier symbolen voor PlayStation, B onderaan voor Nintendo. De toetsen die je hebt toegewezen blijven hetzelfde."
  }
 }

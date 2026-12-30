@@ -199,7 +199,6 @@
   "Choose the apps “{0}” shows for": "Избери приложенията, в които да се показва „{0}“",
   "Choose the body, buttons, screen and effect separately. Mixes need Pro on this phone.": "Избери поотделно корпуса, бутоните, екрана и ефекта. Комбинациите изискват Pro на този телефон.",
   "Choose the colour of this deck button on your phone.": "Избери цвета на този бутон от панела на телефона.",
-  "Choose the controller your game shows on screen. The phone’s buttons then carry the same letters or shapes: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are. Choose No controller when the game should get only keys and the mouse: this computer then shows it no gamepad, and a button with no key or mouse action does nothing.": "Избери контролера, който играта показва на екрана. Бутоните на телефона ще имат същите букви или символи: A долу за Xbox, четирите символа за PlayStation, B долу за Nintendo. Зададените клавиши се запазват. Избери Без контролер, ако играта трябва да получава само команди от клавишите и мишката. Тогава компютърът няма да ѝ показва геймпад, а бутоните без зададен клавиш или действие на мишката няма да правят нищо.",
   "Choose the deck page this button will show on your phone.": "Избери коя страница от панела да показва този бутон на телефона.",
   "Choose the four keys this stick presses, one for each direction. W A S D and the arrow keys are one click; or press your own key for each direction.": "Избери четирите клавиша, които стикът натиска, по един за всяка посока. Избери W A S D или стрелките с едно щракване или натисни свой клавиш за всяка посока.",
   "Choose the games for": "Избери игрите за",
@@ -1471,6 +1470,20 @@
   "“{0}” is full: {1} of {2} keys. Remove one, or add a page.": "Няма място в „{0}“: {1} от {2} клавиша. Премахни един или добави страница.",
   "“{0}” is now in front.": "„{0}“ вече е на преден план.",
   "”. Sounds, pictures and apps stay on the computer that exported it: choose them again here.": "“. Звуците, изображенията и приложенията остават на компютъра, от който е експортиран панелът. Избери ги отново тук.",
-  "← Move": "← Премести"
+  "← Move": "← Премести",
+  "Dark": "Тъмни",
+  "This deck has glass keys on Pro phones. This phone shows dark ones until it has Pro.": "На телефоните с Pro този панел има стъклени клавиши. На този телефон клавишите са тъмни, докато не получи Pro.",
+  "Dark keys are rubber with a coloured picture. Glass keys are lit from behind, like a studio deck. Glass needs Pro on that phone.": "Тъмните клавиши са гумени с цветна картинка. Стъклените имат подсветка като на студиен пулт. За стъклени клавиши е нужен Pro на съответния телефон.",
+  "In games this phone is": "В игрите този телефон е",
+  "What every button does": "Какво прави всеки бутон",
+  "Use it for these games": "Използвай за тези игри",
+  "Profile and buttons": "Профил и бутони",
+  "Sound and feel": "Звук и усещане",
+  "Ready-made": "Готови визии",
+  "Build your own": "Създай свой контролер",
+  "Add my Steam games": "Добави игрите ми от Steam",
+  "Your own": "По твой избор",
+  "Lock screen": "Заключи екрана",
+  "Pick what your game shows on screen: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are.": "Избери какво показва играта на екрана: A отдолу за Xbox, четирите фигури за PlayStation, B отдолу за Nintendo. Зададените от теб клавиши на клавиатурата остават същите."
  }
 }

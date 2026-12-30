@@ -199,7 +199,6 @@
   "Choose the apps “{0}” shows for": "Chagua programu ambazo “{0}” itaonekana ndani yake",
   "Choose the body, buttons, screen and effect separately. Mixes need Pro on this phone.": "Chagua kiwiliwili, vitufe, skrini na athari kila moja kivyake. Michanganyiko inahitaji Pro kwenye simu hii.",
   "Choose the colour of this deck button on your phone.": "Chagua rangi ya kitufe hiki cha paneli kwenye simu yako.",
-  "Choose the controller your game shows on screen. The phone’s buttons then carry the same letters or shapes: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are. Choose No controller when the game should get only keys and the mouse: this computer then shows it no gamepad, and a button with no key or mouse action does nothing.": "Chagua kidhibiti ambacho mchezo wako unaonyesha kwenye skrini. Vitufe vya simu vitaonyesha herufi au maumbo yanayolingana: A chini kwa Xbox, maumbo manne kwa PlayStation, B chini kwa Nintendo. Vitufe vya kibodi ulivyoweka havibadiliki. Chagua Hakuna kidhibiti ikiwa mchezo unapaswa kupokea amri za kibodi na kipanya pekee. Kompyuta hii haitaonyesha kidhibiti kwa mchezo, na kitufe kisichopangiwa kazi ya kibodi au kipanya hakitafanya chochote.",
   "Choose the deck page this button will show on your phone.": "Chagua ukurasa wa paneli ambao kitufe hiki kitaonyesha kwenye simu yako.",
   "Choose the four keys this stick presses, one for each direction. W A S D and the arrow keys are one click; or press your own key for each direction.": "Chagua vitufe vinne vinavyobonyezwa na kijiti hiki, kimoja kwa kila mwelekeo. Chagua W A S D au vitufe vya mishale kwa mbofyo mmoja, au bonyeza kitufe chako kwa kila mwelekeo.",
   "Choose the games for": "Chagua michezo ya",
@@ -1471,6 +1470,20 @@
   "“{0}” is full: {1} of {2} keys. Remove one, or add a page.": "“{0}” imejaa: vitufe {1} kati ya {2}. Ondoa kimoja au ongeza ukurasa.",
   "“{0}” is now in front.": "“{0}” sasa iko mbele.",
   "”. Sounds, pictures and apps stay on the computer that exported it: choose them again here.": "”. Sauti, picha na programu hubaki kwenye kompyuta iliyohamisha paneli. Zichague tena hapa.",
-  "← Move": "← Hamisha"
+  "← Move": "← Hamisha",
+  "Dark": "Vyeusi",
+  "This deck has glass keys on Pro phones. This phone shows dark ones until it has Pro.": "Kwenye simu zenye Pro, paneli hii ina vitufe vya kioo. Simu hii itaonyesha vitufe vyeusi hadi ipate Pro.",
+  "Dark keys are rubber with a coloured picture. Glass keys are lit from behind, like a studio deck. Glass needs Pro on that phone.": "Vitufe vyeusi ni vya mpira na vina picha ya rangi. Vitufe vya kioo huangaziwa kutoka nyuma kama kwenye paneli ya studio. Vitufe vya kioo vinahitaji Pro kwenye simu hiyo.",
+  "In games this phone is": "Katika michezo, simu hii ni",
+  "What every button does": "Kazi ya kila kitufe",
+  "Use it for these games": "Tumia kwa michezo hii",
+  "Profile and buttons": "Wasifu na vitufe",
+  "Sound and feel": "Sauti na hisia",
+  "Ready-made": "Mitindo iliyo tayari",
+  "Build your own": "Unda kidhibiti chako",
+  "Add my Steam games": "Ongeza michezo yangu ya Steam",
+  "Your own": "Yako mwenyewe",
+  "Lock screen": "Funga skrini",
+  "Pick what your game shows on screen: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are.": "Chagua kinachoonyeshwa na mchezo kwenye skrini: A chini kwa Xbox, maumbo manne kwa PlayStation, B chini kwa Nintendo. Vitufe vya kibodi ulivyopangia kazi havitabadilika."
  }
 }

@@ -1,8 +1,10 @@
 // Drawn surfaces (src/surface.mjs) painted as hardware, with the same modelling kit as the pad:
 // moulded shell, recessed bays, rubber keys, LCD glass with pixel type. Nothing here looks like a
 // web page: no headers, no form fields, no scrolling. Everything is in design units.
-import { paintPlastic, paintFinish, paintEffects, shade, circle, roundRect, linear, radial, inner, drop, recess, rubber } from "./gamepad-paint.mjs";
-import { keyTray } from "../src/surface.mjs";
+import { paintPlastic, paintFinish, paintEffects, shade, circle, roundRect, fill, linear, radial, shadow, inner, drop, recess, rubber, isLight as light } from "./gamepad-paint.mjs";
+import { mix } from "./finish-catalogue.mjs";
+import { contrast } from "./look-mix.mjs";
+import { keyTray, surfaceBody } from "../src/surface.mjs";
 import { fitWrappedText } from "./surface-layout.mjs";
 
 const TAU = Math.PI * 2;
@@ -28,6 +30,8 @@ export function label(ctx, word, x, y, size, color, { align = "center", pixel = 
   return shown;
 }
 
+const wordWidth = (ctx, word, size, pixel = false) => { ctx.font = `800 ${size}px ${pixel ? PIXEL : ROUND}`; return ctx.measureText(word).width; };
+
 /** The largest size (down to `min`) at which `word` fits `width`. */
 export function fitSize(ctx, word, width, size, min = 8, pixel = true) {
   for (let s = size; s > min; s -= 1) {
@@ -37,9 +41,10 @@ export function fitSize(ctx, word, width, size, min = 8, pixel = true) {
   return min;
 }
 
-export function paintWrappedLabel(ctx, word, rect, size, color, { pixel = false, maxLines = Infinity, align = "center", deboss = false, breakWords = false } = {}) {
-  const [x,y,w,h] = rect, face = pixel ? PIXEL : ROUND;
-  const fitted = fitWrappedText(word,w,h,size,(text,s) => { ctx.font = `800 ${s}px ${face}`; return ctx.measureText(text).width; },{maxLines,breakWords});
+/** `least`: the size a long word goes down to before its letters are made narrower. */
+export function paintWrappedLabel(ctx, word, rect, size, color, { pixel = false, maxLines = Infinity, align = "center", deboss = false, breakWords = false, least } = {}) {
+  const [x,y,w,h] = rect;
+  const fitted = fitWrappedText(word,w,h,size,(text,s) => wordWidth(ctx,text,s,pixel),{maxLines,breakWords,least});
   ctx.save(); ctx.translate(x + (align === "left" ? 0 : w / 2),y + (h - fitted.height) / 2); ctx.scale(fitted.scaleX,1);
   fitted.lines.forEach((line,i) => label(ctx,line,0,fitted.lineHeight*(i+.5),fitted.size,color,{pixel,align,deboss}));
   ctx.restore(); return fitted;
@@ -53,39 +58,50 @@ export function lcdGeometry(rect, withMenu = true, quickKey = null) {
   const [x,y,w,h] = rect, strip = w >= h*1.6;
   const targetSize = quickKey?.minimum || 44;
   const gear = !withMenu ? 0 : quickKey ? Math.max(58,targetSize+8) : strip ? Math.min(58,Math.max(44,h*.62)) : Math.min(58,Math.max(44,w*.3));
-  const glass = strip || quickKey ? [x+12,y+12,w-24-gear,h-24] : [x+12,y+12,w-24,h-24-gear];
+  // A low strip keeps a thinner frame above and below, so its words can be large.
+  const edge = strip && h < 96 ? 8 : 12;
+  const glass = strip || quickKey ? [x+12,y+edge,w-24-gear,h-edge*2] : [x+12,y+12,w-24,h-24-gear];
   const cx=x+w-12-gear/2+4;
   const menu = quickKey ? [cx,y+h/2-targetSize/2] : strip ? [cx,y+h/2] : [x+w/2,y+h-12-gear/2+4];
   return {strip,glass,menu,targetSize,quick:withMenu&&quickKey?[cx,y+h/2+targetSize/2]:null,menuRadius:quickKey?Math.min(16,targetSize*.32):Math.min(19,gear*.34)};
 }
 
+/** The well a part sits in. */
+function bay({ node, rect }) {
+  const [x, y, w, h] = rect;
+  if (node.type === "keys") { const tray = keyTray(node, rect); return roundRect(...tray, node.shape === "round" ? Math.min(30, tray[2] / 2) : 22); }
+  if (node.type === "canvas") return roundRect(x - 10, y - 10, w + 20, h + 20, 22);
+  return roundRect(x, y, w, h, { lcd: 18, trackpad: 24 }[node.type] ?? 22);
+}
+
 export function paintSurfaceShell(ctx, layout, fit, t, skin, time=null) {
   const [W, H] = fit.size;
   const outline = surfaceOutline(fit);
+  // The gamepad's own body: the finish with its pattern, light and grain. Only the wells stay plain.
   ctx.save(); ctx.clip(outline);
   const body={width:W,height:H,screen:fit,outline};
   paintPlastic(ctx, body, t, t.bodyId||skin);
-  for(const {rect}of layout.parts){const mask=new Path2D();mask.rect(0,0,W,H);mask.addPath(roundRect(rect[0]-3,rect[1]-3,rect[2]+6,rect[3]+6,4));ctx.clip(mask,'evenodd');}
+  for(const part of layout.parts){const mask=new Path2D();mask.rect(0,0,W,H);mask.addPath(bay(part));ctx.clip(mask,'evenodd');}
   paintFinish(ctx,body,t,t.bodyId||skin);if(time!==null)paintEffects(ctx,body,t,t.bodyId||skin,time);
   ctx.restore();
   for (const part of layout.parts) {
     const { node, rect } = part, [x, y, w, h] = rect;
     if (node.type === "lcd") {
       const { glass } = lcdGeometry(rect, !!part.menu, node.quick);
-      const bezel = roundRect(x, y, w, h, 18);
+      const bezel = bay(part);
       linear(ctx, bezel, [shade(t.bezel, 0.25), t.bezel, shade(t.bezel, -0.25)], 0, y, 0, y + h);
       inner(ctx, bezel, 4, 0, 3, "#0009");
       const g = roundRect(...glass, 7);
       ctx.fillStyle = t.lcd; ctx.fill(g);
       inner(ctx, g, 5, 0, 2, "#000a");
     } else if (node.type === "keys") {
-      const [tx, ty, tw, th] = keyTray(node, rect);
-      recess(ctx, roundRect(tx, ty, tw, th, node.shape === "round" ? Math.min(30, tw / 2) : 22), t.recess, ty, th, 1);
+      const [, ty, , th] = keyTray(node, rect);
+      recess(ctx, bay(part), t.recess, ty, th, 1);
     } else if (node.type === "keyboard") {
-      recess(ctx, roundRect(x, y, w, h, 22), t.recess, y, h, 1);
+      recess(ctx, bay(part), t.recess, y, h, 1);
     } else if (node.type === "trackpad") {
       // A glass trackpad set into the shell: dark, faintly lit from above, with a fine edge.
-      recess(ctx, roundRect(x, y, w, h, 24), shade(t.recess, -0.1), y, h, 1.2);
+      recess(ctx, bay(part), shade(t.recess, -0.1), y, h, 1.2);
       const pad = roundRect(x + 10, y + 10, w - 20, h - 20, 16);
       linear(ctx, pad, ["#2a2d36", "#1b1d24", "#15171d"], 0, y, 0, y + h);
       radial(ctx, pad, ["#ffffff14", "#ffffff00"], x + w / 2, y + h * 0.15, Math.max(w, h) * 0.6);
@@ -95,8 +111,7 @@ export function paintSurfaceShell(ctx, layout, fit, t, skin, time=null) {
       ctx.restore();
     } else if (node.type === "canvas") {
       // A deep bay with a sheet of paper in it.
-      const bay = roundRect(x - 10, y - 10, w + 20, h + 20, 22);
-      recess(ctx, bay, shade(t.recess, -0.12), y - 10, h + 20, 1.3);
+      recess(ctx, bay(part), shade(t.recess, -0.12), y - 10, h + 20, 1.3);
       const sheet = roundRect(x, y, w, h, 10);
       drop(ctx, sheet, 6, 3, "#0006");
       linear(ctx, sheet, [shade(PAPER, 0.03), PAPER, shade(PAPER, -0.04)], 0, y, 0, y + h);
@@ -264,17 +279,58 @@ const NEW_GLYPHS = {
   music(ctx, cx, cy, s, p) { p.moveTo(cx - s * 0.16, cy + s * 0.22); p.lineTo(cx - s * 0.16, cy - s * 0.3); p.lineTo(cx + s * 0.3, cy - s * 0.4); p.lineTo(cx + s * 0.3, cy + s * 0.14); ctx.stroke(p); for (const [x, y] of [[-0.27, 0.25], [0.19, 0.17]]) { const h = new Path2D(); h.ellipse(cx + s * x, cy + s * y, s * 0.14, s * 0.1, -0.35, 0, TAU); ctx.fill(h); } },
 };
 
+/** A picture's colour on a key of `ground`: its own, made lighter on a dark key and darker on a light
+ * one until it can be seen. A colour that cannot, such as white on a white key, becomes the `ink`. */
+export function legible(color, ground, ink) {
+  const bright = light(ground);
+  for (let step = bright ? 0 : 1; step <= 5; step++) {
+    const mixed = mix(color, bright ? "#000000" : "#ffffff", step * .12);
+    if (contrast(mixed, ground) >= 3) return mixed;
+  }
+  return ink;
+}
+
+/** One size for all names of a grid whose keys have pictures (`grid` is keyGrid's result): the largest
+ * at which each fits its key on one line. Pass it to paintKey as `labelSize`. */
+export function gridLabel(ctx, grid) {
+  let size = 19;
+  for (const { key, rect } of grid) if (key.label && key.icon)
+    while (size > 12 && wordWidth(ctx, key.label.toUpperCase(), size) > rect[2] - 16) size -= .5;
+  return size;
+}
+
+/** A deck's key: dark rubber, like the D-pad. Its picture says the kind in colour, and the whole key
+ * lights up while what it stands for is on, so colour always means something. */
+function paintDeckKey(ctx, key, [x, y, w, h], t, pressed, selected, labelSize) {
+  const lit = key.color, rubberColor = t.dpad, cx = x + w / 2, cap = roundRect(x, y, w, h, Math.min(16, Math.min(w, h) * .17));
+  const ink = selected ? (light(lit) ? "#1d1a24" : "#ffffff") : light(rubberColor) ? "#26232c" : "#f3efe6";
+  if (selected) { ctx.save(); shadow(ctx, 16, 0, 0, lit); fill(ctx, cap, lit); ctx.restore(); }
+  drop(ctx, cap, pressed ? 2 : 6, pressed ? 1 : 4, "#000000a6");
+  if (key.disabled) fill(ctx, cap, "#000");
+  ctx.translate(0, pressed ? 3 : 0);
+  linear(ctx, cap, selected ? [shade(lit, .32), lit, shade(lit, -.28)] : [shade(rubberColor, pressed ? .2 : .7), shade(rubberColor, .15), shade(rubberColor, -.05)], 0, y, 0, y + h);
+  inner(ctx, cap, 2.5, 0, 2, pressed ? "#ffffff1f" : "#ffffff4d"); inner(ctx, cap, 4, 0, -3, "#00000073");
+  const named = !!key.label;
+  if (key.icon) glyph(ctx, key.icon, cx, y + h * (named ? .37 : .5), Math.min(w * .42, h * (named ? .42 : .52)), selected ? ink : legible(lit, rubberColor, ink));
+  if (named && key.icon) paintWrappedLabel(ctx, key.label.toUpperCase(), [x + 6, y + h * .64, w - 12, h * .29], labelSize, ink, { maxLines: 1 });
+  else if (named) paintWrappedLabel(ctx, key.label.toUpperCase(), [x + 8, y + 8, w - 16, h - 16], Math.min(24, h * .3), ink, { maxLines: 2 });
+  if (key.badge) paintBadge(ctx, key.badge.toUpperCase(), key.badgeTone, cx, y + 2, w - 14, h * .8);
+}
+
 /** One key, as rubber hardware: round (like the face buttons), square (a keycap) or a tile. */
-export function paintKey(ctx, key, rect, t, { shape = "round", pressed = false, selected = false, accent = "#5ee08a", tool = null } = {}) {
+export function paintKey(ctx, key, rect, t, { shape = "round", pressed = false, selected = false, accent = "#5ee08a", tool = null, labelSize = 16 } = {}) {
   const [x, y, w, h] = rect, cx = x + w / 2, cy = y + h / 2;
   const disabled = !!key.disabled;
   ctx.save();
-  if (disabled) ctx.globalAlpha = 0.42;
+  // A key that waits, such as an answer to confirm, still shows its name on a cap that has gone dark.
+  if (disabled) ctx.globalAlpha = key.label ? 0.68 : 0.42;
+  const cast = (path, ...shade) => { drop(ctx, path, ...shade); if (disabled) { ctx.fillStyle = "#000"; ctx.fill(path); } };
   if (shape === "screen" && disabled && !key.label && !key.icon && !key.image) {
     const well=roundRect(x+3,y+3,w-6,h-6,Math.min(14,w*.14));
     ctx.fillStyle=shade(t.rubber,-.5);ctx.fill(well);inner(ctx,well,5,0,3,"#000b");
     ctx.strokeStyle="#ffffff22";ctx.lineWidth=1;ctx.stroke(well);ctx.restore();return;
   }
+  if (shape === "screen" && key.fill && key.color && !key.image) { paintDeckKey(ctx, key, rect, t, pressed, selected, labelSize); ctx.restore(); return; }
   if (shape === "round") {
     const r = Math.min(w, h) / 2;
     // A lit ring around the selected tool, like an LED collar.
@@ -283,7 +339,7 @@ export function paintKey(ctx, key, rect, t, { shape = "round", pressed = false, 
       ctx.save(); ctx.shadowBlur = 10; ctx.shadowColor = accent; ctx.strokeStyle = accent; ctx.lineWidth = 3.2; ctx.stroke(ring); ctx.restore();
     }
     const base = shade(key.color || (tool === "width" ? t.dpad : t.rubber), pressed ? -0.24 : 0), p = circle(cx, cy, r);
-    drop(ctx, p, pressed ? 2 : 7, pressed ? 1 : 5);
+    cast(p, pressed ? 2 : 7, pressed ? 1 : 5);
     ctx.translate(0, pressed ? 3 : 0);
     radial(ctx, p, [shade(base, pressed ? 0.12 : 0.35), base, shade(base, -0.3)], cx - r * 0.3, cy - r * 0.35, r * 1.45);
     inner(ctx, p, 5, 0, -3, "#00000059");
@@ -301,7 +357,7 @@ export function paintKey(ctx, key, rect, t, { shape = "round", pressed = false, 
     const bezel = roundRect(x, y, w, h, Math.min(16, w * 0.16)), inset = Math.max(5, w * 0.075);
     const glass = roundRect(x + inset, y + inset, w - inset * 2, h - inset * 2, Math.min(10, w * 0.1));
     if (selected) { ctx.save(); ctx.shadowBlur = 14; ctx.shadowColor = key.color || accent; ctx.strokeStyle = key.color || accent; ctx.lineWidth = 3.5; ctx.stroke(roundRect(x - 3, y - 3, w + 6, h + 6, Math.min(18, w * 0.18))); ctx.restore(); }
-    drop(ctx, bezel, pressed ? 2 : 7, pressed ? 1 : 5, "#00000099");
+    cast(bezel, pressed ? 2 : 7, pressed ? 1 : 5, "#00000099");
     ctx.translate(0, pressed ? 3 : 0);
     linear(ctx, bezel, [shade(t.rubber, 0.25), t.rubber, shade(t.rubber, -0.25)], 0, y, 0, y + h);
     inner(ctx, bezel, 2, 0, 2, pressed ? "#ffffff14" : "#ffffff40");
@@ -339,7 +395,7 @@ export function paintKey(ctx, key, rect, t, { shape = "round", pressed = false, 
     // A long side key, moulded like the shoulders: its icon above its name, with tall names along its length.
     const radius = Math.min(w / 2, 22), p = roundRect(x, y, w, h, radius), base = shade(key.color || t.bumper, pressed ? -0.24 : -0.04);
     if (selected) { ctx.save(); ctx.shadowBlur = 10; ctx.shadowColor = accent; ctx.strokeStyle = accent; ctx.lineWidth = 3; ctx.stroke(roundRect(x - 4, y - 4, w + 8, h + 8, radius + 4)); ctx.restore(); }
-    drop(ctx, p, pressed ? 2 : 7, pressed ? 1 : 5, "#00000080");
+    cast(p, pressed ? 2 : 7, pressed ? 1 : 5, "#00000080");
     ctx.translate(0, pressed ? 3 : 0);
     linear(ctx, p, [shade(base, 0.14), base, shade(base, -0.16)], x, 0, x + w, 0);
     inner(ctx, p, 3, 0, 2, pressed ? "#ffffff1a" : "#ffffff80"); inner(ctx, p, 5, 0, -3, "#00000033");
@@ -366,15 +422,27 @@ export function paintKey(ctx, key, rect, t, { shape = "round", pressed = false, 
   } else {
     const radius = shape === "tile" ? 16 : Math.min(12, Math.min(w, h) * 0.22), p = roundRect(x, y, w, h, radius);
     if (selected) { ctx.save(); ctx.shadowBlur = 10; ctx.shadowColor = accent; ctx.strokeStyle = accent; ctx.lineWidth = 3; ctx.stroke(roundRect(x - 4, y - 4, w + 8, h + 8, radius + 4)); ctx.restore(); }
-    const base = shade(key.color || t.bumper, pressed ? -0.22 : 0);
-    drop(ctx, p, pressed ? 2 : 6, pressed ? 1 : 4, "#00000080");
+    // A coloured key is glossy, like the buttons under the thumb. It has its colour once it can be used.
+    const candy = disabled ? null : key.color, base = shade(candy || t.bumper, pressed ? -0.22 : 0);
+    cast(p, pressed ? 2 : 6, pressed ? 1 : 4, "#00000080");
     ctx.translate(0, pressed ? 3 : 0);
-    linear(ctx, p, [shade(base, 0.16), base, shade(base, -0.14)], 0, y, 0, y + h);
-    inner(ctx, p, 2, 0, 2, pressed ? "#ffffff1f" : "#ffffff8c");
-    inner(ctx, p, 4, 0, -3, "#00000033");
-    const ink = key.color ? (light(base) ? "#2a2410" : "#ffffff") : t.print;
+    if (candy) {
+      linear(ctx, p, [shade(base, 0.3), base, shade(base, -0.26)], 0, y, 0, y + h);
+      inner(ctx, p, 5, 0, -3, "#00000059");
+      ctx.strokeStyle = shade(base, -0.45); ctx.lineWidth = 1.4; ctx.stroke(p);
+      linear(ctx, roundRect(x + 6, y + 4, w - 12, h * 0.4, radius * 0.8), [pressed ? "#ffffff30" : "#ffffff73", "#ffffff00"], 0, y + 4, 0, y + 4 + h * 0.4);
+    } else {
+      linear(ctx, p, [shade(base, 0.16), base, shade(base, -0.14)], 0, y, 0, y + h);
+      inner(ctx, p, 2, 0, 2, pressed ? "#ffffff1f" : "#ffffff8c");
+      inner(ctx, p, 4, 0, -3, "#00000033");
+    }
+    const ink = candy ? (light(base) ? "#2a2410" : "#ffffff") : t.print;
     if (key.icon) glyph(ctx, key.icon, cx, cy, Math.min(w, h) * 0.5, ink);
-    else if (key.label) paintWrappedLabel(ctx,key.label,[x+w*.09,y+h*.12,w*.82,h*.76],Math.min(h*.46,shape==="tile"?28:26),ink,{maxLines:2,breakWords:true,deboss:!key.color});
+    else if (key.label) {
+      // A name stays whole, smaller if need be. Only one that is still too wide at 12 is split.
+      const size = Math.min(h * 0.46, shape === "tile" ? 36 : 32), least = Math.min(size * 0.6, 12), room = w * 0.82;
+      paintWrappedLabel(ctx, key.label, [x + w * 0.09, y + h * 0.12, room, h * 0.76], size, ink, { maxLines: 2, breakWords: wordWidth(ctx, key.label, least) > room, least, deboss: !key.color });
+    }
   }
   ctx.restore();
 }
@@ -400,10 +468,6 @@ function paintBadge(ctx, text, tone, cx, top, gw, gh) {
   ctx.save(); ctx.strokeStyle = "#ffffff40"; ctx.lineWidth = 1; ctx.stroke(pill); ctx.restore();
   label(ctx, text, cx, top, size, "#ffffff", { pixel: true, maxWidth: w - h * 0.6 });
 }
-function light(hex) {
-  const v = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-  return (v[0] * 299 + v[1] * 587 + v[2] * 114) / 1000 > 165;
-}
 
 /** The gear key that opens the controller's menu, set into the LCD's bezel. */
 export function paintMenuKey(ctx, center, r, t, down) {
@@ -418,7 +482,8 @@ export function paintMenuKey(ctx, center, r, t, down) {
     }
   }
   gear.closePath(); gear.addPath(circle(...center, r * 0.2));
-  ctx.fillStyle = r <= 16 ? (light(t.rubber) ? "#2a2410" : "#f4f0ff") : shade(t.print, 0.25); ctx.fill(gear, "evenodd");
+  // Beside a one-row display, such as a deck's, the gear is small and needs the clearer ink.
+  ctx.fillStyle = r < 17 ? (light(t.rubber) ? "#2a2410" : "#f4f0ff") : shade(t.print, 0.25); ctx.fill(gear, "evenodd");
   ctx.restore();
 }
 
@@ -449,7 +514,7 @@ export function paintSurfaceLCD(ctx, rect, t, content, live) {
   const { glass, strip } = lcdGeometry(rect, !!live.menu, content.quick), [gx, gy, gw, gh] = glass, ink = t.ink;
   ctx.save();
   ctx.clip(roundRect(...glass, 7));
-  const pad = Math.max(8, Math.min(24, gh * 0.12, gw * 0.06));
+  const pad = Math.min(Math.max(8, gh * 0.12), Math.max(8, gw * 0.06));
   // The turn lamp: an LED in the player's colour, blinking while it is your turn.
   const turn = live.turn;
   let titleX = gx + pad;
@@ -461,35 +526,56 @@ export function paintSurfaceLCD(ctx, rect, t, content, live) {
   }
   const title = (content.title || (turn ? (turn.you ? "YOUR TURN" : (turn.name || "PLAYER") + "'S TURN") : "")).toUpperCase();
   const large = gh > 170, stats = !!(content.timer || content.meter);
-  const side = strip && !large && stats ? Math.min(gw * .3, 180) : 0;
-  const textWidth = Math.max(1, gw - pad * 2 - side - (side ? 12 : 0));
-  const small = Math.min(large ? 16 : 12, gh * .15);
-  const titleRoom = textWidth - (titleX - gx - pad) - (large && content.timer ? 110 : 0) - (content.pages ? Math.min(textWidth*.3,content.pages.count*10+10) : 0);
+  const side = strip && !large && stats ? Math.min(gw * .26, 190) : 0;
+  const textWidth = Math.max(1, gw - pad * 2 - side - (side ? 16 : 0));
+  const small = Math.min(large ? 20 : 14, gh * .2);
+  const pages = content.pages?.count > 1 ? content.pages : null, pageRoom = pages ? Math.min(textWidth * .3, pages.count * 14 + 10) : 0;
+  const titleRoom = textWidth - (titleX - gx - pad) - (large && content.timer ? 130 : 0) - pageRoom;
   paintWrappedLabel(ctx,title,[titleX,gy+pad-2,Math.max(1,titleRoom),small*1.2],small,ink,{pixel:true,maxLines:1,align:"left"});
-  if (content.pages && content.pages.count > 1) {
-    const n = content.pages.count, space = Math.min(textWidth*.3,n*10), step=space/n, size=Math.min(6,step*.6),right=gx+pad+textWidth;
-    for(let i=0;i<n;i++){ctx.fillStyle=i===content.pages.index?ink:ink+"40";ctx.fillRect(right-(n-i)*step,gy+pad+3,size,6);}
-  }
+
+  const main = (content.text || "").toUpperCase(), word = TONE_INK[content.tone] || ink;
   const sub = content.sub || (live.tip ? "TIP: " + live.tip : "");
-  const subHeight = sub ? Math.min(small*2.4,gh*.24) : 0;
   const stacked = !side && !large;
-  const timerSize = Math.min(26, gh * (stacked ? .14 : .25));
+  const timerSize = side ? Math.min(38, gh * .44) : Math.min(26, gh * (stacked ? .14 : .25));
   const barHeight = Math.max(3, Math.min(6, gh * .06));
   const timerBlock = content.timer ? timerSize * 1.4 + barHeight + 6 : 0;
   const meterBlock = content.meter ? small * 1.3 + 4 : 0;
   const bottomStats = stacked ? timerBlock + meterBlock : large && stats ? 30 : 0;
   const statsTop = gy + gh - pad - bottomStats;
-  const mainTop=gy+pad+small*1.2+5, subTop=gy+gh-pad-bottomStats-subHeight;
-  const mainHeight=Math.max(1,subTop-mainTop-(sub?5:0));
-  const mainSize=Math.max(12,Math.min(large?78:34,gh*(large?.2:.34)));
-  if(content.entry && live.entry) paintEntry(ctx,gx+pad,mainTop+mainHeight/2,textWidth,Math.min(mainSize,mainHeight*.8),live.entry,ink,live.blink);
-  else paintWrappedLabel(ctx,(content.text||"").toUpperCase(),[gx+pad,mainTop,textWidth,mainHeight],mainSize,TONE_INK[content.tone]||ink,{pixel:true,breakWords:true,align:large?"center":"left"});
-  if(sub)paintWrappedLabel(ctx,sub.toUpperCase(),[gx+pad,subTop,textWidth,subHeight],small,ink,{pixel:true,maxLines:2,align:large?"center":"left"});
+  const mainTop = title || large ? gy + pad + small * 1.2 + 3 : gy + pad * .6;
+  // The word that matters is the largest on the glass: its height above `below`, and its size there.
+  const heightOver = below => Math.max(1, gy + gh - bottomStats - below - mainTop);
+  const sizeIn = height => Math.max(12, large ? Math.min(100, gh * .3) : Math.min(48, height * .98));
+  // A long name goes down to the size it always had before its letters are made narrower.
+  const least = .6 * (large ? Math.min(78, gh * .2) : Math.min(34, gh * .34));
+  // A strip is one row: the word as large as the glass allows, its note beside it, the pages at the
+  // end. A note without room beside the word stands below it.
+  const whole = textWidth - pageRoom, rowHeight = heightOver(pad * .6), rowSize = sizeIn(rowHeight);
+  const wide = !sub ? whole : main ? Math.min(wordWidth(ctx, main, rowSize, true), whole * .62) : 0;
+  const note = whole - wide - (wide ? 22 : 0);
+  const row = strip && !large && !content.entry && (!sub || note > 90);
+  if (pages) {
+    const n = pages.count, step = Math.min(textWidth * .3, n * 14) / n, size = Math.min(8, step * .6), right = gx + pad + textWidth;
+    for (let i = 0; i < n; i++) { ctx.fillStyle = i === pages.index ? ink : ink + "40"; ctx.fillRect(right - (n - i) * step, row ? gy + gh / 2 - size / 2 : gy + pad + 3, size, size); }
+  }
+  if (row) {
+    if (wide) paintWrappedLabel(ctx,main,[gx+pad,mainTop,wide+1,rowHeight],rowSize,word,{pixel:true,breakWords:true,align:"left",least});
+    if (sub) paintWrappedLabel(ctx,sub.toUpperCase(),[gx+pad+whole-note,mainTop,note,rowHeight],wide?13:20,ink,{pixel:true,maxLines:3,align:"left"});
+  } else {
+    const under = sub ? Math.min(small * 2.4, gh * .24) : 0, named = Math.min(titleRoom, wordWidth(ctx, title, small, true)) + 22;
+    // A display too low for a typed line above its note has the note at the end of the title's line.
+    const beside = content.entry && title && under && heightOver(pad + under + 5) < 12 && titleRoom - named > 90;
+    const subHeight = beside ? 0 : under, height = heightOver(beside ? pad * .6 : pad + (sub ? subHeight + 5 : 0)), size = sizeIn(height);
+    if (content.entry && live.entry) paintEntry(ctx,gx+pad,mainTop+height/2,textWidth,Math.min(size,height*.8),live.entry,ink,live.blink);
+    else paintWrappedLabel(ctx,main,[gx+pad,mainTop,textWidth,height],size,word,{pixel:true,breakWords:true,align:large?"center":"left",least});
+    if (beside) label(ctx,sub.toUpperCase(),titleX+titleRoom,gy+pad-2+small*.6,small,ink,{pixel:true,align:"right",maxWidth:titleRoom-named});
+    else if (sub) paintWrappedLabel(ctx,sub.toUpperCase(),[gx+pad,gy+gh-pad-bottomStats-subHeight,textWidth,subHeight],small,ink,{pixel:true,maxLines:2,align:large?"center":"left"});
+  }
   if(content.timer){
     const left=Math.ceil(live.timerLeft??content.timer.left),low=left<=10&&left>0;
     const sx=side?gx+gw-pad-side:gx+pad,sw=side||gw-pad*2;
     const ty=large?gy+pad+10:side?gy+pad+gh*.16:statsTop+timerSize*.6;
-    if(!low||live.blink)label(ctx,`${Math.floor(left/60)}:${String(left%60).padStart(2,"0")}`,large?gx+gw-pad:side?sx+sw:sx+sw/2,ty,large?Math.min(30,gh*.25):timerSize,low?TONE_INK.bad:ink,{pixel:true,align:large||side?"right":"center",maxWidth:large?100:sw});
+    if(!low||live.blink)label(ctx,`${Math.floor(left/60)}:${String(left%60).padStart(2,"0")}`,large?gx+gw-pad:side?sx+sw:sx+sw/2,ty,large?Math.min(40,gh*.25):timerSize,low?TONE_INK.bad:ink,{pixel:true,align:large||side?"right":"center",maxWidth:large?130:sw});
     segments(ctx,sx,large?gy+gh-pad-6:side?gy+gh*.5:statsTop+timerSize*1.4,sw,barHeight,Math.min(1,(live.timerLeft??content.timer.left)/content.timer.total),ink,14);
   }
   if(content.meter){
@@ -512,7 +598,7 @@ export function paintSecretCover(ctx, rect, t, cover, menu = true, quick = null)
   for (let x = gx - gh; x < gx + gw; x += 14) { ctx.beginPath(); ctx.moveTo(x, gy + gh); ctx.lineTo(x + gh, gy); ctx.stroke(); }
   const size = Math.max(11, Math.min(22, gh * 0.12));
   glyph(ctx, "eye", gx + gw / 2, gy + gh / 2 - size * 1.3, size * 1.6, ink);
-  label(ctx, cover.toUpperCase(), gx + gw / 2, gy + gh / 2 + size * 0.6, size, ink, { pixel: true, maxWidth: gw - 30 });
+  paintWrappedLabel(ctx, cover.toUpperCase(), [gx + 15, gy + gh / 2, gw - 30, gh * 0.35], size, ink, { pixel: true });
   ctx.fillStyle = "#0000000c";
   for (let i = gy; i < gy + gh; i += 2) ctx.fillRect(gx, i, gw, 0.65);
   ctx.restore();
@@ -591,18 +677,18 @@ export function paintPaperNote(ctx, rect, text) {
   ctx.restore();
 }
 
-/** The shell's edge glows in your colour while it is your turn. */
+/** Whose turn it is: the body's edge in that player's colour. */
 export function paintTurnGlow(ctx, fit, color, phase) {
   const edge = surfaceOutline(fit);
   ctx.save();
-  ctx.clip(edge);
-  ctx.globalAlpha = 0.35 + 0.35 * (0.5 + 0.5 * Math.sin(phase));
-  inner(ctx, edge, 18, 0, 0, color);
+  ctx.globalAlpha = 0.55 + 0.35 * (0.5 + 0.5 * Math.sin(phase));
+  inner(ctx, edge, 14, 0, 0, color);
+  ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.stroke(edge);
   ctx.restore();
 }
 
-/** A drawn surface's body: the shape the glow behind it follows (body-glow.mjs). */
-export const surfaceOutline = fit => roundRect(8,8,fit.size[0]-16,fit.size[1]-16,28);
+/** A drawn surface's body: the shape its plastic, its turn light and the glow behind it follow. */
+export const surfaceOutline = fit => roundRect(...surfaceBody(fit), 44);
 
 /** Fingers on the trackpad: a soft glow where each one touches. */
 export function paintTrackpadTouches(ctx, rect, touches, color = "#9fd0ff") {

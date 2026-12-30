@@ -199,7 +199,6 @@
   "Choose the apps “{0}” shows for": "“{0}” hangi uygulamalarda görünsün?",
   "Choose the body, buttons, screen and effect separately. Mixes need Pro on this phone.": "Gövdeyi, düğmeleri, ekranı ve efekti ayrı ayrı seç. Kombinasyonlar için bu telefonda Pro gerekir.",
   "Choose the colour of this deck button on your phone.": "Bu panel düğmesinin telefonundaki rengini seç.",
-  "Choose the controller your game shows on screen. The phone’s buttons then carry the same letters or shapes: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are. Choose No controller when the game should get only keys and the mouse: this computer then shows it no gamepad, and a button with no key or mouse action does nothing.": "Oyunun ekranda gösterdiği kumandayı seç. Telefonun düğmelerinde de aynı harf veya şekiller görünür. Xbox'ta altta A, PlayStation'da dört şekil, Nintendo'da altta B olur. Atadığın tuşlar değişmez. Oyunun yalnızca klavye ve fare girdisi alması için Kumanda yok seç. Bilgisayar oyuna kumanda göstermez, klavye veya fare işlevi atanmamış düğmeler çalışmaz.",
   "Choose the deck page this button will show on your phone.": "Bu düğmenin telefonunda göstereceği panel sayfasını seç.",
   "Choose the four keys this stick presses, one for each direction. W A S D and the arrow keys are one click; or press your own key for each direction.": "Bu analog çubuğun her yön için basacağı dört tuşu seç. W A S D veya ok tuşlarını tek tıkla seçebilir ya da her yön için istediğin tuşa basabilirsin.",
   "Choose the games for": "Oyunlarını seç:",
@@ -1471,6 +1470,20 @@
   "“{0}” is full: {1} of {2} keys. Remove one, or add a page.": "“{0}” dolu: {1}/{2} tuş. Bir tuş kaldır veya sayfa ekle.",
   "“{0}” is now in front.": "“{0}” artık ön planda.",
   "”. Sounds, pictures and apps stay on the computer that exported it: choose them again here.": "”. Sesler, resimler ve uygulamalar dışa aktarım yaptığın bilgisayarda kalır. Burada yeniden seç.",
-  "← Move": "← Taşı"
+  "← Move": "← Taşı",
+  "Dark": "Koyu",
+  "This deck has glass keys on Pro phones. This phone shows dark ones until it has Pro.": "Pro olan telefonlarda bu panelde cam tuşlar bulunur. Bu telefonda Pro etkinleştirilene kadar koyu tuşlar görünür.",
+  "Dark keys are rubber with a coloured picture. Glass keys are lit from behind, like a studio deck. Glass needs Pro on that phone.": "Koyu tuşlar kauçuktandır ve üzerlerinde renkli bir resim vardır. Cam tuşlar stüdyo konsolundaki gibi arkadan aydınlatılır. Cam tuşlar için o telefonda Pro gerekir.",
+  "In games this phone is": "Oyunlarda bu telefonun işlevi",
+  "What every button does": "Her tuşun ne işe yaradığı",
+  "Use it for these games": "Şu oyunlarda kullan",
+  "Profile and buttons": "Profil ve tuşlar",
+  "Sound and feel": "Ses ve dokunma hissi",
+  "Ready-made": "Hazır görünümler",
+  "Build your own": "Kendi kumandanı oluştur",
+  "Add my Steam games": "Steam oyunlarımı ekle",
+  "Your own": "Kendi seçimin",
+  "Lock screen": "Ekranı kilitle",
+  "Pick what your game shows on screen: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are.": "Oyunun ekranda gösterdiği tuş simgelerini seç: Xbox için altta A, PlayStation için dört şekil, Nintendo için altta B. Atadığın klavye tuşları değişmez."
  }
 }

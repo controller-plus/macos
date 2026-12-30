@@ -40,7 +40,7 @@ export function distanceField(covered, width, height) {
  *   silhouette     the body's paths, with `matrix` ({a,b,c,d,e,f}) mapping their units to pixels
  *   unit           pixels in one glow point
  *   bodies         the paths whose plastic is compared with the glow beside it (default: silhouette)
- *   ignore         paths of fittings that stand outside the silhouette (a wheel's paddles)
+ *   ignore         paths of fittings that stand outside the silhouette (a wheel's hub and spokes)
  *   edge           how many pixels the body's own antialiased edge reaches past its outline, so
  *                  that the falloff is judged clear of it: 2 for a body painted at the screen's
  *                  resolution, more for one painted at a lower resolution and stretched

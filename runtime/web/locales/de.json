@@ -199,7 +199,6 @@
   "Choose the apps “{0}” shows for": "Apps wählen, bei denen „{0}“ angezeigt wird",
   "Choose the body, buttons, screen and effect separately. Mixes need Pro on this phone.": "Wähle Gehäuse, Tasten, Display und Effekt einzeln. Eigene Kombinationen erfordern Pro auf diesem Handy.",
   "Choose the colour of this deck button on your phone.": "Wähle die Farbe dieser Deck-Taste auf deinem Handy.",
-  "Choose the controller your game shows on screen. The phone’s buttons then carry the same letters or shapes: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are. Choose No controller when the game should get only keys and the mouse: this computer then shows it no gamepad, and a button with no key or mouse action does nothing.": "Wähle den Controller, den dein Spiel anzeigt. Die Handytasten zeigen dann dieselben Buchstaben oder Symbole: A unten bei Xbox, vier Symbole bei PlayStation, B unten bei Nintendo. Deine Tastaturbelegung bleibt erhalten. Wähle „Kein Controller“, wenn das Spiel nur Tastatur und Maus nutzen soll. Der Computer zeigt dem Spiel dann kein Gamepad an. Tasten ohne Tastatur- oder Mausaktion bleiben ohne Funktion.",
   "Choose the deck page this button will show on your phone.": "Wähle die Deck-Seite, die diese Taste auf deinem Handy anzeigt.",
   "Choose the four keys this stick presses, one for each direction. W A S D and the arrow keys are one click; or press your own key for each direction.": "Wähle vier Tasten für diesen Stick, eine je Richtung. W A S D und die Pfeiltasten sind mit einem Klick verfügbar. Du kannst auch für jede Richtung eine eigene Taste drücken.",
   "Choose the games for": "Spiele auswählen für",
@@ -1471,6 +1470,20 @@
   "“{0}” is full: {1} of {2} keys. Remove one, or add a page.": "„{0}“ ist voll: {1} von {2} Tasten. Entferne eine Taste oder füge eine Seite hinzu.",
   "“{0}” is now in front.": "„{0}“ ist jetzt im Vordergrund.",
   "”. Sounds, pictures and apps stay on the computer that exported it: choose them again here.": "“. Sounds, Bilder und Apps bleiben auf dem Computer, der das Deck exportiert hat. Wähle sie hier erneut aus.",
-  "← Move": "← Verschieben"
+  "← Move": "← Verschieben",
+  "Dark": "Dunkel",
+  "This deck has glass keys on Pro phones. This phone shows dark ones until it has Pro.": "Auf Handys mit Pro hat dieses Tastenfeld Glastasten. Auf diesem Handy siehst du dunkle Tasten, bis es Pro hat.",
+  "Dark keys are rubber with a coloured picture. Glass keys are lit from behind, like a studio deck. Glass needs Pro on that phone.": "Dunkle Tasten sind aus Gummi und haben ein farbiges Bild. Glastasten sind wie bei einem Studiopult von hinten beleuchtet. Für Glastasten braucht das jeweilige Handy Pro.",
+  "In games this phone is": "In Spielen ist dieses Handy",
+  "What every button does": "Was jede Taste macht",
+  "Use it for these games": "Für diese Spiele verwenden",
+  "Profile and buttons": "Profil und Tasten",
+  "Sound and feel": "Ton und Haptik",
+  "Ready-made": "Fertige Looks",
+  "Build your own": "Selbst gestalten",
+  "Add my Steam games": "Meine Steam-Spiele hinzufügen",
+  "Your own": "Eigene Auswahl",
+  "Lock screen": "Bildschirm sperren",
+  "Pick what your game shows on screen: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are.": "Wähle, was dein Spiel auf dem Bildschirm zeigt: A unten für Xbox, die vier Symbole für PlayStation, B unten für Nintendo. Deine zugewiesenen Tastaturtasten bleiben unverändert."
  }
 }

@@ -9,6 +9,8 @@ const headers=c=>({Authorization:'Bearer '+c.app.ownerToken});
 const status=async c=>(await(await fetch(c.base+'/api/status',{headers:headers(c)})).json());
 const report=async(p,pro,keys)=>{p.frame({type:'status',pro,...(keys?{settingsKeys:keys}:{})});await pause(20);};
 const settings=[{id:'finish',title:'Finish',value:'classic',options:[['classic','Classic'],['neon','Neon']]},{id:'lcd-color',title:'LCD colour',type:'color',value:'#b9c98a'}];
+// The keys of a deck page: the one block of screens, wherever it stands in the layout.
+const keysOf = surface => { const find = n => n.shape === 'screen' ? n : (n.children || []).map(find).find(Boolean); return find(surface.root); };
 test('starter decks follow a frontmost Mac app, return afterward and persist one-click opt out',async t=>{
  const c=await setup(t,{ask:false}),p=await c.phone();await c.api({action:'studio-select',playerId:p.id,mode:'deck',id:'media'});
  const view=()=>c.app.view(p.seat()).surface.id;
@@ -75,7 +77,7 @@ test('giving a new Pro action to another phone does not transfer its author’s 
  const c=await setup(t,{ask:false}),p=await c.phone({remember:'pro-author'}),q=await c.phone({remember:'free-recipient'});await report(p,true);await report(q,false);
  const copied=await c.api({action:'studio-copy',playerId:p.id,mode:'deck',id:'browser',name:'Studio'}),d=(await status(c)).decks.find(d=>d.id===copied.id);d.pages[0].keys[0].action={type:'counter',id:'count',op:'add',step:1};assert.equal((await c.api({action:'studio-edit',playerId:p.id,mode:'deck',id:d.id,deck:d})).status,200);
  assert.equal((await c.api({action:'studio-give',playerId:p.id,mode:'deck',id:d.id,to:q.id})).status,200);q.event('deck-key',{page:'main',key:'back'});await until(()=>q.frames.some(f=>f.type==='error'&&f.code==='pro_required'));
- const cell=c.app.view(q.seat()).surface.root.children[1].children[0].keys.find(k=>k.id==='back');assert.equal(cell.badge,'PRO');
+ const cell=keysOf(c.app.view(q.seat()).surface).keys.find(k=>k.id==='back');assert.equal(cell.badge,'PRO');
  await report(p,false);p.event('deck-key',{page:'main',key:'back'});await until(async()=>{const state=await status(c);return state.values[d.id]?.counters.count===1;});assert.equal(q.seat().systemAllowed,false);
 });
 
@@ -84,6 +86,6 @@ test('each phone has its own free deck allowance and shared extra pages keep the
  const shared=await c.api({action:'studio-copy',playerId:p.id,mode:'deck',id:'browser',name:'Two pages'}),d=(await status(c)).decks.find(d=>d.id===shared.id);d.pages.push({id:'extra',name:'Extra',keys:[]});assert.equal((await c.api({action:'studio-edit',playerId:p.id,mode:'deck',id:d.id,deck:d})).status,200);
  assert.equal((await c.api({action:'studio-copy',playerId:q.id,mode:'deck',id:'media',name:'My media'})).status,200,'another phone’s decks do not consume this phone’s free slot');assert.equal((await c.api({action:'studio-copy',playerId:q.id,mode:'deck',id:'browser',name:'Second own deck'})).status,400);
  await c.api({action:'studio-give',playerId:p.id,mode:'deck',id:d.id,to:q.id});q.event('deck-page',{page:'extra'});await until(()=>q.frames.some(f=>f.type==='error'&&f.code==='pro_required'));assert.notEqual(q.seat().deckPage,'extra');
- const next=c.app.view(q.seat()).surface.root.children[1].children.at(-1).keys[0];assert.equal(next.badge,'PRO');await report(q,true);q.event('deck-page',{page:'extra'});await until(()=>q.seat().deckPage==='extra');
+ const flat=n=>[...(n.keys||[]),...(n.children||[]).flatMap(flat)],next=flat(c.app.view(q.seat()).surface.root).find(k=>k.id==='page-next');assert.equal(next.badge,'PRO');await report(q,true);q.event('deck-page',{page:'extra'});await until(()=>q.seat().deckPage==='extra');
  await report(p,false);p.event('deck-page',{page:'extra'});await until(()=>p.seat().deckPage==='extra','the author keeps an existing page');
 });

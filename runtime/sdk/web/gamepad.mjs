@@ -3,7 +3,7 @@ import { padLayout, padViewport, padPoint, padTargets, dpadTargets, hitPad, dpad
 import { controlName, PART_NAMES } from "./gamepad-parts.mjs";
 import { padTheme, paintPlastic, paintShellDetails, paintFinish, paintMetalLight, paintShoulders, paintControls, paintLCD, paintEffects, paintPressLight, paintCaptions } from "./gamepad-paint.mjs";
 import { REST_LIGHT, lightMoved, reactsToTilt } from "./look-tilt.mjs";
-import { paintBodyGlow, bodyGlowColor, bodyGlowDensity, seeThroughBody } from "./body-glow.mjs";
+import { paintBodyGlow, bodyGlowColor, bodyGlowDensity, onPlayerGlow, seeThroughBody } from "./body-glow.mjs";
 import { inputTime } from "./input-time.mjs";
 import { spokenLabel } from "./face-shapes.mjs";
 import { safeAreaReader } from "./safe-area.mjs";
@@ -76,7 +76,7 @@ export function createGamepad({ element, feel = {}, onTick = () => {}, complete 
     if (dirty) {
       clear(contexts[1]); paintShoulders(contexts[1], l, theme, input.buttons, "#000");
       clear(contexts[2]); paintControls(contexts[2], l, theme, input, labels(), menuDown, { ...status, disconnectDown, light }); if(paintScreen)paintScreen(contexts[2],l,theme,status);else paintLCD(contexts[2], l, theme, status);
-      paintCaptions(contexts[2],l,theme,captions);
+      paintCaptions(contexts[2],l,theme,captions,labels());
       for (const [node, id] of access) {
         const i = BUTTONS.indexOf(id), down = id === "menu.select" && status.hostMissing ? disconnectDown : i >= 0 && input.buttons[i] > .5;
         node.classList.toggle("pressed", down);
@@ -132,6 +132,7 @@ export function createGamepad({ element, feel = {}, onTick = () => {}, complete 
     ctx.setTransform(sx * viewport.scale, 0, 0, sy * viewport.scale, sx * viewport.x, sy * viewport.y);
     paintBodyGlow(ctx, padSilhouette(l), theme, { cut: cut ? bodyPath(l) : null });
   }
+  const glowStops = onPlayerGlow(() => { if (sizeKey) paintGlow(element.clientWidth, element.clientHeight, sizeKey); });
   function update(next) {
     // A caller that mirrors a physical pad passes axes and buttons only: held extras stand.
     const held = next.extra || extras;
@@ -285,13 +286,15 @@ export function createGamepad({ element, feel = {}, onTick = () => {}, complete 
     if (!t.control) return l.compactLabels?.[t.id] || captions[t.id] || spokenLabel(labels()[t.id]) || DESCRIPTIONS[t.id] || t.id;
     // A part's control: its printed name, with what the part is for a button that shows none.
     const c = l.controls.find(c => c.id === t.control), name = c.kind === "button" ? spokenLabel(controlName(c, labels())) : "";
-    return c.kind === "stick" ? (t.id === "stick.left" ? "Left analog stick" : "Right analog stick") : captions[t.id] || name || PART_NAMES[c.part] + " " + c.slot;
+    if (captions[t.id]) return captions[t.id];
+    if (c.kind === "stick") return t.id === "stick.left" ? "Left analog stick" : "Right analog stick";
+    return name || PART_NAMES[c.part] + " " + c.slot;
   }
   // `press`: what Space or Enter holds on a focused stick (its click), or null when it has none.
   function accessible(id, label, stick = false, press = stick && !compact ? id + ".press" : null) {
     const button = document.createElement("button"); button.type = "button";
     button.className = "pad-control"; button.dataset.control = id;
-    button.setAttribute("aria-label", label); button.setAttribute("aria-description", stick ? "Use arrow keys to move. Release to center." : id === "options" ? (consoleMode ? "Close the menu" : "Controller options") : "Hold to press. Release to let go.");
+    button.setAttribute("aria-label", label); button.setAttribute("aria-description", stick ? "Use arrow keys to move. Release to center." : id === "options" ? (consoleMode ? "Go back" : "Controller options") : "Hold to press. Release to let go.");
     access.push([button, id]); element.append(button);
     listen(button, "keydown", e => {
       if (paused) return;
@@ -409,6 +412,6 @@ export function createGamepad({ element, feel = {}, onTick = () => {}, complete 
     },
     setPaused(value){paused=value;if(paused){cancelAnimationFrame(frame);frame=0;}else{dirty=true;schedule();}},
     neutral(){for(const timer of timers)clearTimeout(timer);timers.clear();pointers.clear();lastTap.clear();keys.clear();menuDown=disconnectDown=false;const had=extras.length;extras=[];update({...NEUTRAL(),extra:[]});if(had)onParts([]);},
-    destroy(){dead=true;cancelAnimationFrame(frame);clearInterval(hintTimer);observer.disconnect();events.abort();for(const timer of timers)clearTimeout(timer);pointers.clear();lastTap.clear();keys.clear();element.replaceChildren();},
+    destroy(){dead=true;glowStops();cancelAnimationFrame(frame);clearInterval(hintTimer);observer.disconnect();events.abort();for(const timer of timers)clearTimeout(timer);pointers.clear();lastTap.clear();keys.clear();element.replaceChildren();},
   };
 }

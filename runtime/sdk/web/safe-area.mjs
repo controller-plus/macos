@@ -16,9 +16,12 @@ export function safeAreaReader(doc = globalThis.document) {
     return mapSafeArea({ top: v("paddingTop"), right: v("paddingRight"), bottom: v("paddingBottom"), left: v("paddingLeft") }, turn);
   };
 }
+// No camera reaches further than 66 px into a screen. The closed iPhone Duo keeps 84 px free at that
+// side, and its controls need that room: they start right beside the camera, as in the app.
+const CAMERA = 70, side = (inset) => Math.min(inset, CAMERA);
 /** The page's insets as the controller's left, right and bottom, for a page turned by `turn`. */
 export function mapSafeArea({ top = 0, right = 0, bottom = 0, left = 0 }, turn = 0) {
-  if (turn === 90) return { left: top, right: bottom, bottom: left };
-  if (turn === -90) return { left: bottom, right: top, bottom: right };
-  return { left, right, bottom };
+  if (turn === 90) return { left: side(top), right: side(bottom), bottom: left };
+  if (turn === -90) return { left: side(bottom), right: side(top), bottom: right };
+  return { left: side(left), right: side(right), bottom };
 }

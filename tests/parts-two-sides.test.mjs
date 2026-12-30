@@ -7,7 +7,8 @@ import {studioBrowser,studioPage} from './support/studio-browser.mjs';
 import {until} from './support/desktop-review-fixture.mjs';
 test('nine buttons on the left, then on the right at once: both are saved, each over what was under it',{timeout:90000},async t=>{
  const browser=await studioBrowser(t),c=await studioPage(t,browser,1280,900),page=c.page,p=await c.phone();
- await page.waitForSelector('.page-settings [data-choice=part-right] .picture-choice');
+ // This phone reports no layouts of its own: the parts stand beside the picture at once.
+ await page.waitForSelector('.panel-choices [data-choice=part-right] .picture-choice');
  const offered=side=>page.$$eval('[data-choice=part-'+side+'-2] [role=radio]',list=>list.map(b=>b.dataset.value+(b.getAttribute('aria-checked')==='true'?'*':'')));
  // The two-stick layout to start with: a stick over a D-pad, four buttons over a stick.
  assert.deepEqual([await offered('left'),await offered('right')],[['none','dpad*'],['none','stick*','dpad']]);

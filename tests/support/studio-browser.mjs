@@ -6,7 +6,7 @@ import {setup,root,pause} from './desktop-review-fixture.mjs';
 const require=createRequire(import.meta.url),puppeteer=(()=>{try{return require('puppeteer-core');}catch{return require('/opt/homebrew/lib/node_modules/puppeteer-core');}})();
 // Phone state can redraw a control between querying it and dispatching a click.
 // Locators wait for a visible, stable control and reacquire detached elements.
-export const clickWhenReady=(page,selector)=>page.locator(selector).click();
+export const clickWhenReady=async(page,selector)=>{await openLine(page,selector);await page.locator(selector).click();};
 export const focusWhenReady=(page,selector)=>page.waitForFunction(selector=>{
  const e=document.querySelector(selector);if(!e?.checkVisibility()||e.disabled)return false;
  e.focus({preventScroll:true});return document.activeElement===e;
@@ -24,14 +24,20 @@ export async function clickWhenSettled(page,selector){
       done(b.width>0&&Math.abs(a.top-b.top)<.5&&Math.abs(a.left-b.left)<.5&&!!hit&&e.contains(hit));}));}),{},selector);
   await page.click(selector);
 }
+// A choice is one line of the page and its pictures open under it: a person opens the line first.
+export async function openLine(page,selector){
+ await page.waitForSelector(selector);
+ const closed=await page.$eval(selector,e=>{const line=e.closest('.pick');if(!line||line.open||e.closest('summary'))return false;line.scrollIntoView({block:'nearest'});line.querySelector('summary').click();return true;});
+ if(closed)await page.waitForFunction(q=>{const line=document.querySelector(q)?.closest('.pick');return line?.open&&line.querySelector('.pick-pop').checkVisibility();},{},selector);
+}
 // Brings a control into view below the sticky picture (the page's scroll padding keeps it clear of the
 // picture), then clicks it once it is still and uncovered.
-export async function reachSettled(page,selector){await page.waitForSelector(selector);await page.$eval(selector,e=>e.scrollIntoView({block:'center'}));await clickWhenSettled(page,selector);}
-export async function reach(page,selector){await page.waitForSelector(selector);await page.$eval(selector,e=>e.scrollIntoView({block:'center'}));await page.locator(selector).click();}
+export async function reachSettled(page,selector){await openLine(page,selector);await page.$eval(selector,e=>e.scrollIntoView({block:'center'}));await clickWhenSettled(page,selector);}
+export async function reach(page,selector){await openLine(page,selector);await page.$eval(selector,e=>e.scrollIntoView({block:'center'}));await page.locator(selector).click();}
 // The same, but the page stays where it is when the target is already in the window and nothing
 // covers it, as a person clicks what they see: the pictures then show what that person sees.
 export async function clickInView(page,selector){
- await page.waitForSelector(selector);
+ await openLine(page,selector);
  const clear=await page.$eval(selector,e=>{const r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;if(x<0||y<0||x>innerWidth||y>innerHeight)return false;const hit=document.elementFromPoint(x,y);return hit===e||e.contains(hit);});
  if(!clear)await page.$eval(selector,e=>e.scrollIntoView({block:'center'}));
  await page.locator(selector).click();

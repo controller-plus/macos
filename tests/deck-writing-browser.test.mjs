@@ -28,22 +28,25 @@ async function open(t, {pro = true, helperOptions = {}} = {}) {
   const click = async selector => { await reach(page, selector); await pause(140); };
   const deck = (q = p) => decks.get(q.seat().controller.deckId), key = (id, i = 0) => deck().pages[i].keys.find(k => k.id === id);
   const saved = (check, label) => until(async () => { try { return !!check(); } catch { return false; } }, label);
+  // In one step: on a slow machine the page is drawn again between finding a field and selecting its text.
+  const select = selector => page.evaluate(q => { const e = document.querySelector(q); e.focus(); e.select(); }, selector);
   // A slow typist: every letter comes after the last one was saved.
   const write = async (text, delay) => { for (const letter of text) { await page.keyboard.type(letter); await pause(delay); } };
-  return {c, page, p, phone, decks, deck, key, saved, click, write};
+  return {c, page, p, phone, decks, deck, key, saved, click, select, write};
 }
 
 test('a name, a page name and a website keep every letter of a slow typist', {timeout: 240000}, async t => {
   const s = await open(t), {page} = s;
   await s.click('.deck-hit[data-key=mute]');
   for (const delay of [270, 290, 320]) {
-    await page.$eval('.key-name-field input', e => { e.focus(); e.select(); });
+    await s.select('.key-name-field input');
     await s.write('Sound off', delay);
     assert.equal(await page.$eval('.key-name-field input', e => e.value), 'Sound off', delay + ' ms between letters');
     await s.saved(() => s.key('mute').label === 'Sound off', 'the name is saved');
-    await page.$eval('.key-name-field input', e => { e.focus(); e.select(); }); await page.keyboard.type('Mute'); await s.saved(() => s.key('mute').label === 'Mute', 'named again');
+    await s.select('.key-name-field input'); await page.keyboard.type('Mute'); await s.saved(() => s.key('mute').label === 'Mute', 'named again');
   }
-  await page.$eval('.page-name-field input', e => { e.focus(); e.select(); });
+  await s.click('.key-done');
+  await s.select('.page-name-field input');
   await s.write('My main page', 400);
   assert.equal(await page.$eval('.page-name-field input', e => e.value), 'My main page');
   await s.saved(() => s.deck().pages[0].name === 'My main page', 'the page name is saved');
@@ -63,13 +66,13 @@ test('a name, a page name and a website keep every letter of a slow typist', {ti
 test('text still waiting to be saved is saved when another phone is chosen', {timeout: 240000}, async t => {
   const s = await open(t), {page} = s, second = await s.phone('Sam’s phone');
   await s.click('.deck-hit[data-key=mute]');
-  await page.$eval('.key-name-field input', e => { e.focus(); e.select(); });
+  await s.select('.key-name-field input');
   await page.keyboard.type('Quiet');
   s.c.app.helperMessage({type: 'front-app', id: 'com.apple.Notes', name: 'Notes'});
   await pause(30);
   assert.equal(await page.$eval('.key-name-field input', e => e.value), 'Quiet', 'the redraw keeps the text');
   await s.saved(() => s.key('mute').label === 'Quiet', 'and it is saved');
-  await page.$eval('.key-name-field input', e => { e.focus(); e.select(); });
+  await s.select('.key-name-field input');
   await page.keyboard.type('Hush');
   await page.evaluate(id => [...document.querySelectorAll('.phone-card,[data-phone]')].find(e => e.dataset?.phone === id && e.id !== 'stage-phone')?.click(), second.id);
   await s.saved(() => s.key('mute').label === 'Hush', 'saved after the change of phone');
@@ -111,10 +114,10 @@ test('a dragged key takes the place it is dropped on, also one to the right and 
   assert.deepEqual([...order()].sort(), [...start].sort(), 'no key is lost');
 });
 
-test('glass keys go back to bright', {timeout: 240000}, async t => {
+test('glass keys go back to dark', {timeout: 240000}, async t => {
   const s = await open(t);
   await s.click('.style-choice[data-style=glass]'); await s.saved(() => s.deck().style === 'glass', 'glass');
-  await s.click('.style-choice[data-style=bright]'); await s.saved(() => s.deck().style === undefined, 'bright again');
+  await s.click('.style-choice[data-style=dark]'); await s.saved(() => s.deck().style === undefined, 'dark again');
 });
 
 test('an app that is not in the list is taken when the owner switches to it', {timeout: 240000}, async t => {
@@ -138,19 +141,19 @@ test('a question about a shared deck stays until it is answered, and never holds
   await until(() => second.seat().controller.deckId === id, 'both phones use it');
   await pause(400);
   await s.click('.deck-hit[data-key=mute]');
-  await s.click('.colour-led[aria-label="Colour #ec4899"]');
+  await s.click('.colour-led[aria-label="Colour #ff6fae"]');
   await page.waitForSelector('.shared-edit-notice');
   s.c.app.helperMessage({type: 'front-app', id: 'com.apple.Notes', name: 'Notes'});
   await pause(300);
   assert.equal(await page.$$eval('.shared-edit-notice', es => es.length), 1, 'the page was drawn again and still asks');
   await s.click('.shared-edit-notice .btn.primary');
-  await s.saved(() => s.key('mute').color === '#ec4899', 'the change is made');
+  await s.saved(() => s.key('mute').color === '#ff6fae', 'the change is made');
   // A question left unanswered: choosing the other phone drops it, and the studio goes on.
   await s.decks.save({...structuredClone(s.deck()), id: 'second', name: 'Second'});
   for (const q of [s.p, second]) assert.equal((await s.c.api({action: 'studio-select', playerId: q.id, mode: 'deck', id: 'second'})).status, 200);
   await until(() => s.p.seat().controller.deckId === 'second' && second.seat().controller.deckId === 'second', 'the second deck'); await pause(400);
   await s.click('.deck-hit[data-key=mute]');
-  await s.click('.colour-led[aria-label="Colour #22c55e"]');
+  await s.click('.colour-led[aria-label="Colour #a3e635"]');
   await page.waitForSelector('.shared-edit-notice');
   await page.evaluate(id => [...document.querySelectorAll('[data-phone]')].find(e => e.dataset.phone === id && e.id !== 'stage-phone')?.click(), second.id);
   await page.waitForFunction(id => document.getElementById('stage-phone').dataset.phone === id, {}, second.id);

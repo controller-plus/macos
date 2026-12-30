@@ -199,7 +199,6 @@
   "Choose the apps “{0}” shows for": "Tria les aplicacions en què es mostra «{0}»",
   "Choose the body, buttons, screen and effect separately. Mixes need Pro on this phone.": "Tria per separat la carcassa, els botons, la pantalla i l’efecte. Les combinacions requereixen Pro en aquest telèfon.",
   "Choose the colour of this deck button on your phone.": "Tria el color d’aquest botó del tauler al telèfon.",
-  "Choose the controller your game shows on screen. The phone’s buttons then carry the same letters or shapes: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are. Choose No controller when the game should get only keys and the mouse: this computer then shows it no gamepad, and a button with no key or mouse action does nothing.": "Tria el comandament que mostra el joc en pantalla. Els botons del telèfon tindran les mateixes lletres o formes: la A a baix per a Xbox, els quatre símbols per a PlayStation i la B a baix per a Nintendo. Les tecles configurades no canvien. Tria Sense comandament si el joc només ha de rebre ordres del teclat i el ratolí. L’ordinador no li mostrarà cap comandament i els botons sense cap acció de teclat o ratolí no faran res.",
   "Choose the deck page this button will show on your phone.": "Tria la pàgina del tauler que aquest botó mostrarà al telèfon.",
   "Choose the four keys this stick presses, one for each direction. W A S D and the arrow keys are one click; or press your own key for each direction.": "Tria les quatre tecles que prem aquesta palanca, una per direcció. Pots triar W A S D o les fletxes amb un clic, o prémer la tecla que vulguis per a cada direcció.",
   "Choose the games for": "Tria els jocs per a",
@@ -1471,6 +1470,20 @@
   "“{0}” is full: {1} of {2} keys. Remove one, or add a page.": "«{0}» és ple: {1} de {2} tecles. Treu-ne una o afegeix una pàgina.",
   "“{0}” is now in front.": "«{0}» ara és en primer pla.",
   "”. Sounds, pictures and apps stay on the computer that exported it: choose them again here.": "». Els sons, les imatges i les apps es queden a l’ordinador que ha exportat el tauler. Torna’ls a triar aquí.",
-  "← Move": "← Mou"
+  "← Move": "← Mou",
+  "Dark": "Fosques",
+  "This deck has glass keys on Pro phones. This phone shows dark ones until it has Pro.": "Aquest panell té tecles de vidre als mòbils amb Pro. En aquest mòbil es veuen tecles fosques fins que tingui Pro.",
+  "Dark keys are rubber with a coloured picture. Glass keys are lit from behind, like a studio deck. Glass needs Pro on that phone.": "Les tecles fosques són de goma i tenen una imatge en color. Les de vidre s’il·luminen per darrere, com en una consola d’estudi. Per tenir tecles de vidre cal tenir Pro en aquell mòbil.",
+  "In games this phone is": "Als jocs, aquest mòbil és",
+  "What every button does": "Què fa cada botó",
+  "Use it for these games": "Fes-lo servir per a aquests jocs",
+  "Profile and buttons": "Perfil i botons",
+  "Sound and feel": "So i sensacions",
+  "Ready-made": "Estils predissenyats",
+  "Build your own": "Crea el teu comandament",
+  "Add my Steam games": "Afegeix els meus jocs de Steam",
+  "Your own": "Personalitzat",
+  "Lock screen": "Bloqueja la pantalla",
+  "Pick what your game shows on screen: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are.": "Tria el que mostra el joc a la pantalla: A a baix per a Xbox, les quatre figures per a PlayStation, B a baix per a Nintendo. Les tecles del teclat que has assignat no canvien."
  }
 }

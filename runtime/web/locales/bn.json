@@ -199,7 +199,6 @@
   "Choose the apps “{0}” shows for": "কোন অ্যাপে “{0}” দেখাবে তা বেছে নিন",
   "Choose the body, buttons, screen and effect separately. Mixes need Pro on this phone.": "বডি, বোতাম, স্ক্রিন ও ইফেক্ট আলাদাভাবে বেছে নাও। মিশ্রণের জন্য এই ফোনে Pro প্রয়োজন।",
   "Choose the colour of this deck button on your phone.": "ফোনে এই ডেক বোতামের রং বেছে নাও।",
-  "Choose the controller your game shows on screen. The phone’s buttons then carry the same letters or shapes: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are. Choose No controller when the game should get only keys and the mouse: this computer then shows it no gamepad, and a button with no key or mouse action does nothing.": "গেমের স্ক্রিনে দেখানো কন্ট্রোলার বেছে নাও। ফোনের বোতামেও একই বর্ণ বা চিহ্ন দেখাবে: Xbox-এর জন্য নিচে A, PlayStation-এর জন্য চারটি চিহ্ন, Nintendo-এর জন্য নিচে B। তোমার নির্ধারিত কীগুলো অপরিবর্তিত থাকবে। গেমে শুধু কী ও মাউস পাঠাতে কন্ট্রোলার নেই বেছে নাও। তখন কম্পিউটার গেমকে কোনো গেমপ্যাড দেখাবে না এবং কী বা মাউসের কাজ নির্ধারিত নেই এমন বোতাম কিছুই করবে না।",
   "Choose the deck page this button will show on your phone.": "এই বোতাম ফোনে ডেকের কোন পৃষ্ঠা দেখাবে বেছে নাও।",
   "Choose the four keys this stick presses, one for each direction. W A S D and the arrow keys are one click; or press your own key for each direction.": "এই স্টিকের চার দিকের জন্য চারটি কী বেছে নাও। এক ক্লিকেই W A S D বা তীরচিহ্নের কীগুলো বেছে নিতে পারো, অথবা প্রতিটি দিকের জন্য নিজের পছন্দের কী চাপো।",
   "Choose the games for": "এর জন্য গেমগুলো বেছে নাও",
@@ -1471,6 +1470,20 @@
   "“{0}” is full: {1} of {2} keys. Remove one, or add a page.": "“{0}” পূর্ণ: {2}টির মধ্যে {1}টি কী। একটি কী সরান বা পৃষ্ঠা যোগ করুন।",
   "“{0}” is now in front.": "“{0}” এখন সামনে আছে।",
   "”. Sounds, pictures and apps stay on the computer that exported it: choose them again here.": "”। সাউন্ড, ছবি ও অ্যাপ যে কম্পিউটার থেকে এক্সপোর্ট করা হয়েছে সেখানেই থাকে। এখানে আবার বেছে নাও।",
-  "← Move": "← সরাও"
+  "← Move": "← সরাও",
+  "Dark": "গাঢ়",
+  "This deck has glass keys on Pro phones. This phone shows dark ones until it has Pro.": "Pro আছে এমন ফোনে এই প্যানেলে কাচের কী থাকে। এই ফোনে Pro না আসা পর্যন্ত গাঢ় কী দেখা যাবে।",
+  "Dark keys are rubber with a coloured picture. Glass keys are lit from behind, like a studio deck. Glass needs Pro on that phone.": "গাঢ় কী রাবারের তৈরি, তাতে রঙিন ছবি থাকে। কাচের কীতে স্টুডিওর কন্ট্রোল প্যানেলের মতো পেছন থেকে আলো জ্বলে। কাচের কী পেতে সেই ফোনে Pro লাগবে।",
+  "In games this phone is": "গেমে এই ফোনটি কাজ করে",
+  "What every button does": "কোন বোতাম কী করে",
+  "Use it for these games": "এই গেমগুলোর জন্য ব্যবহার করো",
+  "Profile and buttons": "প্রোফাইল ও বোতাম",
+  "Sound and feel": "সাউন্ড ও অনুভূতি",
+  "Ready-made": "তৈরি লুক",
+  "Build your own": "নিজেরটা বানাও",
+  "Add my Steam games": "আমার Steam গেমগুলো যোগ করো",
+  "Your own": "নিজের মতো",
+  "Lock screen": "স্ক্রিন লক",
+  "Pick what your game shows on screen: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are.": "গেমের স্ক্রিনে যা দেখায় তা বেছে নাও: Xbox-এর জন্য নিচে A, PlayStation-এর জন্য চারটি চিহ্ন, Nintendo-এর জন্য নিচে B। কিবোর্ডের যে কীগুলো সেট করেছ সেগুলো একই থাকবে।"
  }
 }

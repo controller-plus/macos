@@ -199,7 +199,6 @@
   "Choose the apps “{0}” shows for": "Pasirinkite programas, kuriose bus rodoma „{0}“",
   "Choose the body, buttons, screen and effect separately. Mixes need Pro on this phone.": "Atskirai pasirinkite korpusą, mygtukus, ekraną ir efektą. Deriniams šiame telefone reikia Pro.",
   "Choose the colour of this deck button on your phone.": "Pasirinkite šio skydelio mygtuko spalvą telefone.",
-  "Choose the controller your game shows on screen. The phone’s buttons then carry the same letters or shapes: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are. Choose No controller when the game should get only keys and the mouse: this computer then shows it no gamepad, and a button with no key or mouse action does nothing.": "Pasirinkite žaidimo ekrane rodomą valdiklį. Telefono mygtukuose bus tos pačios raidės arba figūros: Xbox apačioje A, PlayStation keturios figūros, Nintendo apačioje B. Jūsų priskirti klavišai nepasikeis. Jei žaidimas turi gauti tik klavišų ir pelės įvestį, pasirinkite „Be valdiklio“. Tada kompiuteris žaidimui nerodys jokio žaidimų pulto, o mygtukas be priskirto klavišo ar pelės veiksmo nieko nedarys.",
   "Choose the deck page this button will show on your phone.": "Pasirinkite skydelio puslapį, kurį šis mygtukas rodys telefone.",
   "Choose the four keys this stick presses, one for each direction. W A S D and the arrow keys are one click; or press your own key for each direction.": "Pasirinkite keturis svirtelės spaudžiamus klavišus, po vieną kiekvienai krypčiai. W A S D arba rodyklių klavišus pasirinkite vienu spustelėjimu arba kiekvienai krypčiai paspauskite savo klavišą.",
   "Choose the games for": "Pasirinkite žaidimus profiliui",
@@ -1471,6 +1470,20 @@
   "“{0}” is full: {1} of {2} keys. Remove one, or add a page.": "„{0}“ nebėra vietos: {1} iš {2} klavišų. Pašalinkite vieną arba pridėkite puslapį.",
   "“{0}” is now in front.": "„{0}“ dabar yra priekiniame plane.",
   "”. Sounds, pictures and apps stay on the computer that exported it: choose them again here.": "“. Garsai, paveikslėliai ir programos lieka kompiuteryje, iš kurio eksportuotas skydelis. Čia pasirinkite juos iš naujo.",
-  "← Move": "← Perkelti"
+  "← Move": "← Perkelti",
+  "Dark": "Tamsūs",
+  "This deck has glass keys on Pro phones. This phone shows dark ones until it has Pro.": "Telefonuose su Pro šiame skydelyje yra stikliniai klavišai. Šiame telefone bus rodomi tamsūs klavišai, kol jame bus įjungta Pro.",
+  "Dark keys are rubber with a coloured picture. Glass keys are lit from behind, like a studio deck. Glass needs Pro on that phone.": "Tamsūs klavišai yra guminiai, su spalvotu paveikslėliu. Stikliniai klavišai apšviesti iš apačios kaip studijos pulte. Stikliniams klavišams tame telefone reikia Pro.",
+  "In games this phone is": "Žaidimuose šis telefonas yra",
+  "What every button does": "Ką daro kiekvienas mygtukas",
+  "Use it for these games": "Naudoti šiems žaidimams",
+  "Profile and buttons": "Profilis ir mygtukai",
+  "Sound and feel": "Garsas ir pojūtis",
+  "Ready-made": "Paruošti stiliai",
+  "Build your own": "Susikurk savo valdiklį",
+  "Add my Steam games": "Pridėti mano Steam žaidimus",
+  "Your own": "Savas",
+  "Lock screen": "Užrakinti ekraną",
+  "Pick what your game shows on screen: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are.": "Pasirink, ką žaidimas rodo ekrane: Xbox atveju apačioje A, PlayStation atveju keturios figūros, Nintendo atveju apačioje B. Tavo priskirti klaviatūros klavišai nesikeis."
  }
 }

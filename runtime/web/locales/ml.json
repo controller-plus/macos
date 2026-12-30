@@ -199,7 +199,6 @@
   "Choose the apps “{0}” shows for": "“{0}” കാണിക്കേണ്ട ആപ്പുകൾ തിരഞ്ഞെടുക്കുക",
   "Choose the body, buttons, screen and effect separately. Mixes need Pro on this phone.": "ബോഡി, ബട്ടണുകൾ, സ്ക്രീൻ, ഇഫക്റ്റ് എന്നിവ പ്രത്യേകം തിരഞ്ഞെടുക്കുക. മിശ്രണങ്ങൾക്ക് ഈ ഫോണിൽ Pro വേണം.",
   "Choose the colour of this deck button on your phone.": "ഫോണിലെ ഈ ഡെക്ക് ബട്ടണിന്റെ നിറം തിരഞ്ഞെടുക്കുക.",
-  "Choose the controller your game shows on screen. The phone’s buttons then carry the same letters or shapes: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are. Choose No controller when the game should get only keys and the mouse: this computer then shows it no gamepad, and a button with no key or mouse action does nothing.": "ഗെയിം സ്ക്രീനിൽ കാണിക്കുന്ന കൺട്രോളർ തിരഞ്ഞെടുക്കുക. ഫോണിലെ ബട്ടണുകളിലും അതേ അക്ഷരങ്ങളോ ആകൃതികളോ കാണും. Xbox ന് താഴെ A, PlayStation ന് നാല് ആകൃതികൾ, Nintendo യ്ക്ക് താഴെ B. നിങ്ങൾ സജ്ജമാക്കിയ കീകൾ മാറില്ല. ഗെയിമിന് കീകളും മൗസും മാത്രം ലഭിക്കാൻ കൺട്രോളർ ഇല്ല തിരഞ്ഞെടുക്കുക. അപ്പോൾ കമ്പ്യൂട്ടർ ഗെയിമിന് ഗെയിംപാഡ് കാണിക്കില്ല. കീയോ മൗസ് പ്രവർത്തനമോ നൽകാത്ത ബട്ടൺ ഒന്നും ചെയ്യില്ല.",
   "Choose the deck page this button will show on your phone.": "ഈ ബട്ടൺ ഫോണിൽ കാണിക്കേണ്ട ഡെക്ക് പേജ് തിരഞ്ഞെടുക്കുക.",
   "Choose the four keys this stick presses, one for each direction. W A S D and the arrow keys are one click; or press your own key for each direction.": "ഓരോ ദിശയ്ക്കും ഒന്നുവീതം ഈ സ്റ്റിക്ക് അമർത്തുന്ന നാല് കീകൾ തിരഞ്ഞെടുക്കുക. W A S D അല്ലെങ്കിൽ ആരോ കീകൾ ഒറ്റ ക്ലിക്കിൽ തിരഞ്ഞെടുക്കാം. ഓരോ ദിശയ്ക്കും ഇഷ്ടമുള്ള കീ അമർത്തിയും നൽകാം.",
   "Choose the games for": "ഇതിനുള്ള ഗെയിമുകൾ തിരഞ്ഞെടുക്കുക",
@@ -1471,6 +1470,20 @@
   "“{0}” is full: {1} of {2} keys. Remove one, or add a page.": "“{0}” നിറഞ്ഞു: {2} കീകളിൽ {1} എണ്ണം. ഒരു കീ നീക്കുക അല്ലെങ്കിൽ ഒരു പേജ് ചേർക്കുക.",
   "“{0}” is now in front.": "{0} ഇപ്പോൾ മുൻനിരയിലാണ്.",
   "”. Sounds, pictures and apps stay on the computer that exported it: choose them again here.": "”. ശബ്ദങ്ങളും ചിത്രങ്ങളും ആപ്പുകളും എക്സ്പോർട്ട് ചെയ്ത കമ്പ്യൂട്ടറിൽ തന്നെ തുടരും. ഇവിടെ അവ വീണ്ടും തിരഞ്ഞെടുക്കുക.",
-  "← Move": "← മാറ്റുക"
+  "← Move": "← മാറ്റുക",
+  "Dark": "ഇരുണ്ട",
+  "This deck has glass keys on Pro phones. This phone shows dark ones until it has Pro.": "Pro ഉള്ള ഫോണുകളിൽ ഈ പാനലിൽ ഗ്ലാസ് കീകളാണുള്ളത്. ഈ ഫോണിൽ Pro ലഭിക്കുന്നതുവരെ ഇരുണ്ട കീകൾ കാണിക്കും.",
+  "Dark keys are rubber with a coloured picture. Glass keys are lit from behind, like a studio deck. Glass needs Pro on that phone.": "ഇരുണ്ട കീകൾ റബ്ബർ കൊണ്ടുള്ളവയാണ്. അവയിൽ നിറമുള്ള ചിത്രമുണ്ട്. സ്റ്റുഡിയോയിലെ കൺട്രോൾ പാനലിലേതുപോലെ ഗ്ലാസ് കീകൾക്ക് പിന്നിൽ നിന്ന് വെളിച്ചം ലഭിക്കും. ഗ്ലാസ് കീകൾക്ക് ആ ഫോണിൽ Pro വേണം.",
+  "In games this phone is": "ഗെയിമുകളിൽ ഈ ഫോൺ",
+  "What every button does": "ഓരോ ബട്ടണും ചെയ്യുന്നത്",
+  "Use it for these games": "ഈ ഗെയിമുകൾക്ക് ഉപയോഗിക്കൂ",
+  "Profile and buttons": "പ്രൊഫൈലും ബട്ടണുകളും",
+  "Sound and feel": "ശബ്ദവും സ്പർശാനുഭവവും",
+  "Ready-made": "ഒരുക്കിയ ലുക്കുകൾ",
+  "Build your own": "സ്വന്തമായി ഒരുക്കൂ",
+  "Add my Steam games": "എന്റെ Steam ഗെയിമുകൾ ചേർക്കുക",
+  "Your own": "സ്വന്തം",
+  "Lock screen": "സ്ക്രീൻ ലോക്ക്",
+  "Pick what your game shows on screen: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are.": "ഗെയിം സ്ക്രീനിൽ കാണിക്കുന്നത് തിരഞ്ഞെടുക്കൂ: Xbox ആണെങ്കിൽ താഴെ A, PlayStation ആണെങ്കിൽ നാല് ആകൃതികൾ, Nintendo ആണെങ്കിൽ താഴെ B. നിങ്ങൾ സജ്ജമാക്കിയ കീബോർഡ് കീകൾ മാറില്ല."
  }
 }

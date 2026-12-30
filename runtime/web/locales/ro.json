@@ -199,7 +199,6 @@
   "Choose the apps “{0}” shows for": "Alege aplicațiile în care apare „{0}”",
   "Choose the body, buttons, screen and effect separately. Mixes need Pro on this phone.": "Alege separat carcasa, butoanele, ecranul și efectul. Combinațiile necesită Pro pe acest telefon.",
   "Choose the colour of this deck button on your phone.": "Alege culoarea acestui buton al panoului pe telefon.",
-  "Choose the controller your game shows on screen. The phone’s buttons then carry the same letters or shapes: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are. Choose No controller when the game should get only keys and the mouse: this computer then shows it no gamepad, and a button with no key or mouse action does nothing.": "Alege controlerul afișat de joc pe ecran. Butoanele telefonului vor avea aceleași litere sau simboluri: A jos pentru Xbox, cele patru simboluri pentru PlayStation, B jos pentru Nintendo. Tastele configurate rămân neschimbate. Alege Fără controler dacă jocul trebuie să primească doar comenzi de la tastatură și mouse. Computerul nu îi va prezenta niciun gamepad, iar butoanele fără o acțiune de tastatură sau mouse nu vor avea efect.",
   "Choose the deck page this button will show on your phone.": "Alege pagina panoului pe care acest buton o va afișa pe telefon.",
   "Choose the four keys this stick presses, one for each direction. W A S D and the arrow keys are one click; or press your own key for each direction.": "Alege cele patru taste apăsate de manetă, câte una pentru fiecare direcție. Selectează W A S D sau săgețile cu un clic ori apasă o tastă proprie pentru fiecare direcție.",
   "Choose the games for": "Alege jocurile pentru",
@@ -1471,6 +1470,20 @@
   "“{0}” is full: {1} of {2} keys. Remove one, or add a page.": "„{0}” este plin: {1} din {2} taste. Elimină o tastă sau adaugă o pagină.",
   "“{0}” is now in front.": "„{0}” este acum în prim-plan.",
   "”. Sounds, pictures and apps stay on the computer that exported it: choose them again here.": "”. Sunetele, imaginile și aplicațiile rămân pe computerul de pe care ai exportat panoul. Alege-le din nou aici.",
-  "← Move": "← Mută"
+  "← Move": "← Mută",
+  "Dark": "Închise la culoare",
+  "This deck has glass keys on Pro phones. This phone shows dark ones until it has Pro.": "Pe telefoanele cu Pro, acest panou are taste din sticlă. Pe acest telefon apar taste închise la culoare până când ai Pro.",
+  "Dark keys are rubber with a coloured picture. Glass keys are lit from behind, like a studio deck. Glass needs Pro on that phone.": "Tastele închise la culoare sunt din cauciuc și au o imagine colorată. Cele din sticlă sunt iluminate din spate, ca la o consolă de studio. Pentru cele din sticlă ai nevoie de Pro pe telefonul respectiv.",
+  "In games this phone is": "În jocuri, acest telefon este",
+  "What every button does": "Ce face fiecare buton",
+  "Use it for these games": "Folosește pentru aceste jocuri",
+  "Profile and buttons": "Profil și butoane",
+  "Sound and feel": "Sunet și senzații",
+  "Ready-made": "Stiluri gata făcute",
+  "Build your own": "Creează-ți propriul controler",
+  "Add my Steam games": "Adaugă jocurile mele de pe Steam",
+  "Your own": "Personalizat",
+  "Lock screen": "Blochează ecranul",
+  "Pick what your game shows on screen: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are.": "Alege ce afișează jocul pe ecran: A jos pentru Xbox, cele patru simboluri pentru PlayStation, B jos pentru Nintendo. Tastele de pe tastatură pe care le-ai atribuit rămân neschimbate."
  }
 }

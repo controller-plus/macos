@@ -2,6 +2,10 @@
 // status codes, diagnostics and text sent by the game alone.
 export const spanish = /^es(?:-|$)/i.test(globalThis.navigator?.language || "");
 export const pairingText = (english, es) => spanish ? es : english;
+/** The scan screen's second line, where controller.plus itself serves this controller: that page shows a
+ *  game with a code. A game that serves the controller shows its own code, so nothing is added there. */
+export const noCodeText = hostname => /(^|\.)controller\.plus$/i.test(hostname || "")
+  ? pairingText("NO CODE? OPEN CONTROLLER.PLUS ON YOUR COMPUTER", "¿SIN CÓDIGO? ABRE CONTROLLER.PLUS EN TU COMPUTADORA") : "";
 
 const labels = new Map([
   ["Scan QR code", "Leer código QR"], ["SCAN QR", "LEER QR"], ["STOP", "PARAR"],
@@ -9,12 +13,10 @@ const labels = new Map([
   ["Enter code", "Ingresar código"], ["Your name", "Tu nombre"], ["Done", "Listo"],
   ["Connection details", "Detalles de conexión"], ["Settings guide", "Guía de ajustes"],
   ["Contact & desktop app", "Contacto y app de escritorio"], ["Report a problem", "Informar de un problema"],
-  ["CONNECTION", "CONEXIÓN"], ["ABOUT", "INFORMACIÓN"], ["PLAY", "JUEGO"], ["LOOK", "ASPECTO"], ["FEEL", "RESPUESTA"],
   ["Leave this game and go back to scanning.", "Sal del juego y vuelve al lector de códigos."],
   ["Scan the QR code on your game or computer.", "Lee el código QR del juego o de la computadora."],
   ["Type the six characters under the QR code.", "Escribe los seis caracteres debajo del código QR."],
   ["The name the game sees.", "El nombre que verá el juego."],
-  ["Return to the controller.", "Vuelve al control."],
   ["Opening connection", "Abriendo conexión"], ["Connected", "Conectado"],
   ["Connection open; asking to join", "Conexión abierta, solicitando acceso"],
   ["Waiting before trying again", "Esperando para reintentar"], ["Connecting", "Conectando"],

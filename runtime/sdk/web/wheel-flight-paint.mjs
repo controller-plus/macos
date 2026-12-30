@@ -1,8 +1,10 @@
 import { paintLCDNotice } from "./lcd-text.mjs";
 // Canvas ports of WheelSurface.swift, FlightSurface.swift and SurfaceKit.swift.
 // All coordinates are the native 460-unit design; gamepad-paint supplies the materials.
-import { shade, circle, roundRect, pill, fill, linear, radial, shadow, inner, drop, text, recess, rubber, keyWell, printName, paintHeld, paintReadout, paintFinish, paintEffects, LINK_COLORS, linkOf, paintSignalDots } from "./gamepad-paint.mjs";
-import { label as lcdLabel, paintWrappedLabel } from "./surface-paint.mjs";
+import { shade, circle, roundRect, pill, fill, linear, radial, shadow, inner, drop, text, recess, rubber, keyWell, printName, paintHeld, paintDpad, paintGroove, paintReadout, paintFinish, paintEffects, LINK_COLORS, linkOf, paintSignalDots } from "./gamepad-paint.mjs";
+import { mix } from "./finish-catalogue.mjs";
+import { BUTTONS } from "../src/controls.mjs";
+import { label as lcdLabel, fitSize } from "./surface-paint.mjs";
 import { FACE_IDS } from "./gamepad-layout.mjs";
 import { isShape, paintFaceShape } from "./face-shapes.mjs";
 import { wheelLights, traceDash, tracePod } from "./surface-layout.mjs";
@@ -59,6 +61,33 @@ function crosshair(ctx,c,r,color,width) {
 }
 const deckPath = L => traceDash(L,new Path2D());
 const platePath = L => roundRect(...box(L.plate),34);
+/** The light behind a lever that stays: chevrons from the bottom up to its level (0 to 1). `off` is a
+ *  level that is kept but not sent now, because the brake is down. */
+function chevrons(ctx,r,level,{off=false,count=9,top="#ffb52e"}={}) {
+  const step=r.h/count,w=Math.min(24,r.w/2-8),x=r.x+r.w/2;
+  ctx.save();ctx.lineCap="round";ctx.lineJoin="round";
+  for(let i=0;i<count;i++){
+    const y=r.y+r.h-(i+.5)*step,lit=i+.5<level*count,c=i>=count-2?top:"#3ee86b",p=new Path2D();
+    p.moveTo(x-w,y+7);p.lineTo(x,y-6);p.lineTo(x+w,y+7);
+    ctx.save();if(lit&&!off)shadow(ctx,9,0,0,c);stroke(ctx,p,lit?off?mix(c,"#000000",.55):c:"#ffffff17",7);ctx.restore();
+  }
+  ctx.restore();
+}
+/** L and R: a metal key at each end of the dash, under the index fingers, where the gamepad has its
+ *  shoulder keys. Beside the letter the wheel shows a gear down and up, the stick a turn to the side. */
+function endKey(ctx,L,t,i,down) {
+  const r=L.ends[i],p=roundRect(...box(r),15),out=i?1:-1,x=r.x+r.w/2-out*23*r.w/122,y=r.y+r.h/2,mark=new Path2D();
+  ctx.save();ctx.translate(0,down?2:0);
+  drop(ctx,p,down?2:6,down?1:4,"#0009");
+  metal(ctx,p,r,(t.buttonFX??t.fx)==="none"?"#33333b":mix(t.bumper,"#000000",.3));
+  if(down)paintHeld(ctx,p,4);
+  text(ctx,i?"R":"L",r.x+r.w/2+out*21*r.w/122,y+.5,30,"#ffffffeb");
+  if(L.mode==="wheel"){
+    mark.moveTo(x-9,y);mark.lineTo(x+9,y);if(i){mark.moveTo(x,y-9);mark.lineTo(x,y+9);}
+    ctx.lineCap="round";stroke(ctx,mark,"#ffffff9e",5);
+  }else{mark.moveTo(x+out*11,y);mark.lineTo(x-out*6.6,y-11);mark.lineTo(x-out*6.6,y+11);mark.closePath();fill(ctx,mark,"#ffffff9e");}
+  ctx.restore();
+}
 /** The modules under the dash, as one path (they never overlap). */
 function lowerModules(L) {
   const p=new Path2D();for(let i=0;i<L.pods.length;i++)tracePod(L,i,p);
@@ -75,38 +104,43 @@ function dashStatic(ctx,L,t,decorate) {
   for(const name of ["menu","center"]){const c=L[name].center;keyWell(ctx,circle(...c,23),t,c[1]-23,46);}
   for(const name of ["menu","start","center"]){const c=L[name].center; printName(ctx,name==="center"?L.center.label:name.toUpperCase(),c[0],c[1]+(["menu","center"].includes(name)?32:30),11,t.print);}
   if(L.mode==="wheel")recess(ctx,roundRect(L.hood.x+30,L.hood.y+4,L.hood.w-60,20,10),"#191919",8,20,.5);
+  for(const end of L.ends){const r=inset(end,-4);recess(ctx,roundRect(...box(r),19),shade(t.recess,-.1),r.y,r.h,.8);}
+}
+/** A pedal's or the throttle's well at the edge, with its name printed below. */
+function edgeWell(ctx,r,name,color,t,word) {
+  const well=inset(r,-8);recess(ctx,roundRect(...box(well),26),color,well.y,well.h,1.3);
+  text(ctx,word,name.x,name.y,name.size,shade(t.print,-.3),{deboss:true,spacing:name.spacing,maxWidth:name.maxWidth});
+}
+/** The recess of the D-pad and the dish under the face keys, where the thumbs rest. */
+function thumbFields(ctx,L,t) {
+  const {center:[x,y],r}=L.cross,d=L.dish;
+  recess(ctx,circle(x,y,r),t.recess,y-r,r*2);
+  recess(ctx,roundRect(...box(d),d.radius),t.dish,d.y,d.h,L.mode==="wheel"?1:.8);
 }
 function wheelPods(ctx,L,t,decorate) {
   for(const [i,pod] of L.pods.entries())moduleBody(ctx,tracePod(L,i,new Path2D()),pod,t,decorate);
-  for(const [i,pedal] of [L.brake,L.gas].entries()){
-    const p=inset(pedal,-12);recess(ctx,roundRect(...box(p),30),shade(t.recess,-.08),p.y,p.h,1.3);
-    const keys=L.keys.filter(k=>(k[1]<L.cx)===(i===0)),top=Math.min(...keys.map(k=>k[2])),bottom=Math.max(...keys.map(k=>k[2])),x=keys[0][1];
-    recess(ctx,roundRect(x-46,top-46,92,bottom-top+92,46),t.dish,top-46,bottom-top+92,.9);
-    const meter=inset(L.meters[i],-5,-6);recess(ctx,roundRect(...box(meter),7),"#262626",meter.y,meter.h,.6);
-    const label=L.pedalLabels[i];
-    text(ctx,i?"GAS":"BRAKE",label.x,label.y,label.size,shade(t.print,-.3),{deboss:true,spacing:label.spacing});
-  }
+  // The gas that stays rides in a dark well of its own; a pedal that springs back stands in the shell's.
+  for(const [i,pedal] of [L.brake,L.gas].entries())edgeWell(ctx,pedal,L.pedalLabels[i],i&&L.gasStays?"#1b1b20":shade(t.recess,-.08),t,i?"GAS":"BRAKE");
+  thumbFields(ctx,L,t);
+  const [south,east,west,north]=L.keys.map(([,x,y])=>[x,y]);
+  for(const [a,b] of [[west,north],[south,east]])paintGroove(ctx,a,b,L.keys[0][3],t);
 }
 function flightPods(ctx,L,t,decorate) {
   for(const [i,pod] of L.pods.entries())moduleBody(ctx,tracePod(L,i,new Path2D()),pod,t,decorate);
-  const tr=L.lever,well=inset(tr,-40,-26);recess(ctx,roundRect(...box(well),30),shade(t.recess,-.08),well.y,well.h,1.2);
-  const slot=roundRect(...box(inset(tr,8,0)),9);fill(ctx,slot,"#000");inner(ctx,slot,4,0,3,"#ffffff1f");
-  ctx.fillStyle="#ff7a1cd9";ctx.fillRect(tr.x+tr.w+20,tr.y,10,tr.h*.1);
-  for(let k=0;k<=10;k++){ctx.fillStyle=t.print+(k%5?"80":"e6");ctx.fillRect(tr.x+tr.w+34,tr.y+tr.h-k/10*tr.h-1,k%5?10:18,2);}
-  for(const [word,dx,y,size,color] of [["AB",76,tr.y+12,14,"#ff7a1c"],["MIL",80,tr.y+tr.h*.2,12,t.print],["IDLE",84,tr.y+tr.h,12,t.print]])text(ctx,word,tr.x+tr.w+dx+4,y,size,color===t.print?shade(color,-.22):color,{deboss:true,spacing:.8});
-  text(ctx,"THROTTLE",L.throttleLabel.x,L.throttleLabel.y,L.throttleLabel.size,shade(t.print,-.22),{deboss:true,spacing:L.throttleLabel.spacing});
+  edgeWell(ctx,L.well,L.throttleLabel,"#1b1b20",t,"THROTTLE");
   const f=L.fire,collar=circle(f.x,f.y,f.r+16);recess(ctx,collar,shade(t.dish,-.1),f.y-f.r-16,(f.r+16)*2,1.4);
-  const dish={x:L.keys[1][1]-48,y:L.keys[0][2]-44,w:122,h:L.keys[2][2]-L.keys[0][2]+88};recess(ctx,roundRect(...box(dish),46),t.dish,dish.y,dish.h,.8);
+  thumbFields(ctx,L,t);
   const ring=new Path2D(collar);ring.addPath(circle(f.x,f.y,f.r+6));ctx.save();ctx.clip(ring,"evenodd");
   for(let k=0;k<24;k++){const p=new Path2D();p.moveTo(f.x,f.y);p.arc(f.x,f.y,f.r+20,k*Math.PI/12,(k+1)*Math.PI/12);p.closePath();fill(ctx,p,k%2?"#141418d9":"#f2c230d9");}ctx.restore();
 }
 function plate(ctx,L) {
   const b=L.plate,p=platePath(L),pods=new Path2D();for(let i=0;i<L.pods.length;i++)tracePod(L,i,pods);
   drop(ctx,p,16,10,"#000b",pods);linear(ctx,p,["#2b2b31","#161619"],0,b.y,0,b.y+b.h);grain(ctx,p,b,{seed:23,count:1600,alpha:.05});inner(ctx,p,3,0,3,"#ffffff2e");
-  // Screw centres follow the plate corners; the screw diameter stays unchanged.
-  for(const dx of [-1,1])for(const dy of [-1,1]){const x=L.cx+dx*L.screwOffset,y=L.cy+dy*L.screwOffset;
+  // Everything on the plate has the plate's scale. The screws follow its corners.
+  ctx.save();ctx.translate(L.cx,L.cy);ctx.scale(L.dial,L.dial);const R=L.R/L.dial;
+  for(const dx of [-1,1])for(const dy of [-1,1]){const x=dx*L.screwOffset/L.dial,y=dy*L.screwOffset/L.dial;
     radial(ctx,circle(x,y,8),["#d8d9de","#6b6c74","#2c2d33"],x-2,y-2,10);const slash=new Path2D();slash.moveTo(x-5,y-5);slash.lineTo(x+5,y+5);stroke(ctx,slash,"#0009",2);}
-  const ring=circle(L.cx,L.cy,L.R+14);ring.addPath(circle(L.cx,L.cy,L.R));ctx.save();ctx.clip(ring,"evenodd");linear(ctx,rectPath({x:L.cx-L.R-14,y:L.cy-L.R-14,w:(L.R+14)*2,h:(L.R+14)*2}),[shade("#c4c6cc",.3),shade("#c4c6cc",-.35),shade("#c4c6cc",.1)],L.cx-L.R-14,L.cy-L.R-14,L.cx+L.R+14,L.cy+L.R+14,[0,.6,1]);ctx.restore();
+  const ring=circle(0,0,R+14);ring.addPath(circle(0,0,R));ctx.clip(ring,"evenodd");linear(ctx,rectPath({x:-R-14,y:-R-14,w:(R+14)*2,h:(R+14)*2}),[shade("#c4c6cc",.3),shade("#c4c6cc",-.35),shade("#c4c6cc",.1)],-R-14,-R-14,R+14,R+14,[0,.6,1]);ctx.restore();
 }
 /** The wheel's rim as a whole ring, wound so that one plain fill leaves its centre open. */
 function rimRing(L) {
@@ -128,16 +162,26 @@ export function paintHardwareStatic(ctx,L,t,decorate = null) {
   if(L.mode==="wheel")wheelPods(ctx,L,t,decorate);else{flightPods(ctx,L,t,decorate);plate(ctx,L);}
   dashStatic(ctx,L,t,decorate);
 }
-function pedal(ctx,L,t,isGas,value) {
+function slots(ctx,b,y) {
+  for(const dx of [-18,18]){const slot=roundRect(b.x+b.w/2+dx-13,y,26,10,5);fill(ctx,slot,"#000000d9");inner(ctx,slot,2,0,2,"#ffffff40");}
+}
+function pedal(ctx,L,isGas,value) {
   const r=isGas?L.gas:L.brake,b={...r,y:r.y+value*20,h:r.h-value*20},p=roundRect(...box(b),20);
   drop(ctx,p,12-value*6,9-value*6,"#000000a6");metal(ctx,p,b,"#c4c6cc",90);
-  if(isGas){for(let row=0;row<8;row++)for(const dx of [-24,24]){const y=b.y+22+row*(b.h-70)/7,slot=roundRect(b.x+b.w/2+dx-17,y-5,34,10,5);fill(ctx,slot,"#000000d9");inner(ctx,slot,2,0,2,"#ffffff40");}}
-  else {const q=inset(b,14,16),pad=roundRect(q.x,q.y,q.w,q.h-34,14);linear(ctx,pad,["#2b2a30","#17161b"],0,q.y,0,q.y+q.h);ctx.save();ctx.clip(pad);for(let y=q.y+10;y<q.y+q.h-34;y+=16){ctx.fillStyle="#ffffff12";ctx.fillRect(q.x,y,q.w,3);ctx.fillStyle="#0008";ctx.fillRect(q.x,y+3,q.w,4);}ctx.restore();inner(ctx,pad,3,0,3,"#0009");}
+  if(isGas){for(let row=0;row<8;row++)slots(ctx,b,b.y+17+row*(b.h-70)/7);}
+  else {const q=inset(b,11,14),pad=roundRect(q.x,q.y,q.w,q.h-34,14);linear(ctx,pad,["#2b2a30","#17161b"],0,q.y,0,q.y+q.h);ctx.save();ctx.clip(pad);for(let y=q.y+10;y<q.y+q.h-34;y+=16){ctx.fillStyle="#ffffff12";ctx.fillRect(q.x,y,q.w,3);ctx.fillStyle="#0008";ctx.fillRect(q.x,y+3,q.w,4);}ctx.restore();inner(ctx,pad,3,0,3,"#0009");}
   linear(ctx,roundRect(b.x+10,b.y+b.h-30,b.w-20,20,10),["#24232a","#121116"],0,b.y+b.h-30,0,b.y+b.h-10);
   linear(ctx,p,[`rgba(0,0,0,${value*.5})`,"#0000"],0,b.y,0,b.y+b.h*.7);
-  const tone=isGas?"#3ee86b":"#ff4d4d";if(value>0)inner(ctx,p,6+10*value,0,0,tone+Math.round((.35+.5*value)*255).toString(16).padStart(2,"0"));
-  const m=L.meters[isGas?1:0],seg=(m.h-33)/12,lit=Math.round(value*12);
-  for(let i=0;i<12;i++)lamp(ctx,{x:m.x,y:m.y+m.h-(i+1)*seg-i*3,w:m.w,h:seg},i>=10?(isGas?"#ffc23d":"#ff9a3d"):tone,i<lit);
+  if(value>0)inner(ctx,p,6+10*value,0,0,(isGas?"#3ee86b":"#ff4d4d")+Math.round((.35+.5*value)*255).toString(16).padStart(2,"0"));
+}
+/** The gas that stays: a plate that stands in its well at the level it was left at, lit from below up
+ *  to there. A slider says by itself that it stays, a pedal that it comes back. */
+function gasSlider(ctx,L,value,{braking,held}) {
+  const r=L.gas,b={...r,y:r.y+L.gasTravel*(1-value),h:L.gasPlate},p=roundRect(...box(b),18);
+  chevrons(ctx,inset(r,0,8),value>0?(value*L.gasTravel+L.gasPlate/2)/r.h:0,{off:braking});
+  drop(ctx,p,10,7,"#000000b3");metal(ctx,p,b,"#c4c6cc",90);
+  for(let row=0;row<3;row++)slots(ctx,b,b.y+17+row*20);
+  if(held)paintHeld(ctx,p,5);
 }
 function dPath(L,r,flat) {
   const dy=flat-L.cy,dx=Math.sqrt(Math.max(0,r*r-dy*dy)),p=new Path2D();p.arc(L.cx,L.cy,r,Math.atan2(dy,-dx),Math.atan2(dy,dx)+TAU);p.closePath();return p;
@@ -146,28 +190,17 @@ function spoke(L,deg,r0,r1,w0,w1) {
   const a=rad(deg),d=[Math.cos(a),Math.sin(a)],n=[-d[1],d[0]],p=new Path2D();
   for(const [i,[r,w]] of [[r0,w0/2],[r1,w1/2],[r1,-w1/2],[r0,-w0/2]].entries()){const x=L.cx+d[0]*r+n[0]*w,y=L.cy+d[1]*r+n[1]*w;i?p.lineTo(x,y):p.moveTo(x,y);}p.closePath();return p;
 }
-export function wheelPaddlePath(L,i) {
-  const a=[196,-16][i],angle=rad(a),d=[Math.cos(angle),Math.sin(angle)],n=[-d[1],d[0]],x=L.cx+d[0]*(L.R+20),y=L.cy+d[1]*(L.R+20),p=new Path2D();
-  p.moveTo(L.cx+d[0]*(L.innerR+8)+n[0]*25,L.cy+d[1]*(L.innerR+8)+n[1]*25);p.lineTo(x+n[0]*18,y+n[1]*18);p.arc(x,y,18,angle+Math.PI/2,angle-Math.PI/2,true);p.lineTo(L.cx+d[0]*(L.innerR+8)-n[0]*25,L.cy+d[1]*(L.innerR+8)-n[1]*25);p.closePath();return p;
-}
-export function paintWheelRim(ctx,L,keys=new Set()) {
+export function paintWheelRim(ctx,L) {
   const {cx,cy,R,innerR,hubR,thick}=L,flat=cy+R*.8,b={x:cx-R,y:cy-R,w:2*R,h:2*R},leather="#1f1e24",stitch="#d93a3f";
-  // The wheel's parts shade one another and nothing else: the paddles and spokes are the only
-  // metal under the rim and the hub, and behind them is the screen with its glow.
+  // The wheel's parts shade one another and nothing else: the spokes are the only metal under the rim
+  // and the hub, and behind them is the screen with its glow.
   const spokes=[166,14,90].map(a=>spoke(L,a,hubR*.5,a===90?flat-thick-cy+14:innerR+14,a===90?44:46,a===90?30:34));
   const metalwork=new Path2D();for(const p of spokes)metalwork.addPath(p);
-  const under=new Path2D(metalwork);for(const i of [0,1])under.addPath(wheelPaddlePath(L,i));
-  for(const [i,a] of [196,-16].entries()){
-    const angle=rad(a),x=cx+Math.cos(angle)*(R+20),y=cy+Math.sin(angle)*(R+20),p=wheelPaddlePath(L,i);
-    metal(ctx,p,{x:x-40,y:y-30,w:80,h:60},"#2c2c33",a);
-    if(keys.has(i?'shoulder.right':'shoulder.left'))paintHeld(ctx,p,4);
-    text(ctx,i?"+":"−",cx+Math.cos(angle)*(R+12),cy+Math.sin(angle)*(R+12),26,"#ffffffd9");
-  }
   for(const p of spokes)metal(ctx,p,b);
-  for(const [deg,reach] of [[166,innerR-30],[14,innerR-30],[90,flat-thick-cy-26]])for(const r of [hubR+18,reach]){const x=cx+Math.cos(rad(deg))*r,y=cy+Math.sin(rad(deg))*r;radial(ctx,circle(x,y,5),["#f2f2f5","#7b7d86","#3a3b42"],x-1.5,y-1.5,7);inner(ctx,circle(x,y,5),1,0,1,"#0008");}
+  for(const [deg,bolts] of [[166,[hubR+13,innerR-13]],[14,[hubR+13,innerR-13]],[90,[(hubR+flat-thick-cy)/2]]])for(const r of bolts){const x=cx+Math.cos(rad(deg))*r,y=cy+Math.sin(rad(deg))*r;radial(ctx,circle(x,y,5),["#f2f2f5","#7b7d86","#3a3b42"],x-1.5,y-1.5,7);inner(ctx,circle(x,y,5),1,0,1,"#0008");}
   const rim=dPath(L,R,flat);rim.addPath(dPath(L,innerR,flat-thick));
   // Shadow only: filling the outer D would cover the spokes and its open centre.
-  ctx.save();ctx.clip(under);shadow(ctx,16,0,10,"#000000bf");ctx.fillStyle="#000";ctx.fill(rim,"evenodd");ctx.restore();
+  ctx.save();ctx.clip(metalwork);shadow(ctx,16,0,10,"#000000bf");ctx.fillStyle="#000";ctx.fill(rim,"evenodd");ctx.restore();
   ctx.save();ctx.clip(rim,"evenodd");linear(ctx,rectPath(b),[shade(leather,.55),shade(leather,.1),shade(leather,-.3)],0,b.y,0,b.y+b.h);
   for(const [from,to] of [[140,222],[-42,40]]){const zone=new Path2D();zone.moveTo(cx,cy);zone.arc(cx,cy,R+4,rad(from),rad(to));zone.closePath();ctx.save();ctx.clip(zone);fill(ctx,rectPath(b),"#00000038");for(let deg=from;deg<to;deg+=2.6)for(let r=innerR+9;r<=R-9;r+=7.5)fill(ctx,circle(cx+Math.cos(rad(deg))*r,cy+Math.sin(rad(deg))*r,1.3),"#0000008c");ctx.restore();}ctx.restore();
   grain(ctx,rim,b,{seed:19,count:3800,alpha:.05,rule:"evenodd"});inner(ctx,rim,7,0,5,"#ffffff47","evenodd");inner(ctx,rim,9,0,-6,"#0009","evenodd");
@@ -177,23 +210,31 @@ export function paintWheelRim(ctx,L,keys=new Set()) {
   const cap=circle(cx,cy,hubR-7);radial(ctx,cap,[shade(leather,.9),shade(leather,.1),shade(leather,-.3)],cx-8,cy-12,hubR*1.1);inner(ctx,cap,4,0,2,"#0009");crosshair(ctx,[cx,cy],15,stitch+"d9",3.2);
 }
 function attitude(ctx,L,s,game) {
-  const {cx,cy,R}=L,p=circle(cx,cy,R),span=(R+90*2.6+12)*2;
+  const R=L.R/L.dial,p=circle(0,0,R),span=(R+90*2.6+12)*2;
   const roll=game?.roll ?? s.roll*45,pitch=game?.pitch ?? -s.pitch*30;
-  ctx.save();ctx.clip(p);ctx.translate(cx,cy);ctx.rotate(rad(-roll));ctx.translate(0,pitch*2.6);
+  ctx.save();ctx.translate(L.cx,L.cy);ctx.scale(L.dial,L.dial);
+  ctx.save();ctx.clip(p);ctx.rotate(rad(-roll));ctx.translate(0,pitch*2.6);
   linear(ctx,roundRect(-span/2,-span/2,span,span/2,0),["#0d3a7a","#2f7fd6","#7ab8f0"],0,-R*1.6,0,0,[0,.75,1]);
   linear(ctx,roundRect(-span/2,0,span,span/2,0),["#8a5a2e","#5c391a","#2e1c0c"],0,0,0,R*1.6,[0,.3,1]);ctx.fillStyle="#fff";ctx.fillRect(-span/2,-1.5,span,3);
   for(const step of [-30,-20,-10,10,20,30]){const y=-step*2.6,w=step%20===0?74:44,q=new Path2D();q.moveTo(-w/2,y);q.lineTo(w/2,y);stroke(ctx,q,"#ffffffe6",2);if(step%20===0||Math.abs(step)===10)for(const side of [-1,1])text(ctx,String(Math.abs(step)),side*(w/2+14),y,12,"#ffffffd9");}
   const tri=new Path2D();tri.moveTo(0,-R+18);tri.lineTo(-9,-R+33);tri.lineTo(9,-R+33);tri.closePath();fill(ctx,tri,"#fff");ctx.restore();
-  const ticks=new Path2D();for(const deg of [-60,-45,-30,-20,-10,0,10,20,30,45,60]){const a=rad(deg-90),r1=R-2,r2=r1-(deg%30===0?16:9);ticks.moveTo(cx+Math.cos(a)*r1,cy+Math.sin(a)*r1);ticks.lineTo(cx+Math.cos(a)*r2,cy+Math.sin(a)*r2);}stroke(ctx,ticks,"#fff",2.5);
-  const wing=new Path2D();wing.addPath(roundRect(cx-86,cy-4,52,8,4));wing.addPath(roundRect(cx+34,cy-4,52,8,4));wing.moveTo(cx-34,cy);wing.lineTo(cx-16,cy+16);wing.lineTo(cx,cy);wing.lineTo(cx+16,cy+16);wing.lineTo(cx+34,cy);
-  ctx.save();shadow(ctx,4,0,2,"#000b");ctx.lineJoin="round";ctx.lineCap="round";stroke(ctx,wing,"#ff9f1c",5);fill(ctx,wing,"#ff9f1c");fill(ctx,circle(cx,cy,5),"#ff9f1c");ctx.restore();
-  inner(ctx,p,14,0,6,"#000000bf");const shine=new Path2D();shine.ellipse(cx,cy-R*.52,R*.75,R*.4,0,0,TAU);linear(ctx,shine,["#ffffff33","#ffffff00"],cx,cy-R*.92,cx,cy-R*.15);
+  const ticks=new Path2D();for(const deg of [-60,-45,-30,-20,-10,0,10,20,30,45,60]){const a=rad(deg-90),r1=R-2,r2=r1-(deg%30===0?16:9);ticks.moveTo(Math.cos(a)*r1,Math.sin(a)*r1);ticks.lineTo(Math.cos(a)*r2,Math.sin(a)*r2);}stroke(ctx,ticks,"#fff",2.5);
+  const wing=new Path2D();wing.addPath(roundRect(-86,-4,52,8,4));wing.addPath(roundRect(34,-4,52,8,4));wing.moveTo(-34,0);wing.lineTo(-16,16);wing.lineTo(0,0);wing.lineTo(16,16);wing.lineTo(34,0);
+  ctx.save();shadow(ctx,4,0,2,"#000b");ctx.lineJoin="round";ctx.lineCap="round";stroke(ctx,wing,"#ff9f1c",5);fill(ctx,wing,"#ff9f1c");fill(ctx,circle(0,0,5),"#ff9f1c");ctx.restore();
+  inner(ctx,p,14,0,6,"#000000bf");const shine=new Path2D();shine.ellipse(0,-R*.52,R*.75,R*.4,0,0,TAU);linear(ctx,shine,["#ffffff33","#ffffff00"],0,-R*.92,0,-R*.15);ctx.restore();
 }
-function lever(ctx,L,s) {
-  const r=L.lever,y=r.y+r.h*(1-s.throttle),cx=r.x+r.w/2,b={x:cx-62,y:y-24,w:124,h:48};
-  const stem={x:cx-7,y,w:14,h:r.y+r.h-y+10};metal(ctx,roundRect(...box(stem),7),stem,"#c4c6cc",90);
-  const grip=roundRect(...box(b),22);drop(ctx,grip,10,8,"#000000a6");linear(ctx,grip,[shade("#232229",1.2),shade("#232229",.2),shade("#232229",-.3)],0,b.y,0,b.y+b.h);
-  for(let k=0;k<7;k++){ctx.fillStyle="#00000073";ctx.fillRect(b.x+22+k*13.5,b.y+9,4,b.h-18);}fill(ctx,roundRect(b.x+6,y-3,14,6,3),s.throttle>=.9?"#ff7a1c":"#ff9f1c");inner(ctx,grip,3,0,3,"#ffffff40");
+function lever(ctx,L,t,s,held) {
+  const r=L.lever,well=L.well,zero=r.y+r.h,mid=well.x+well.w/2,full=s.throttle>=.9,warm="#ff7a1c";
+  const b={x:mid-44,y:zero-s.throttle*r.h+s.brake*L.brakeRoom-24,w:88,h:48},grip=roundRect(...box(b),20),rubber=t.mixed?t.stick:"#35343d";
+  // Lit from zero up to the lever. Below zero is the brake it springs back from.
+  chevrons(ctx,{x:well.x,y:r.y-20,w:well.w,h:r.h+20},s.throttle,{count:7,top:warm});
+  ctx.fillStyle=(t.buttonFX??t.fx)==="none"?"#ffffff59":t.accent+"80";ctx.fillRect(well.x,zero+24,well.w,2);
+  ctx.save();if(s.brake>0)shadow(ctx,8,0,0,"#ff4d4d");text(ctx,"BRAKE",mid,zero+47,13,s.brake>0?"#ff6b6b":"#ff6b6bbf",{spacing:.8,maxWidth:well.w-10});ctx.restore();
+  drop(ctx,grip,10,8,"#000000b3");linear(ctx,grip,[shade(rubber,1.1),shade(rubber,.2),shade(rubber,-.3)],0,b.y,0,b.y+b.h);
+  for(let k=0;k<5;k++){ctx.fillStyle="#00000073";ctx.fillRect(mid-28+k*13,b.y+10,4,b.h-20);}
+  for(const x of [b.x+7,b.x+b.w-13]){ctx.save();if(full)shadow(ctx,10,0,0,warm);fill(ctx,roundRect(x,b.y+b.h/2-3,6,6,3),full?warm:"#ff9f1c");ctx.restore();}
+  inner(ctx,grip,3,0,3,"#ffffff40");if(t.stickRim)stroke(ctx,grip,t.stickRim,2);
+  if(held)paintHeld(ctx,grip,4);
 }
 function dashKeys(ctx,L,t,s,hostMissing) {
   // Seated in their wells: a short contact shadow, not a float.
@@ -214,55 +255,54 @@ function instruments(ctx,L,s,status,now,t) {
     paintSignalDots(ctx,L.bezel.x+L.bezel.w-6,L.bezel.y+L.bezel.h/2,{quality:link==="off"?0:status.quality||0,cellular:status.cellular});
   } else {
     const link=linkOf(status),on=[link!=="off",s.throttle>=.9,status.instruments.stall&&Math.floor(now/450)%2===0],colors=[LINK_COLORS[link],"#ff7a1c","#ff3b3b"];
-    for(let i=0;i<3;i++){const r={x:L.W/2-117+i*82,y:L.hood.y+6,w:70,h:18};lamp(ctx,r,colors[i],on[i]);text(ctx,["LINK","AB","STALL"][i],r.x+35,r.y+9.5,11,on[i]?"#000000b8":"#ffffffb3");}
+    for(let i=0;i<3;i++){const r={x:L.W/2-117+i*82,y:L.hood.y+6,w:70,h:18};lamp(ctx,r,colors[i],on[i]);text(ctx,["LINK","MAX","STALL"][i],r.x+35,r.y+9.5,11,on[i]?"#000000b8":"#ffffffb3");}
+  }
+}
+/** The glass while neither a message nor the game writes on it. */
+function statusGlass(ctx,L,t,s,status) {
+  const {x,y,w,h}=L.glass,name=(status.label||status.name||"CLASSIC").toUpperCase(),route=(status.route||"").toUpperCase();
+  if(L.mode==="flight"){
+    // The instrument shows the attitude and the lever the throttle: the glass is the game's.
+    const room=w*.88;
+    for(const [word,middle,size] of [[name,.31,h*.36],[route,.72,h*.2]])lcdLabel(ctx,word,x+w/2,y+h*middle,fitSize(ctx,word,room,size,size*.6),t.ink,{pixel:true,maxWidth:room});
+    return;
+  }
+  // The name, how the phone is connected and how far the wheel is turned. Turning the phone steers
+  // and needs no word; only a phone that cannot says what to do.
+  const pad=w*.05,rows=route?3:2,row=h/rows,size=row*.5,tag=status.tilt?"":"DRAG",line=i=>y+row*(i+.5);
+  lcdLabel(ctx,name,x+pad,line(0),size*1.1,t.ink,{pixel:true,align:"left",maxWidth:tag?w*.57:w-2*pad});
+  lcdLabel(ctx,tag,x+w-pad,line(0),size,t.ink+"bf",{pixel:true,align:"right",weight:400,maxWidth:w*.33});
+  lcdLabel(ctx,route,x+pad,line(1),size,t.ink,{pixel:true,align:"left",maxWidth:w-2*pad});
+  const track={x:x+pad,y:line(rows-1)-row*.24,w:w-2*pad,h:row*.48},gap=Math.max(1.5,track.w*.012),seg=(track.w-gap*20)/21,reach=Math.round(Math.abs(s.steer)*10);
+  for(let i=0;i<21;i++){
+    const mid=i===10,lit=mid||(s.steer<0?i<10&&i>=10-reach:i>10&&i<=10+reach);
+    ctx.fillStyle=t.ink+(lit?"ff":"1a");ctx.fillRect(track.x+i*(seg+gap),track.y-(mid?track.h*.25:0),seg,track.h*(mid?1.5:1));
   }
 }
 function lcd(ctx,L,t,s,status) {
-  const g=L.glass,{x,y,w,h}=g;ctx.save();ctx.clip(rectPath(g));fill(ctx,rectPath(g),t.lcd);
-  if (status.notice && status.hint) {
-    paintLCDNotice(ctx,g,t.ink,status,Math.min(14,h*.17));
-    ctx.fillStyle="#0000000b";for(let yy=y;yy<y+h;yy+=2)ctx.fillRect(x,yy,w,.65);ctx.restore();return;
-  }
-  if(status.instruments.lcd!==null){
-    paintReadout(ctx,g,t.ink,status.instruments.lcd);
-    ctx.fillStyle="#0000000b";for(let yy=y;yy<y+h;yy+=2)ctx.fillRect(x,yy,w,.65);ctx.restore();return;
-  }
-  const gauges=L.mode==="wheel"?[["STR",s.steer,true],["BRK",s.brake,false],["GAS",s.gas,false]]:[["ROLL",s.roll,true],["PTCH",-s.pitch,true],["THR",s.throttle,false]];
-  const signed=gauges.filter(g=>g[2]),plain=gauges.filter(g=>!g[2]),pad=w*.05,rowH=h/(1+signed.length+(plain.length?1:0)),size=Math.max(7/L.scale,rowH*.42);
-  ctx.font=`800 ${size*1.1}px Pixel,monospace`;
-  const name=(status.label||status.name||"CLASSIC").toUpperCase(),nameW=ctx.measureText(name).width;
-  lcdLabel(ctx,name,x+pad,y+rowH/2,size*1.1,t.ink,{pixel:true,align:"left",maxWidth:w*.57});
-  const tag=L.mode==="flight"&&s.throttle>=.9?"AB":status.tilt?"TILT":"DRAG";
-  ctx.font=`400 ${size*.9}px Pixel,monospace`;const tagW=ctx.measureText(tag).width;
-  lcdLabel(ctx,tag,x+w-pad,y+rowH/2,size,t.ink+"bf",{pixel:true,align:"right",weight:400,maxWidth:w*.33});
-  const bar=([label,value,isSigned],b)=>{
-    ctx.font=`800 ${size}px Pixel,monospace`;const labelWidth=ctx.measureText(label).width;
-    const labelW=Math.max(b.w*(isSigned?.2:.3),labelWidth+4),track={x:b.x+labelW,y:b.y+rowH*.26,w:b.w-labelW,h:rowH*.48};
-    text(ctx,label,b.x+labelWidth/2,b.y+rowH/2,size,t.ink,{pixel:true});
-    const count=isSigned?21:12,gap=Math.max(1.5,track.w*.012),seg=(track.w-gap*(count-1))/count;
-    for(let i=0;i<count;i++){const mid=10,reach=Math.round(Math.abs(value)*mid),notch=isSigned&&i===mid;
-      const lit=isSigned?(i===mid||(value<0?i<mid&&i>=mid-reach:i>mid&&i<=mid+reach)):i<Math.round(value*count);
-      ctx.fillStyle=t.ink+(lit?"ff":"1a");ctx.fillRect(track.x+i*(seg+gap),track.y-(notch?track.h*.25:0),seg,track.h*(notch?1.5:1));
-    }
-  };
-  signed.forEach((g,i)=>bar(g,{x:x+pad,y:y+rowH*(i+1),w:w-2*pad}));
-  const each=(w-pad*2-pad*(plain.length-1))/plain.length;
-  plain.forEach((g,i)=>bar(g,{x:x+pad+i*(each+pad),y:y+rowH*(1+signed.length),w:each}));
-  ctx.fillStyle="#0000000b";for(let yy=y;yy<y+h;yy+=2)ctx.fillRect(x,yy,w,.65);ctx.restore();
+  const g=L.glass;ctx.save();ctx.clip(rectPath(g));fill(ctx,rectPath(g),t.lcd);
+  if(status.notice&&status.hint)paintLCDNotice(ctx,g,t.ink,status,Math.min(14,g.h*.17));
+  else if(status.instruments.lcd!==null)paintReadout(ctx,g,t.ink,status.instruments.lcd);
+  else statusGlass(ctx,L,t,s,status);
+  ctx.fillStyle="#0000000b";for(let yy=g.y;yy<g.y+g.h;yy+=2)ctx.fillRect(g.x,yy,g.w,.65);ctx.restore();
 }
 
 export function paintHardwareDynamic(ctx,L,t,s,status,now,drawRim,labels,cache=(id,key,rect,paint)=>paint(ctx)) {
   if(L.mode==="wheel"){
-    for(const [isGas,value] of [[false,s.brake],[true,s.gas]]){
-      const r=isGas?L.gas:L.brake;
-      cache(isGas?"gas":"brake",value,inset(r,-36,-24),off=>pedal(off,L,t,isGas,value));
-    }
-    ctx.save();ctx.translate(L.cx,L.cy);ctx.rotate(rad(s.steer*(s.half??45)));ctx.translate(-L.cx,-L.cy);if(s.keys.has("shoulder.left")||s.keys.has("shoulder.right"))paintWheelRim(ctx,L,s.keys);else drawRim();ctx.restore();
+    cache("brake",s.brake,inset(L.brake,-26),off=>pedal(off,L,false,s.brake));
+    const {gas,braking}=s,held=!!s.held?.has("gas");
+    cache("gas",`${gas}/${L.gasStays&&[braking,held]}`,inset(L.gas,-26),off=>L.gasStays?gasSlider(off,L,gas,{braking,held}):pedal(off,L,true,gas));
+    ctx.save();ctx.translate(L.cx,L.cy);ctx.rotate(rad(s.steer*(s.half??45)));ctx.translate(-L.cx,-L.cy);drawRim();ctx.restore();
   }else {
-    cache("lever",s.throttle,{x:L.lever.x+L.lever.w/2-82,y:L.lever.y-48,w:164,h:L.lever.h+96},off=>lever(off,L,s));
+    const held=!!s.held?.has("lever");
+    cache("lever",`${s.throttle}/${s.brake}/${held}`,inset(L.well,-28,-20),off=>lever(off,L,t,s,held));
     attitude(ctx,L,s,status.instruments.attitude);
-    cache("fire",s.fire,{x:L.fire.x-L.fire.r-28,y:L.fire.y-L.fire.r-28,w:(L.fire.r+28)*2,h:(L.fire.r+28)*2},off=>faceKey(off,[L.fire.x,L.fire.y],L.fire.r,t.mixed?t.buttons[2]:"#d93a3f","FIRE",t.mixed?t.labels[2]:"#fff",s.fire,false,t.mixed,t.buttonRims?.[2]));
+    const action = labels["face.south"] || "FIRE";
+    cache("fire",`${s.fire}/${action}`,{x:L.fire.x-L.fire.r-28,y:L.fire.y-L.fire.r-28,w:(L.fire.r+28)*2,h:(L.fire.r+28)*2},off=>faceKey(off,[L.fire.x,L.fire.y],L.fire.r,t.mixed?t.buttons[2]:"#d93a3f",action,t.mixed?t.labels[2]:"#fff",s.fire,false,t.mixed,t.buttonRims?.[2]));
   }
+  const {center:[x,y],arm}=L.cross,down=i=>s.keys.has(BUTTONS[i]);
+  cache("dpad",[12,13,14,15].map(down).join(),{x:x-arm-16,y:y-arm-16,w:(arm+16)*2,h:(arm+16)*2},off=>paintDpad(off,[x,y],arm,t,down));
+  for(const i of [0,1])cache(BUTTONS[4+i],down(4+i),inset(L.ends[i],-16),off=>endKey(off,L,t,i,down(4+i)));
   for(const [id,x,y,r] of L.keys){const pos=FACE_IDS.indexOf(id);
     cache(id,`${s.keys.has(id)}/${labels[id]}`,{x:x-r-20,y:y-r-20,w:(r+20)*2,h:(r+20)*2},off=>faceKey(off,[x,y],r,t.buttons[pos],labels[id]||"",t.labels[pos],s.keys.has(id),!t.mixed&&(t.buttonFX??t.fx)==="neon",t.mixed,t.buttonRims?.[pos]));
   }
@@ -275,12 +315,14 @@ export function decorateHardware(ctx, l, t, skin, time = null) {
   return (c, p) => {
     c.save();
     const avoid = q => { const mask = new Path2D(); mask.rect(-4000,-4000,12000,12000); mask.addPath(q); c.clip(mask,'evenodd'); };
-    const rect = (r,pad=0) => avoid(roundRect(r.x-pad,r.y-pad,(r.w??r.width)+pad*2,(r.h??r.height)+pad*2,4));
-    rect(l.bezel,2);
+    const rect = (r,pad=0,corner=4) => avoid(roundRect(r.x-pad,r.y-pad,r.w+pad*2,r.h+pad*2,corner));
+    rect(l.bezel,2,18);
     for(const name of ['select','start','menu','center']) { const r=l[name]; rect({x:r.center[0]-48,y:r.center[1]-25,w:96,h:65}); }
-    for(const [,x,y] of l.keys)rect({x:x-50,y:y-50,w:100,h:100});
-    if(l.mode==='wheel') { for(const r of [l.gas,l.brake,...l.meters])rect(r,16); for(const r of l.pedalLabels)rect({x:r.x-65,y:r.y-18,w:130,h:36}); }
-    else {rect(l.lever,46);rect({x:l.lever.x+l.lever.w,y:l.lever.y-20,w:130,h:l.lever.h+60});rect({x:l.fire.x-l.fire.r-20,y:l.fire.y-l.fire.r-20,w:l.fire.r*2+40,h:l.fire.r*2+40});rect({x:l.throttleLabel.x-95,y:l.throttleLabel.y-18,w:190,h:36});}
+    for(const end of l.ends)rect(end,6,21);
+    for(const well of l.mode==='wheel'?[l.brake,l.gas]:[l.well])rect(well,10,28);
+    for(const r of l.mode==='wheel'?l.pedalLabels:[l.throttleLabel])rect({x:r.x-r.maxWidth/2,y:r.y-10,w:r.maxWidth,h:20},0,10);
+    avoid(circle(...l.cross.center,l.cross.r+2));rect(l.dish,2,l.dish.radius+2);
+    if(l.fire)avoid(circle(l.fire.x,l.fire.y,l.fire.r+18));
     const body={width:l.W,height:l.H,outline:p};paintFinish(c,body,t,skin);
     if(time!==null)paintEffects(c,body,t,skin,time);
     c.restore();

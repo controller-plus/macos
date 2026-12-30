@@ -41,12 +41,42 @@ import { InstrumentUpdates, mergeInstruments, privateView } from "./instruments.
 import { RetryQueue } from "./output.mjs";
 // Re-exported so a game needs one import: movement(input) -> [x, y] from the stick and D-pad.
 export { movement, BUTTONS, NEUTRAL } from "./controls.mjs";
-export { trackPlayers } from "./players.mjs";
+export { trackPlayers, hasVolumeKeys } from "./players.mjs";
 export { remotePointer, remoteAngles, remoteSwing, createRemotePlayer } from "./remote.mjs";
 
 export const DEFAULT_RELAY = "https://controller.plus";
 // A relay that could not be reached (no answer, or a server error): another may take the room.
 const unreachable = new WeakSet();
+
+// A chooser may serve other games, and a custom fetch may ignore its signal. Stop
+// waiting in either case. Only cancel resources owned by this particular attempt.
+function cancellation(signal) {
+  return signal.reason === undefined ? new DOMException("Room creation cancelled.", "AbortError") : signal.reason;
+}
+
+async function cancellable(signal, start, cancel) {
+  if (signal.aborted) throw cancellation(signal);
+  let onAbort;
+  const stopped = new Promise((_, reject) => {
+    onAbort = () => {
+      reject(cancellation(signal));
+      cancel?.();
+    };
+  });
+  signal.addEventListener("abort", onAbort, { once: true });
+  try {
+    return await Promise.race([stopped, start()]);
+  } finally {
+    signal.removeEventListener("abort", onAbort);
+  }
+}
+
+// The address of the page a browser game runs on, without its query and fragment. Local pages,
+// engines and servers send none.
+function gamePage() {
+  const at = globalThis.document?.location;
+  return at?.protocol === "https:" ? at.origin + at.pathname : null;
+}
 
 export async function createRoom({
   game,
@@ -58,6 +88,7 @@ export async function createRoom({
   allowedOrigins,
   WebSocketImpl = globalThis.WebSocket,
   fetchImpl = globalThis.fetch,
+  signal,
   peer = true,
   RTCPeerConnectionImpl = globalThis.RTCPeerConnection,
   localControllers = true,
@@ -71,57 +102,96 @@ export async function createRoom({
   if (!game || typeof game.id !== "string" || typeof game.name !== "string")
     throw new TypeError('createRoom needs game: { id: "my-game", name: "My Game" }.');
   const needs = validateRequires(requires ?? game.requires);
+  const checkCancelled = () => { if (signal?.aborted) throw cancellation(signal); };
+  const wait = (start, cancel) => signal ? cancellable(signal, start, cancel) : start();
+  checkCancelled();
+  const page = gamePage();
   const open = async (base) => {
-    let response;
+    checkCancelled();
+    // Bound both waiting for headers and reading the body. A custom fetch implementation
+    // may ignore the abort signal, so a late response must also lose the race.
+    const controller = typeof AbortController === "function" ? new AbortController() : null;
+    let response, timer, onAbort;
+    const deadline = new Promise((_, reject) => {
+      onAbort = () => {
+        reject(cancellation(signal));
+        controller?.abort();
+      };
+      signal?.addEventListener("abort", onAbort, { once: true });
+      timer = setTimeout(() => {
+        const error = new Error("Room creation timed out.");
+        error.code = "room_timeout";
+        // A refusal is final even if its error body never arrives.
+        if (!response || response.ok || response.status >= 500) unreachable.add(error);
+        reject(error);
+        controller?.abort();
+      }, 8000);
+    });
     try {
-      response = await fetchImpl(base + "/relay/api/rooms", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          game: { id: game.id, name: game.name, ...(needs ? { requires: needs } : {}) },
-          ...(maxPlayers ? { maxPlayers } : {}),
-          ...(allowedOrigins ? { allowedOrigins } : {}),
-        }),
-      });
-    } catch (error) {
-      if (error && typeof error === "object") unreachable.add(error);
-      throw error;
+      try {
+        response = await Promise.race([fetchImpl(base + "/relay/api/rooms", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          ...(controller ? { signal: controller.signal } : {}),
+          body: JSON.stringify({
+            game: { id: game.id, name: game.name, ...(needs ? { requires: needs } : {}) },
+            ...(maxPlayers ? { maxPlayers } : {}),
+            ...(allowedOrigins ? { allowedOrigins } : {}),
+            ...(page ? { page } : {}),
+          }),
+        }), deadline]);
+      } catch (error) {
+        checkCancelled();
+        if (error && typeof error === "object" && error.name !== "AbortError") unreachable.add(error);
+        throw error;
+      }
+      checkCancelled();
+      const created = await Promise.race([response.json().catch(() => ({})), deadline]);
+      checkCancelled();
+      if (!response.ok) {
+        const error = new Error(created.message || `The relay refused the room (${created.error || response.status}).`);
+        error.code = created.error || "relay_error";
+        if (response.status >= 500) unreachable.add(error);
+        throw error;
+      }
+      return created;
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
     }
-    const created = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      const error = new Error(created.message || `The relay refused the room (${created.error || response.status}).`);
-      error.code = created.error || "relay_error";
-      if (response.status >= 500) unreachable.add(error);
-      throw error;
-    }
-    return created;
   };
   // A named relay is used as it is. Otherwise the nearest listed relay, and once more on the
   // best of the others if that relay does not answer (a refusal is final).
   const chooser = relay === undefined || relay === null ? relays ?? sharedRelayChooser(fetchImpl) : null;
-  let base = chooser ? await chooser.choose() : new URL(relay).origin;
+  let base = chooser ? await wait(() => chooser.choose()) : new URL(relay).origin;
   let created;
   try {
     created = await open(base);
   } catch (error) {
+    checkCancelled();
     if (!chooser || !unreachable.has(error)) throw error;
     chooser.failed(base);
-    const next = await chooser.choose({ exclude: base });
+    const next = await wait(() => chooser.choose({ exclude: base }));
     if (next === base) throw error;
     created = await open(base = next);
   }
+  checkCancelled();
   const room = new RelayRoom(created, WebSocketImpl, { peer, RTCPeerConnectionImpl, localControllers, game, features, signalFilter, inputFilter });
   if (chooser) {
     // The relay is measured again only after it stopped answering; a room never moves.
     room.session.on("disconnected", () => { if (!room.closed) chooser.failed(base); });
     room.session.on("welcome", () => chooser.answered(base));
   }
+  // Close on the abort event itself, before a late welcome can activate the session.
+  const closePending = () => { try { room.close(); } catch {} };
   try {
-    await room.session.connect();
+    await wait(() => room.session.connect(), closePending);
+    checkCancelled();
   } catch (error) {
-    chooser?.failed(base);
+    if (!signal?.aborted) chooser?.failed(base);
     // Stop the half-built room's timers and listeners; the relay ends a room nobody joined soon.
-    try { room.close(); } catch {}
+    closePending();
+    checkCancelled();
     throw error;
   }
   // At most every ten minutes, time the relays in the background for the next room.
@@ -154,6 +224,7 @@ export class RelayRoom {
     this.connectionUpdates = new ConnectionUpdates((playerId, connection) => !this.#present(playerId) || this.#dispatch(() => this.#emit("player-connection", { playerId, connection })));
     this.views = new Map();
     this.sentViews = new Map();
+    this.screens = new Map();
     this.viewUpdates = new RetryQueue(id => {
       if (!this.#present(id) || this.replayViews) return true;
       return this.#sendView(id, this.views.get(id));
@@ -451,6 +522,8 @@ export class RelayRoom {
     const network = p.connection?.network ?? p.network ?? report.network ?? "unknown";
     const reservedUntil = p.connected ? null : Number.isSafeInteger(p.reservedUntil) ? p.reservedUntil : known?.reservedUntil ?? null;
     const next = { id: p.id, name: p.name, connected: p.connected, link: p.link, source: "phone", app: p.app ?? null, motionRevision: motionRevision(p.motionRevision), network, reservedUntil,
+      // What the phone can do, where the relay passes it on.
+      capabilities: Array.isArray(p.capabilities) ? p.capabilities.filter(c => typeof c === "string").slice(0, 32) : [],
       connection: playerConnection(p.connected, { ...report, network }),
       route: resumed ? "relay" : known?.route || "relay", roundTripMs: resumed ? null : known?.roundTripMs ?? null, features: new Set(negotiateFeatures(p.features)) };
     // Metadata updates keep the same lifetime; reconnect retires the old one.
@@ -469,7 +542,7 @@ export class RelayRoom {
     if (!this.#present(p.id, player)) return;
     this.connectionUpdates.update(p.id, player.connection, !known || resumed || p.connected !== wasConnected || oldState !== player.connection.state);
     if (!this.#present(p.id, player)) return;
-    if (p.connected && !wasConnected) this.#emit("join", { playerId: p.id, name: p.name, source: "phone", app: p.app ?? null, network: p.network ?? "unknown", resumed: !!known });
+    if (p.connected && !wasConnected) this.#emit("join", { playerId: p.id, name: p.name, source: "phone", app: p.app ?? null, capabilities: [...player.capabilities], network: p.network ?? "unknown", resumed: !!known });
     if (!this.#present(p.id, player)) return;
     if (!p.connected && wasConnected) {
       this.#dropLink(p.id, false);
@@ -875,7 +948,17 @@ export class RelayRoom {
     if (view.kind === "surface" && view.surface.id && this.sentViews.get(playerId) === JSON.stringify(view)) return true;
     const sent = this.session.command("view", { playerId, view });
     if (sent !== false && this.#present(playerId, player)) this.sentViews.set(playerId, JSON.stringify(view));
+    if (sent !== false) this.#countScreen(playerId);
     return sent;
+  }
+  // A game that sends a full screen every frame hears it once, in the developer's console.
+  #countScreen(playerId) {
+    if (!this.screens) return;
+    const now = performance.now(), count = this.screens.get(playerId);
+    if (!count || now - count.from > 1000) return void this.screens.set(playerId, { from: now, sent: 1 });
+    if (++count.sent <= 40) return;
+    this.screens = null;
+    console.warn("Controller+: this game sends a phone more than 40 full screens a second, and the relay passes on the newest 20. Send a screen when it changes, and a text, badge or meter with patchSurface(): https://controller.plus/docs/shipping.html#send-only-what-changed");
   }
   instruments(playerId, patch) {
     mergeInstruments(null, patch);

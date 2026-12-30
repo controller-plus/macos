@@ -30,7 +30,7 @@ A phone browser can join without installing the mobile app. For desktop typing, 
 
 Click a look and the phone changes with it. The first seven are free. Camo, Metal, Mixes and the rest come with Pro on the phone, and a phone without Pro tries each one for a few seconds.
 
-![Mira’s iPhone in Cube Camo, chosen from the Mixes shelf under its picture](docs/images/studio-looks.png)
+![Mira’s iPhone in Cube Camo, chosen from the row of looks under its picture](docs/images/studio-looks.png)
 
 ## After the game
 

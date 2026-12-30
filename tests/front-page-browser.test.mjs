@@ -72,7 +72,7 @@ test('front page: Connect your phone, then one roster and what games get', {time
   assert.equal(await text('#add-title'), 'Add a phone');
   assert.equal(await page.$eval('#code-hint', e => e.checkVisibility()), false, 'the rail card stays short');
   const order = await page.$$eval('#stage-phone .page > *', list => list.map(e => e.className.split(' ')[0]));
-  assert.ok(order.indexOf('stage-notices') < order.indexOf('input-mode'), 'the request comes before what games get: ' + order);
+  assert.ok(order.indexOf('stage-notices') >= 0 && order.indexOf('stage-notices') < order.indexOf('page-section'), 'the request comes before what games get: ' + order);
   assert.doesNotMatch(await text('#backend-name'), /wants to join/, 'the request is said by its card, its notice and its prompt, not the computer status too');
   assert.match(await page.$eval('.phone-card.waiting', e => e.textContent), /Wants to join/);
   await c.api({action: 'let-in', playerId: alex.id});
@@ -93,7 +93,7 @@ test('front page: Connect your phone, then one roster and what games get', {time
   await page.waitForFunction(() => !document.querySelector('[data-input=pad]').disabled);
   await page.click('[data-input=pad]');
   await page.waitForFunction(() => document.querySelector('.input-key.on')?.dataset.input === 'pad');
-  assert.equal(await text('.input-mode-line'), 'Games see an Xbox controller.');
+  assert.equal(await text('.input-mode-line'), 'Games see a PlayStation controller.', 'what a Mac creates');
   assert.match(await text('.lcdbar'), /GAMEPAD/);
   await page.click('[data-input=keys]');
   await page.waitForFunction(() => document.querySelector('.input-key.on')?.dataset.input === 'keys');

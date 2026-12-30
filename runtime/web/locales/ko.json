@@ -199,7 +199,6 @@
   "Choose the apps “{0}” shows for": "“{0}”을 표시할 앱 선택",
   "Choose the body, buttons, screen and effect separately. Mixes need Pro on this phone.": "본체, 버튼, 화면, 효과를 각각 선택하세요. 조합을 사용하려면 이 휴대폰에 Pro가 필요합니다.",
   "Choose the colour of this deck button on your phone.": "휴대폰에 표시되는 이 덱 버튼의 색상을 선택하세요.",
-  "Choose the controller your game shows on screen. The phone’s buttons then carry the same letters or shapes: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are. Choose No controller when the game should get only keys and the mouse: this computer then shows it no gamepad, and a button with no key or mouse action does nothing.": "게임 화면에 표시되는 컨트롤러를 선택하세요. 휴대폰 버튼에도 같은 문자나 기호가 표시됩니다. Xbox는 아래에 A, PlayStation은 네 가지 기호, Nintendo는 아래에 B가 표시됩니다. 지정한 키는 그대로 유지됩니다. 키보드와 마우스 입력만 보내려면 컨트롤러 없음을 선택하세요. 게임에서 게임패드를 인식하지 않으며 키나 마우스 동작이 지정되지 않은 버튼은 작동하지 않습니다.",
   "Choose the deck page this button will show on your phone.": "이 버튼으로 휴대폰에 표시할 덱 페이지를 선택하세요.",
   "Choose the four keys this stick presses, one for each direction. W A S D and the arrow keys are one click; or press your own key for each direction.": "이 스틱으로 누를 키 4개를 방향별로 선택하세요. W A S D 또는 방향키를 한 번에 지정하거나 방향별로 원하는 키를 누르세요.",
   "Choose the games for": "게임 선택 대상",
@@ -1471,6 +1470,20 @@
   "“{0}” is full: {1} of {2} keys. Remove one, or add a page.": "“{0}”에 키가 가득 찼습니다({1}/{2}개). 키를 하나 삭제하거나 페이지를 추가하세요.",
   "“{0}” is now in front.": "이제 “{0}” 창이 맨 앞에 있습니다.",
   "”. Sounds, pictures and apps stay on the computer that exported it: choose them again here.": "”. 소리, 사진, 앱은 내보낸 컴퓨터에 남아 있습니다. 여기에서 다시 선택하세요.",
-  "← Move": "← 이동"
+  "← Move": "← 이동",
+  "Dark": "다크",
+  "This deck has glass keys on Pro phones. This phone shows dark ones until it has Pro.": "Pro를 사용하는 휴대폰에서는 이 패널에 유리 키가 표시돼요. 이 휴대폰에서는 Pro를 사용하기 전까지 다크 키가 표시돼요.",
+  "Dark keys are rubber with a coloured picture. Glass keys are lit from behind, like a studio deck. Glass needs Pro on that phone.": "다크 키는 컬러 그림이 있는 고무 키예요. 유리 키는 스튜디오 콘솔처럼 뒤에서 빛이 나요. 유리 키를 사용하려면 해당 휴대폰에 Pro가 필요해요.",
+  "In games this phone is": "게임에서 이 휴대폰의 역할",
+  "What every button does": "각 버튼의 기능",
+  "Use it for these games": "이 게임에 사용",
+  "Profile and buttons": "프로필 및 버튼",
+  "Sound and feel": "소리와 촉감",
+  "Ready-made": "기본 제공 스타일",
+  "Build your own": "직접 만들기",
+  "Add my Steam games": "내 Steam 게임 추가",
+  "Your own": "직접 설정",
+  "Lock screen": "화면 잠금",
+  "Pick what your game shows on screen: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are.": "게임 화면에 표시되는 기호를 선택하세요. Xbox는 아래쪽에 A, PlayStation은 네 가지 도형, Nintendo는 아래쪽에 B가 표시돼요. 지정한 키보드 키는 그대로 유지돼요."
  }
 }

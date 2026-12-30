@@ -199,7 +199,6 @@
   "Choose the apps “{0}” shows for": "“{0}” ಕಾಣಿಸಬೇಕಾದ ಆ್ಯಪ್‌ಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ",
   "Choose the body, buttons, screen and effect separately. Mixes need Pro on this phone.": "ಹೊರಕವಚ, ಬಟನ್‌ಗಳು, ಪರದೆ ಮತ್ತು ಎಫೆಕ್ಟ್ ಪ್ರತ್ಯೇಕವಾಗಿ ಆಯ್ಕೆಮಾಡಿ. ಸಂಯೋಜನೆಗಳಿಗೆ ಈ ಫೋನ್‌ನಲ್ಲಿ Pro ಬೇಕು.",
   "Choose the colour of this deck button on your phone.": "ಫೋನ್‌ನಲ್ಲಿ ಈ ಡೆಕ್ ಬಟನ್‌ನ ಬಣ್ಣ ಆಯ್ಕೆಮಾಡಿ.",
-  "Choose the controller your game shows on screen. The phone’s buttons then carry the same letters or shapes: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are. Choose No controller when the game should get only keys and the mouse: this computer then shows it no gamepad, and a button with no key or mouse action does nothing.": "ಆಟವು ಪರದೆಯಲ್ಲಿ ತೋರಿಸುವ ಕಂಟ್ರೋಲರ್ ಆಯ್ಕೆಮಾಡಿ. ಫೋನ್ ಬಟನ್‌ಗಳಲ್ಲಿ ಅದೇ ಅಕ್ಷರಗಳು ಅಥವಾ ಆಕಾರಗಳು ಕಾಣಿಸುತ್ತವೆ: Xbox ಗೆ ಕೆಳಗೆ A, PlayStation ಗೆ ನಾಲ್ಕು ಆಕಾರಗಳು, Nintendo ಗೆ ಕೆಳಗೆ B. ನೀವು ಹೊಂದಿಸಿದ ಕೀಗಳು ಬದಲಾಗುವುದಿಲ್ಲ. ಆಟಕ್ಕೆ ಕೀಗಳು ಮತ್ತು ಮೌಸ್ ಮಾತ್ರ ಬೇಕಾದರೆ ಕಂಟ್ರೋಲರ್ ಇಲ್ಲ ಆಯ್ಕೆಮಾಡಿ. ಆಗ ಕಂಪ್ಯೂಟರ್ ಆಟಕ್ಕೆ ಗೇಮ್‌ಪ್ಯಾಡ್ ತೋರಿಸುವುದಿಲ್ಲ. ಕೀ ಅಥವಾ ಮೌಸ್ ಕ್ರಿಯೆ ಇಲ್ಲದ ಬಟನ್ ಏನೂ ಮಾಡುವುದಿಲ್ಲ.",
   "Choose the deck page this button will show on your phone.": "ಈ ಬಟನ್ ಫೋನ್‌ನಲ್ಲಿ ತೋರಿಸುವ ಡೆಕ್ ಪುಟ ಆಯ್ಕೆಮಾಡಿ.",
   "Choose the four keys this stick presses, one for each direction. W A S D and the arrow keys are one click; or press your own key for each direction.": "ಈ ಸ್ಟಿಕ್ ಒತ್ತುವ ನಾಲ್ಕು ಕೀಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ, ಪ್ರತಿ ದಿಕ್ಕಿಗೆ ಒಂದರಂತೆ. W A S D ಅಥವಾ ಬಾಣದ ಕೀಗಳನ್ನು ಒಂದೇ ಕ್ಲಿಕ್‌ನಲ್ಲಿ ಆಯ್ಕೆಮಾಡಿ ಅಥವಾ ಪ್ರತಿ ದಿಕ್ಕಿಗೆ ನಿಮ್ಮದೇ ಕೀ ಒತ್ತಿ.",
   "Choose the games for": "ಇದಕ್ಕಾಗಿ ಆಟಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ:",
@@ -1471,6 +1470,20 @@
   "“{0}” is full: {1} of {2} keys. Remove one, or add a page.": "“{0}” ತುಂಬಿದೆ: {2} ಕೀಗಳಲ್ಲಿ {1} ಬಳಕೆಯಲ್ಲಿವೆ. ಒಂದನ್ನು ತೆಗೆದುಹಾಕಿ ಅಥವಾ ಪುಟ ಸೇರಿಸಿ.",
   "“{0}” is now in front.": "“{0}” ಈಗ ಮುನ್ನೆಲೆಯಲ್ಲಿದೆ.",
   "”. Sounds, pictures and apps stay on the computer that exported it: choose them again here.": "”. ಧ್ವನಿಗಳು, ಚಿತ್ರಗಳು ಮತ್ತು ಆ್ಯಪ್‌ಗಳು ಡೆಕ್ ರಫ್ತು ಮಾಡಿದ ಕಂಪ್ಯೂಟರ್‌ನಲ್ಲೇ ಉಳಿಯುತ್ತವೆ. ಅವನ್ನು ಇಲ್ಲಿ ಮತ್ತೆ ಆಯ್ಕೆಮಾಡಿ.",
-  "← Move": "← ಸರಿಸಿ"
+  "← Move": "← ಸರಿಸಿ",
+  "Dark": "ಗಾಢ ಬಣ್ಣದ",
+  "This deck has glass keys on Pro phones. This phone shows dark ones until it has Pro.": "Pro ಇರುವ ಫೋನ್‌ಗಳಲ್ಲಿ ಈ ಪ್ಯಾನೆಲ್‌ನಲ್ಲಿ ಗಾಜಿನ ಕೀಗಳಿರುತ್ತವೆ. ಈ ಫೋನ್‌ನಲ್ಲಿ Pro ಸಿಗುವವರೆಗೆ ಗಾಢ ಬಣ್ಣದ ಕೀಗಳು ಕಾಣಿಸುತ್ತವೆ.",
+  "Dark keys are rubber with a coloured picture. Glass keys are lit from behind, like a studio deck. Glass needs Pro on that phone.": "ಗಾಢ ಬಣ್ಣದ ಕೀಗಳು ರಬ್ಬರ್‌ನಿಂದ ಮಾಡಲ್ಪಟ್ಟಿದ್ದು, ಅವುಗಳ ಮೇಲೆ ಬಣ್ಣದ ಚಿತ್ರವಿರುತ್ತದೆ. ಗಾಜಿನ ಕೀಗಳಿಗೆ ಸ್ಟುಡಿಯೋ ಪ್ಯಾನೆಲ್‌ನಂತೆ ಹಿಂದಿನಿಂದ ಬೆಳಕು ಬರುತ್ತದೆ. ಗಾಜಿನ ಕೀಗಳಿಗೆ ಆ ಫೋನ್‌ನಲ್ಲಿ Pro ಬೇಕು.",
+  "In games this phone is": "ಗೇಮ್‌ಗಳಲ್ಲಿ ಈ ಫೋನ್‌ನ ಪಾತ್ರ",
+  "What every button does": "ಪ್ರತಿ ಬಟನ್ ಏನು ಮಾಡುತ್ತದೆ",
+  "Use it for these games": "ಈ ಗೇಮ್‌ಗಳಿಗೆ ಬಳಸಿ",
+  "Profile and buttons": "ಪ್ರೊಫೈಲ್ ಮತ್ತು ಬಟನ್‌ಗಳು",
+  "Sound and feel": "ಧ್ವನಿ ಮತ್ತು ಸ್ಪರ್ಶಾನುಭವ",
+  "Ready-made": "ಸಿದ್ಧ ಶೈಲಿಗಳು",
+  "Build your own": "ನಿಮ್ಮದೇ ಕಂಟ್ರೋಲರ್ ರಚಿಸಿ",
+  "Add my Steam games": "ನನ್ನ Steam ಗೇಮ್‌ಗಳನ್ನು ಸೇರಿಸಿ",
+  "Your own": "ನಿಮ್ಮದೇ",
+  "Lock screen": "ಸ್ಕ್ರೀನ್ ಲಾಕ್ ಮಾಡಿ",
+  "Pick what your game shows on screen: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are.": "ಗೇಮ್ ಸ್ಕ್ರೀನ್‌ನಲ್ಲಿ ತೋರಿಸುವುದನ್ನು ಆರಿಸಿ: Xbox ಗೆ ಕೆಳಗೆ A, PlayStation ಗೆ ನಾಲ್ಕು ಆಕಾರಗಳು, Nintendo ಗೆ ಕೆಳಗೆ B. ನೀವು ಹೊಂದಿಸಿದ ಕೀಬೋರ್ಡ್ ಕೀಗಳು ಹಾಗೆಯೇ ಇರುತ್ತವೆ."
  }
 }

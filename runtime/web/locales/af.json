@@ -199,7 +199,6 @@
   "Choose the apps “{0}” shows for": "Kies die toepassings waarin “{0}” verskyn",
   "Choose the body, buttons, screen and effect separately. Mixes need Pro on this phone.": "Kies die omhulsel, knoppies, skerm en effek afsonderlik. Kombinasies vereis Pro op hierdie foon.",
   "Choose the colour of this deck button on your phone.": "Kies die kleur van hierdie paneelknoppie op jou foon.",
-  "Choose the controller your game shows on screen. The phone’s buttons then carry the same letters or shapes: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are. Choose No controller when the game should get only keys and the mouse: this computer then shows it no gamepad, and a button with no key or mouse action does nothing.": "Kies die beheerder wat jou speletjie op die skerm wys. Die foon se knoppies kry dan dieselfde letters of vorms: A onder vir Xbox, die vier vorms vir PlayStation en B onder vir Nintendo. Jou sleuteltoewysings bly onveranderd. Kies Geen beheerder nie as die speletjie net die sleutels en muis moet ontvang. Die rekenaar wys dan geen spelbeheerder nie en ’n knoppie sonder ’n sleutel- of muisaksie doen niks nie.",
   "Choose the deck page this button will show on your phone.": "Kies die paneelbladsy wat hierdie knoppie op jou foon sal wys.",
   "Choose the four keys this stick presses, one for each direction. W A S D and the arrow keys are one click; or press your own key for each direction.": "Kies die vier sleutels wat hierdie stok druk, een vir elke rigting. Kies W A S D of die pyltjiesleutels met een klik, of druk jou eie sleutel vir elke rigting.",
   "Choose the games for": "Kies die speletjies vir",
@@ -1471,6 +1470,20 @@
   "“{0}” is full: {1} of {2} keys. Remove one, or add a page.": "“{0}” is vol: {1} van {2} sleutels. Verwyder een of voeg ’n bladsy by.",
   "“{0}” is now in front.": "“{0}” is nou op die voorgrond.",
   "”. Sounds, pictures and apps stay on the computer that exported it: choose them again here.": "”. Klanke, prente en toeps bly op die rekenaar wat dit uitgevoer het. Kies hulle weer hier.",
-  "← Move": "← Skuif"
+  "← Move": "← Skuif",
+  "Dark": "Donker",
+  "This deck has glass keys on Pro phones. This phone shows dark ones until it has Pro.": "Hierdie paneel het glassleutels op fone met Pro. Hierdie foon wys donker sleutels totdat dit Pro het.",
+  "Dark keys are rubber with a coloured picture. Glass keys are lit from behind, like a studio deck. Glass needs Pro on that phone.": "Donker sleutels is van rubber met ’n kleurprentjie. Glassleutels word van agter verlig, soos op ’n ateljeepaneel. Vir glassleutels moet daardie foon Pro hê.",
+  "In games this phone is": "In speletjies is hierdie foon",
+  "What every button does": "Wat elke knoppie doen",
+  "Use it for these games": "Gebruik dit vir dié speletjies",
+  "Profile and buttons": "Profiel en knoppies",
+  "Sound and feel": "Klank en gevoel",
+  "Ready-made": "Klaargemaak",
+  "Build your own": "Bou jou eie",
+  "Add my Steam games": "Voeg my Steam-speletjies by",
+  "Your own": "Jou eie",
+  "Lock screen": "Sluit skerm",
+  "Pick what your game shows on screen: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are.": "Kies wat jou speletjie op die skerm wys: A onder vir Xbox, die vier vorms vir PlayStation, B onder vir Nintendo. Die sleutelbordsleutels wat jy toegewys het, bly dieselfde."
  }
 }

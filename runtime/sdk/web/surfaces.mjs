@@ -2,9 +2,16 @@ import { LCD_PAGE_MS } from "./lcd-text.mjs";
 // Wheel and flight modes for the browser controller, drawn on a canvas and driven by touch and
 // the phone's motion sensors. Both send an ordinary gamepad, the same mapping the Controller+
 // apps use, so every game understands them:
-//   wheel:  stick.left.x steers, trigger.right is gas, trigger.left is brake, start, face keys
+//   wheel:  stick.left.x steers, trigger.right is gas, trigger.left is brake
 //   flight: stick.left.x rolls, stick.left.y pitches (pull = climb), stick.right.y is the
-//           throttle (pushed up = full), face.south fires, the other face keys
+//           throttle (pushed up = full), trigger.left brakes, face.south fires
+//   both:   the D-pad, the face keys, the shoulders, select and start
+//
+// The gas stays where the thumb leaves it, so that thumb is free for the buttons; the player can have
+// it spring back like a pedal instead. The brake wins while it is held. Whatever takes the wheel out
+// of the player's hands (the menu, START, a hidden page, another controller), and a game or its
+// connection that comes or goes, drops the gas to zero. The flight throttle always stays, and pulled
+// below zero it brakes until it is let go.
 //
 // Tilt works from the phone's gravity vector, so it does not depend on how a browser signs its
 // axes or which way the phone is turned: steering is the change of the gravity direction in the
@@ -17,10 +24,11 @@ import { LCD_PAGE_MS } from "./lcd-text.mjs";
 // hysteresis so a steady hand never makes them chatter. Output goes through the SDK's pacer.
 import { BUTTONS, CLASSIC_LABELS, clamp } from "../src/controls.mjs";
 
-import { surfaceLayout, gamepadInstruments, dashTargets, wheelPaddles } from "./surface-layout.mjs";
+import { surfaceLayout, gamepadInstruments, dashTargets, endTargets } from "./surface-layout.mjs";
+import { dpadDirections } from "./gamepad-layout.mjs";
 import { padTheme, roundRect, fill, text, rubber } from "./gamepad-paint.mjs";
 import { paintHardwareStatic, paintHardwareDynamic, paintWheelRim, decorateHardware, hardwareSilhouette, hardwareModules } from "./wheel-flight-paint.mjs";
-import { bodyGlowField, drawBodyGlow, seeThroughBody } from "./body-glow.mjs";
+import { bodyGlowColor, bodyGlowField, drawBodyGlow, seeThroughBody } from "./body-glow.mjs";
 import { watchPixelFonts } from "./pixel-font.mjs";
 import { inputTime } from "./input-time.mjs";
 const angleDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
@@ -73,7 +81,7 @@ export function padTilt(g, rotation, options = {}) {
   if (!usableGravity(g)) return 0;
   return steering(turnDegrees(g,levelAngle(rotation),storedCentre()),options.half,options.zone);
 }
-export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = () => {}, mode = "wheel", theme = null, animation = false, labels = () => CLASSIC_LABELS, onChange = () => {}, onMotion: onMotionState = () => {}, onMotionChoice = () => {}, onDraw = () => {}, onMenu = null, onDisconnect = () => {}, insets = () => ({ left: 0, right: 0, bottom: 0 }) }) {
+export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = () => {}, mode = "wheel", theme = null, animation = false, labels = null, onChange = () => {}, onMotion: onMotionState = () => {}, onMotionChoice = () => {}, onDraw = () => {}, onMenu = null, onDisconnect = () => {}, insets = () => ({ left: 0, right: 0, bottom: 0 }) }) {
   const screenCtx = canvas.getContext("2d"), events = new AbortController();
   let t = theme || padTheme("classic");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -120,7 +128,7 @@ export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = 
 
   // -------------------------------------------------------------------------------------
   // Layout in CSS pixels; recomputed on resize.
-  function layout() { return surfaceLayout(W, H, insets(turn) || {}, s.mode); }
+  function layout() { return surfaceLayout(W, H, insets(turn) || {}, s.mode, { gasStays: feel.gasStays !== 0 }); }
   let L = layout();
   const tiltChipY = () => L.cy + L.R * 0.6;
   function resize() {
@@ -133,7 +141,13 @@ export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = 
     L = layout();
   }
 
+  const touching = kind => [...touches.values()].some(touch => touch.kind === kind);
+  /** The brake is down on a gas that was left on: the gas keeps its level and the game gets none of it. */
+  const braking = () => L.gasStays && s.brake > .04 && !touching("gas");
+
   // -------------------------------------------------------------------------------------
+  const flightLabels = {...CLASSIC_LABELS, "face.south": "FIRE"};
+  labels ??= () => s.mode === "flight" ? flightLabels : CLASSIC_LABELS;
   // Output.
   function keyIndex(letter) {
     if (BUTTONS.includes(letter)) return BUTTONS.indexOf(letter);
@@ -146,8 +160,7 @@ export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = 
     const axes = [0, 0, 0, 0], buttons = Array(16).fill(0);
     if (s.mode === "wheel") {
       axes[0] = s.steer;
-      buttons[7] = s.gas;
-      buttons[6] = s.brake;
+      buttons[7] = braking() ? 0 : s.gas;
     } else {
       axes[0] = s.roll;
       axes[1] = s.pitch;
@@ -155,6 +168,7 @@ export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = 
       if (feel.trigger) buttons[7] = s.throttle;
       buttons[0] = s.fire ? 1 : 0;
     }
+    buttons[6] = s.brake;
     buttons[8] = s.select ? 1 : 0;
     buttons[9] = s.start ? 1 : 0;
     for (const k of s.keys) { const i = keyIndex(k); if (i >= 0) buttons[i] = 1; }
@@ -303,30 +317,45 @@ export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = 
     return [(x - ox) / L.scale, (y - oy) / L.scale];
   }
   const inRect = (p, r) => p[0] >= r.x && p[0] <= r.x + r.w && p[1] >= r.y && p[1] <= r.y + r.h;
+  const near = (p, x, y, r) => Math.hypot(p[0] - x, p[1] - y) < r;
+  const around = (p, r, dx, dy) => inRect(p, { x: r.x - dx, y: r.y - dy, w: r.w + 2 * dx, h: r.h + 2 * dy });
+  /** The rooms round close keys overlap: a touch belongs to the nearest key. */
+  function keyAt(p) {
+    let nearest = null, least = Infinity;
+    for (const [key, x, y, r] of L.keys) {
+      const away = Math.hypot(p[0] - x, p[1] - y);
+      if (away < r + 14 && away < least) { nearest = key; least = away; }
+    }
+    return nearest;
+  }
   function hit(p) {
-    const dash=dashTargets(L);
-    if (inRect(p, dash.menu) && onMenu) return { kind: "menu" };
-    if (inRect(p, dash.select)) return { kind: "select" };
-    if (inRect(p, dash.start)) return { kind: "start" };
-    if (inRect(p, dash.center)) return { kind: "center" };
     if (!tilt && available() && Math.abs(p[0] - L.cx) < 80 && Math.abs(p[1] - tiltChipY()) < 22) return { kind: "tilt" };
-    for (const [k, x, y, r] of L.keys) if (Math.hypot(p[0] - x, p[1] - y) < r * 1.35) return { kind: "key", key: k };
+    if (L.fire && near(p, L.fire.x, L.fire.y, L.fire.r + 18)) return { kind: "fire" };
+    const key = keyAt(p);
+    if (key) return { kind: "key", key };
+    const dash = dashTargets(L);
+    for (const kind of ["start", "select", "menu", "center"]) if (inRect(p, dash[kind]) && (kind !== "menu" || onMenu)) return { kind };
+    for (const end of endTargets(L)) if (inRect(p, end)) return { kind: "key", key: end.id };
+    if (near(p, ...L.cross.center, L.cross.r + 8)) return { kind: "dpad" };
     if (s.mode === "wheel") {
-      if (inRect(p, L.brake)) return { kind: "brake" };
-      if (inRect(p, L.gas)) return { kind: "gas" };
-      for (const {id, center, r} of wheelPaddles(L, s.steer, s.half)) if (Math.hypot(p[0] - center[0], p[1] - center[1]) <= r) return { kind: "key", key: id };
-      if (Math.hypot(p[0] - L.cx, p[1] - L.cy) < L.R * 1.15) return { kind: "wheel", from: Math.atan2(p[1] - L.cy, p[0] - L.cx), start: dragSteer };
+      if (near(p, L.cx, L.cy, L.R * 1.15)) return { kind: "wheel", from: Math.atan2(p[1] - L.cy, p[0] - L.cx), start: dragSteer };
+      if (around(p, L.brake, 24, 26)) return { kind: "brake" };
+      if (around(p, L.gas, 24, 26)) return { kind: "gas" };
     } else {
-      if (Math.hypot(p[0] - L.fire.x, p[1] - L.fire.y) < L.fire.r * 1.1) return { kind: "fire" };
-      if (inRect(p, { x: L.lever.x - 45, y: L.lever.y - 24, w: L.lever.w + 90, h: L.lever.h + 48 })) return { kind: "lever" };
-      if (Math.hypot(p[0] - L.cx, p[1] - L.cy) < L.R * 1.1) return { kind: "stick", origin: p };
+      if (around(p, L.well, 26, 26)) return { kind: "lever" };
+      if (near(p, L.cx, L.cy, L.R + 16)) return { kind: "stick", origin: p };
     }
     return null;
   }
   function pedalValue(r, p) { return clamp(1 - (p[1]-r.y)/r.h,0,1); }
   function apply(t, p) {
     if (t.kind === "brake") s.brake = pedalValue(L.brake, p);
-    if (t.kind === "gas") s.gas = pedalValue(L.gas, p);
+    if (t.kind === "gas") s.gas = L.gasStays ? clamp((L.gas.y + L.gas.h - L.gasPlate / 2 - p[1]) / L.gasTravel, 0, 1) : pedalValue(L.gas, p);
+    if (t.kind === "dpad") {
+      const [x, y] = L.cross.center, quiet = near(p, x, y, L.cross.r * .16);
+      const held = new Set(quiet ? [] : dpadDirections(p, L.cross.center, L.cross.arm).map(i => BUTTONS[i]));
+      for (const i of [12, 13, 14, 15]) s.keys[held.has(BUTTONS[i]) ? "add" : "delete"](BUTTONS[i]);
+    }
     if (t.kind === "gas" || t.kind === "brake") {
       if (s[t.kind] < .94) t.locked = false;
       if (s[t.kind] >= .99 && !t.locked) {
@@ -342,10 +371,15 @@ export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = 
       detents(s.steer);
     }
     if (t.kind === "lever") {
-      s.throttle = clamp(1 - (p[1] - L.lever.y) / L.lever.h, 0, 1);
+      const zero = L.lever.y + L.lever.h;
+      s.throttle = clamp((zero - p[1]) / L.lever.h, 0, 1);
       const n = s.throttle*10, step = Math.floor(n + (n < t.step ? .15 : 0));
       if (t.step != null && step !== t.step) onTick(step>=9 && t.step<9 ? "shoulder" : "small");
       t.step = step;
+      // Pulled below zero it brakes, and springs back when the thumb lifts.
+      const brake = clamp((p[1] - zero - 8) / (L.brakeRoom - 12), 0, 1);
+      if (brake > 0 !== s.brake > 0) onTick("shoulder");
+      s.brake = brake;
     }
     if (t.kind === "stick" && t.drag) {
       dragFlight = [clamp((p[0] - t.origin[0]) / (L.R * 0.6)), clamp((p[1] - t.origin[1]) / (L.R * 0.6))];
@@ -359,7 +393,7 @@ export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = 
     e.preventDefault();
     const p = local(e), t = hit(p);
     if (!t) return;
-    if (t.kind !== "key" && [...touches.values()].some(other=>other.kind===t.kind)) return;
+    if (t.kind !== "key" && touching(t.kind)) return;
     if (t.kind === "wheel" || t.kind === "stick") {
       if (liveTilt()) return;
       t.drag = true;
@@ -371,11 +405,12 @@ export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = 
     if (t.kind === "center") { s.center = true; onTick("small"); return; }
     if (t.kind === "tilt") { enableTilt(); return; }
     if (t.kind === "key") s.keys.add(t.key);
-    if (t.kind === "start") s.start = true;
+    // START opens a game's pause menu: the gas never comes back on by itself when the game goes on.
+    if (t.kind === "start") { s.start = true; if (L.gasStays) s.gas = 0; }
     if (t.kind === "select") s.select = true;
     if (t.kind === "fire") s.fire = true;
-    if (t.kind === "gas" || t.kind === "brake") onPress("shoulder");
-    else if (t.drag || t.kind === "lever") onTick("small");
+    if (t.kind === "brake" || t.kind === "gas" && !(L.gasStays && s.gas)) onPress("shoulder");
+    else if (t.drag || t.kind === "lever" || t.kind === "gas") onTick("small");
     apply(t, p);
     emit(inputTime(e));
   }, { signal: events.signal });
@@ -402,8 +437,9 @@ export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = 
     }
     if (t.kind === "select") s.select = false;
     if (t.kind === "fire") s.fire = false;
-    if (t.kind === "brake") s.brake = 0;
-    if (t.kind === "gas") s.gas = 0;
+    if (t.kind === "brake" || t.kind === "lever") s.brake = 0;
+    if (t.kind === "gas" && !L.gasStays) s.gas = 0;
+    if (t.kind === "dpad") for (const i of [12, 13, 14, 15]) s.keys.delete(BUTTONS[i]);
     if (t.kind === "wheel" && t.drag) { dragSteer = 0; s.steer = 0; }
     if (t.kind === "stick" && t.drag) { s.roll = 0; s.pitch = 0; }
     emit(inputTime(e));
@@ -417,7 +453,7 @@ export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = 
   let staticCanvas = null, rimCanvas = null, staticKey = "", drawnKey = "";
   // The glow behind the hardware: made when the layout changes, then only laid under the modules
   // each time the static layer is repainted.
-  let glow = null, glowKey = "";
+  let glow = null, shapeKey = "";
   const partCache=new Map();
   function cachedPart(id,key,rect,paint){
     let part=partCache.get(id);
@@ -430,20 +466,22 @@ export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = 
     ctx.drawImage(part.canvas,rect.x,rect.y,rect.w,rect.h);
   }
   function background(now) {
-    const key = [s.mode,W,H,dpr,L.side,L.bottom,animation&&!reduced.matches&&t.fx!=="none"?Math.floor(now/32):0].join("/");
+    const shape = [s.mode,W,H,dpr,L.side,L.bottom,L.gasStays].join("/");
+    const key = [shape,bodyGlowColor(t),animation&&!reduced.matches&&t.fx!=="none"?Math.floor(now/32):0].join("/");
     if(key !== staticKey || !staticCanvas) {
-      staticKey = key; partCache.clear(); staticCanvas ||= document.createElement("canvas");
+      staticKey = key; staticCanvas ||= document.createElement("canvas");
       staticCanvas.width=canvas.width;staticCanvas.height=canvas.height;
       const off=staticCanvas.getContext("2d");off.setTransform(dpr*L.scale,0,0,dpr*L.scale,0,0);
-      const nextGlow=[s.mode,W,H,dpr,L.side,L.bottom].join("/");
-      if(nextGlow!==glowKey){glowKey=nextGlow;glow=bodyGlowField(off,hardwareSilhouette(L));}
+      // An animated finish repaints this layer many times a second; what stands on it stays.
+      if(shape!==shapeKey){
+        shapeKey=shape;partCache.clear();glow=bodyGlowField(off,hardwareSilhouette(L));rimCanvas=null;
+        if(s.mode === "wheel") {
+          rimCanvas=document.createElement("canvas");rimCanvas.width=canvas.width;rimCanvas.height=canvas.height;
+          const rim=rimCanvas.getContext("2d");rim.setTransform(dpr*L.scale,0,0,dpr*L.scale,0,0);paintWheelRim(rim,L);
+        }
+      }
       drawBodyGlow(off,glow,t,seeThroughBody(t)?hardwareModules(L):null);
       paintHardwareStatic(off,L,t,decorateHardware(off,L,t,t.bodyId||"classic",animation&&!reduced.matches?now:null));
-      rimCanvas=null;
-      if(s.mode === "wheel") {
-        rimCanvas=document.createElement("canvas");rimCanvas.width=canvas.width;rimCanvas.height=canvas.height;
-        const rim=rimCanvas.getContext("2d");rim.setTransform(dpr*L.scale,0,0,dpr*L.scale,0,0);paintWheelRim(rim,L);
-      }
     }
     ctx.drawImage(staticCanvas,0,0,L.W,L.H);
   }
@@ -454,13 +492,14 @@ export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = 
     if(canvas.clientWidth!==W || canvas.clientHeight!==H)resize();
     if(!W || !H || !fontsReady())return;
     const hintPage = status.notice ? Math.floor((now-hintSince)/LCD_PAGE_MS) : 0;
-    const key=JSON.stringify([hintPage,receiving,s.half,W,H,dpr,L.side,L.bottom,s.mode,s.steer,s.gas,s.brake,s.roll,s.pitch,s.throttle,s.fire,[...s.keys],s.start,s.select,s.menu,s.center,labels(),status,tilt,
+    const held=new Set([...touches.values()].map(touch=>touch.kind)),slows=braking();
+    const key=JSON.stringify([hintPage,receiving,slows,held.has("gas"),held.has("lever"),L.gasStays,bodyGlowColor(t),s.half,W,H,dpr,L.side,L.bottom,s.mode,s.steer,s.gas,s.brake,s.roll,s.pitch,s.throttle,s.fire,[...s.keys],s.start,s.select,s.menu,s.center,labels(),status,tilt,
       animation&&!reduced.matches&&t.fx!=="none"?Math.floor(now/32):0,status.attract?Math.floor(now/110):0,status.instruments.shift?Math.floor(now/120):0,status.instruments.stall?Math.floor(now/450):0,now<flashUntil?now:0]);
     if(key===drawnKey)return;drawnKey=key;
     ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle="#000";ctx.fillRect(0,0,W,H);
     ctx.setTransform(dpr*L.scale,0,0,dpr*L.scale,0,0);
     background(now);
-    paintHardwareDynamic(ctx,L,t,s,{...status,tilt:liveTilt(),hintPage},now,()=>ctx.drawImage(rimCanvas,0,0,L.W,L.H),labels(),cachedPart);
+    paintHardwareDynamic(ctx,L,t,{...s,held,braking:slows},{...status,tilt:liveTilt(),hintPage},now,()=>ctx.drawImage(rimCanvas,0,0,L.W,L.H),labels(),cachedPart);
     if(!tilt&&available()){
       const y=tiltChipY(),p=roundRect(L.cx-76,y-16,152,32,16);rubber(ctx,p,t,y-16,32,false);text(ctx,"TAP FOR TILT",L.cx,y,12,"#fff",{pixel:true});
     }
@@ -477,12 +516,12 @@ export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = 
   return {
     get mode() { return s.mode; },
     get layout() { return L; },
-    get paddles() { return s.mode === "wheel" ? wheelPaddles(L, s.steer, s.half) : []; },
     // Test descriptors use the value mapping, not the larger pointer-down hit area.
     get valueTracks() {
-      const pedal = r => ({ min: 0, max: 1, start: [r.x+r.w/2,r.y+r.h], end: [r.x+r.w/2,r.y] });
-      return s.mode === "wheel" ? { "trigger.left": pedal(L.brake), "trigger.right": pedal(L.gas) }
-        : { throttle: { min: 0, max: 1, start: [L.lever.x + L.lever.w / 2, L.lever.y + L.lever.h], end: [L.lever.x + L.lever.w / 2, L.lever.y] } };
+      const track = (r, from = r.y + r.h, to = r.y) => ({ min: 0, max: 1, start: [r.x + r.w / 2, from], end: [r.x + r.w / 2, to] });
+      if (s.mode === "wheel") return { "trigger.left": track(L.brake), "trigger.right": L.gasStays ? track(L.gas, L.gas.y + L.gas.h - L.gasPlate / 2, L.gas.y + L.gasPlate / 2) : track(L.gas) };
+      const zero = L.lever.y + L.lever.h;
+      return { throttle: track(L.lever), "trigger.left": track(L.lever, zero + 8, zero + L.brakeRoom - 4) };
     },
     setView(view) { status.instruments = gamepadInstruments(view); drawnKey=""; },
     setStatus(value) {
@@ -497,7 +536,10 @@ export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = 
     configure(options) {
       Object.assign(feel, options); s.half = feel.half ?? 45;
       resetFilters(); drawnKey="";
-      if (s.mode === "flight") emit();
+      // The gas changes between staying and springing back: the buttons change sides under the thumbs.
+      const moved = s.mode === "wheel" && L.gasStays !== (feel.gasStays !== 0);
+      if (moved) { touches.clear(); s.keys.clear(); s.start = s.select = s.menu = s.center = false; s.gas = s.brake = s.steer = dragSteer = 0; L = layout(); }
+      if (moved || s.mode === "flight") emit();
     },
     setMode(next) {
       s.throttle=0; s.start=s.select=s.fire=s.center=s.menu=false;
@@ -515,6 +557,9 @@ export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = 
     // so the game is not left at the neutral input the open settings sent.
     setPaused(value) { const was=paused;paused=!!value;if(paused){touches.clear();s.keys.clear();s.start=s.select=s.fire=s.menu=s.center=false;s.gas=s.brake=0;s.steer=s.roll=s.pitch=0;dragSteer=0;dragFlight=[0,0];receiving=false;gravity=null;clearTimeout(sampleTimer);resetFilters();}reportMotion();if(!paused&&was)emit(); },
     neutral() { touches.clear(); s.keys.clear(); s.start = s.select = s.fire = s.menu = s.center = false; s.gas = s.brake = 0; s.steer = s.roll = s.pitch = 0; dragSteer = 0; emit(); },
+    /** A game or its connection came or went: a gas that stays goes to zero, so no car drives off by
+     *  itself and the picture never shows a level the game does not get. */
+    dropGas() { if (L.gasStays && s.gas) { s.gas = 0; emit(); } },
     /** What the player left in place (the flight throttle), sent again. */
     resend() { emit(); },
     calibrate,

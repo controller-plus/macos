@@ -199,7 +199,6 @@
   "Choose the apps “{0}” shows for": "Vælg de apps, hvor “{0}” skal vises",
   "Choose the body, buttons, screen and effect separately. Mixes need Pro on this phone.": "Vælg kabinet, knapper, skærm og effekt hver for sig. Kombinationer kræver Pro på denne telefon.",
   "Choose the colour of this deck button on your phone.": "Vælg farven på denne panelknap på telefonen.",
-  "Choose the controller your game shows on screen. The phone’s buttons then carry the same letters or shapes: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are. Choose No controller when the game should get only keys and the mouse: this computer then shows it no gamepad, and a button with no key or mouse action does nothing.": "Vælg den controller, som spillet viser på skærmen. Telefonens knapper får de samme bogstaver eller symboler: A nederst for Xbox, de fire symboler for PlayStation og B nederst for Nintendo. Dine tastetildelinger ændres ikke. Vælg Ingen controller, hvis spillet kun skal modtage input fra tastatur og mus. Computeren viser så ikke spillet nogen gamepad, og knapper uden en tastatur- eller musehandling gør ingenting.",
   "Choose the deck page this button will show on your phone.": "Vælg den panelside, som knappen skal vise på telefonen.",
   "Choose the four keys this stick presses, one for each direction. W A S D and the arrow keys are one click; or press your own key for each direction.": "Vælg de fire taster, som styrepinden aktiverer, én for hver retning. Vælg W A S D eller piletasterne med ét klik, eller tryk på din egen tast for hver retning.",
   "Choose the games for": "Vælg spil til",
@@ -1471,6 +1470,20 @@
   "“{0}” is full: {1} of {2} keys. Remove one, or add a page.": "“{0}” er fuld: {1} af {2} taster. Fjern en tast, eller tilføj en side.",
   "“{0}” is now in front.": "“{0}” er nu i forgrunden.",
   "”. Sounds, pictures and apps stay on the computer that exported it: choose them again here.": "”. Lyde, billeder og apps bliver på den computer, der eksporterede panelet. Vælg dem igen her.",
-  "← Move": "← Flyt"
+  "← Move": "← Flyt",
+  "Dark": "Mørke",
+  "This deck has glass keys on Pro phones. This phone shows dark ones until it has Pro.": "På telefoner med Pro har dette panel glastaster. Denne telefon viser mørke taster, indtil den får Pro.",
+  "Dark keys are rubber with a coloured picture. Glass keys are lit from behind, like a studio deck. Glass needs Pro on that phone.": "Mørke taster er af gummi med et farvebillede. Glastaster er belyst bagfra som på en studiepult. Glastaster kræver Pro på den pågældende telefon.",
+  "In games this phone is": "I spil er denne telefon",
+  "What every button does": "Hvad hver knap gør",
+  "Use it for these games": "Brug den til disse spil",
+  "Profile and buttons": "Profil og knapper",
+  "Sound and feel": "Lyd og følelse",
+  "Ready-made": "Færdige designs",
+  "Build your own": "Byg din egen",
+  "Add my Steam games": "Tilføj mine Steam-spil",
+  "Your own": "Din egen",
+  "Lock screen": "Lås skærmen",
+  "Pick what your game shows on screen: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are.": "Vælg det, dit spil viser på skærmen: A nederst til Xbox, de fire figurer til PlayStation, B nederst til Nintendo. De tastaturtaster, du har tildelt, forbliver uændrede."
  }
 }

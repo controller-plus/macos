@@ -199,7 +199,6 @@
   "Choose the apps “{0}” shows for": "Επίλεξε τις εφαρμογές στις οποίες εμφανίζεται το «{0}»",
   "Choose the body, buttons, screen and effect separately. Mixes need Pro on this phone.": "Επίλεξε ξεχωριστά περίβλημα, κουμπιά, οθόνη και εφέ. Οι συνδυασμοί απαιτούν Pro σε αυτό το κινητό.",
   "Choose the colour of this deck button on your phone.": "Επίλεξε το χρώμα αυτού του κουμπιού του πίνακα στο κινητό.",
-  "Choose the controller your game shows on screen. The phone’s buttons then carry the same letters or shapes: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are. Choose No controller when the game should get only keys and the mouse: this computer then shows it no gamepad, and a button with no key or mouse action does nothing.": "Επίλεξε το χειριστήριο που εμφανίζει το παιχνίδι στην οθόνη. Τα κουμπιά του κινητού θα έχουν τα ίδια γράμματα ή σύμβολα: A κάτω για Xbox, τα τέσσερα σύμβολα για PlayStation και B κάτω για Nintendo. Οι αντιστοιχίσεις πλήκτρων παραμένουν ως έχουν. Επίλεξε Χωρίς χειριστήριο αν θέλεις το παιχνίδι να λαμβάνει μόνο εντολές από το πληκτρολόγιο και το ποντίκι. Ο υπολογιστής δεν θα εμφανίζει χειριστήριο στο παιχνίδι και τα κουμπιά χωρίς ενέργεια πληκτρολογίου ή ποντικιού δεν θα κάνουν τίποτα.",
   "Choose the deck page this button will show on your phone.": "Επίλεξε ποια σελίδα του πίνακα θα εμφανίζει αυτό το κουμπί στο κινητό.",
   "Choose the four keys this stick presses, one for each direction. W A S D and the arrow keys are one click; or press your own key for each direction.": "Επίλεξε τα τέσσερα πλήκτρα που πατά αυτός ο μοχλός, ένα για κάθε κατεύθυνση. Επίλεξε W A S D ή τα βέλη με ένα κλικ ή πάτησε το πλήκτρο που θέλεις για κάθε κατεύθυνση.",
   "Choose the games for": "Επιλογή παιχνιδιών για",
@@ -1471,6 +1470,20 @@
   "“{0}” is full: {1} of {2} keys. Remove one, or add a page.": "Το «{0}» γέμισε: {1} από {2} πλήκτρα. Αφαίρεσε ένα ή πρόσθεσε σελίδα.",
   "“{0}” is now in front.": "Το {0} είναι τώρα στο προσκήνιο.",
   "”. Sounds, pictures and apps stay on the computer that exported it: choose them again here.": "». Οι ήχοι, οι εικόνες και οι εφαρμογές παραμένουν στον υπολογιστή που έκανε την εξαγωγή. Επίλεξέ τα ξανά εδώ.",
-  "← Move": "← Μετακίνηση"
+  "← Move": "← Μετακίνηση",
+  "Dark": "Σκούρα",
+  "This deck has glass keys on Pro phones. This phone shows dark ones until it has Pro.": "Αυτός ο πίνακας έχει γυάλινα πλήκτρα στα κινητά με Pro. Σε αυτό το κινητό εμφανίζονται σκούρα πλήκτρα μέχρι να αποκτήσει Pro.",
+  "Dark keys are rubber with a coloured picture. Glass keys are lit from behind, like a studio deck. Glass needs Pro on that phone.": "Τα σκούρα πλήκτρα είναι από καουτσούκ και έχουν μια έγχρωμη εικόνα. Τα γυάλινα πλήκτρα φωτίζονται από πίσω, όπως σε μια κονσόλα στούντιο. Για γυάλινα πλήκτρα χρειάζεται Pro στο συγκεκριμένο κινητό.",
+  "In games this phone is": "Στα παιχνίδια αυτό το κινητό είναι",
+  "What every button does": "Τι κάνει κάθε κουμπί",
+  "Use it for these games": "Χρήση για αυτά τα παιχνίδια",
+  "Profile and buttons": "Προφίλ και κουμπιά",
+  "Sound and feel": "Ήχος και αίσθηση",
+  "Ready-made": "Έτοιμα στιλ",
+  "Build your own": "Φτιάξε το δικό σου",
+  "Add my Steam games": "Προσθήκη των παιχνιδιών μου από το Steam",
+  "Your own": "Δικό σου",
+  "Lock screen": "Κλείδωμα οθόνης",
+  "Pick what your game shows on screen: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are.": "Διάλεξε τι δείχνει το παιχνίδι στην οθόνη: A κάτω για Xbox, τα τέσσερα σχήματα για PlayStation, B κάτω για Nintendo. Τα πλήκτρα του πληκτρολογίου που έχεις αντιστοιχίσει δεν αλλάζουν."
  }
 }

@@ -199,7 +199,6 @@
   "Choose the apps “{0}” shows for": "Pilih aplikasi yang menampilkan “{0}”",
   "Choose the body, buttons, screen and effect separately. Mixes need Pro on this phone.": "Pilih bodi, tombol, layar, dan efek secara terpisah. Kombinasi khusus memerlukan Pro di ponsel ini.",
   "Choose the colour of this deck button on your phone.": "Pilih warna tombol dek ini di ponsel.",
-  "Choose the controller your game shows on screen. The phone’s buttons then carry the same letters or shapes: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are. Choose No controller when the game should get only keys and the mouse: this computer then shows it no gamepad, and a button with no key or mouse action does nothing.": "Pilih kontroler yang ditampilkan game di layar. Tombol ponsel akan memakai huruf atau simbol yang sama: A di bawah untuk Xbox, empat simbol untuk PlayStation, dan B di bawah untuk Nintendo. Pemetaan keyboard yang sudah diatur tidak berubah. Pilih Tanpa kontroler jika game hanya perlu menerima input keyboard dan mouse. Komputer tidak akan menampilkan gamepad ke game, dan tombol tanpa fungsi keyboard atau mouse tidak melakukan apa pun.",
   "Choose the deck page this button will show on your phone.": "Pilih halaman dek yang akan ditampilkan tombol ini di ponsel.",
   "Choose the four keys this stick presses, one for each direction. W A S D and the arrow keys are one click; or press your own key for each direction.": "Pilih empat tombol keyboard yang ditekan stik ini, satu per arah. Pilih W A S D atau tombol panah dengan sekali klik, atau tekan sendiri tombol untuk setiap arah.",
   "Choose the games for": "Pilih game untuk",
@@ -1471,6 +1470,20 @@
   "“{0}” is full: {1} of {2} keys. Remove one, or add a page.": "“{0}” penuh: {1} dari {2} tombol. Hapus satu tombol atau tambahkan halaman.",
   "“{0}” is now in front.": "“{0}” kini berada di latar depan.",
   "”. Sounds, pictures and apps stay on the computer that exported it: choose them again here.": "”. Suara, gambar, dan aplikasi tetap berada di komputer yang mengekspor dek. Pilih kembali di sini.",
-  "← Move": "← Pindahkan"
+  "← Move": "← Pindahkan",
+  "Dark": "Gelap",
+  "This deck has glass keys on Pro phones. This phone shows dark ones until it has Pro.": "Panel ini memiliki tombol kaca di ponsel dengan Pro. Ponsel ini menampilkan tombol gelap sampai Pro tersedia di ponsel ini.",
+  "Dark keys are rubber with a coloured picture. Glass keys are lit from behind, like a studio deck. Glass needs Pro on that phone.": "Tombol gelap terbuat dari karet dengan gambar berwarna. Tombol kaca diterangi dari belakang, seperti pada panel studio. Tombol kaca memerlukan Pro di ponsel tersebut.",
+  "In games this phone is": "Dalam game, ponsel ini berfungsi sebagai",
+  "What every button does": "Fungsi setiap tombol",
+  "Use it for these games": "Gunakan untuk game berikut",
+  "Profile and buttons": "Profil dan tombol",
+  "Sound and feel": "Suara dan sensasi",
+  "Ready-made": "Gaya siap pakai",
+  "Build your own": "Buat sendiri",
+  "Add my Steam games": "Tambahkan game Steam saya",
+  "Your own": "Buatanmu",
+  "Lock screen": "Kunci layar",
+  "Pick what your game shows on screen: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are.": "Pilih yang ditampilkan game di layar: A di bawah untuk Xbox, empat simbol untuk PlayStation, B di bawah untuk Nintendo. Tombol keyboard yang sudah kamu tetapkan tidak berubah."
  }
 }

@@ -1,8 +1,8 @@
 import { tr } from './locale.mjs';
 import {helpButton} from './help.mjs';
 import {OPTION_HELP,optionHelpId} from './option-help.mjs';
-export const OPTION_SELECTOR='.inspector input:not([hidden]),.inspector select,.inspector textarea,.inspector button:not(.help):not([role=radio]),.inspector summary,.inspector [role=radiogroup],.page-settings input:not([hidden]),.page-settings select,.page-settings [role=radiogroup],.mix-panel [role=radiogroup],.mix-panel h5,.mix-panel input:not([hidden]),.mix-panel button:not(.help):not([role=radio]),.profile-side input:not([hidden]),.profile-side select,.profile-side button:not(.help):not([role=radio]),.profile-side summary,.deck-page-tabs button:not(.help),.finish-shelf h5,#settings-dialog input,#settings-dialog select,#settings-dialog button:not(.help),#rotate,#phone-link,#away';
-const ignore=n=>n.matches('#settings-close,.picture-choice,.finish-tile,.shelf-chip,.legend-row,.editor-done,.editor-back,.pad-unavailable button,.deck-tile,.deck-chip,.deck-app,.deck-pro-open,.step-remove,.key-done')||['Cancel','Edit for everyone'].includes(n.textContent.trim());
+export const OPTION_SELECTOR='.inspector input:not([hidden]),.inspector select,.inspector textarea,.inspector button:not(.help):not([role=radio]),.inspector summary,.inspector [role=radiogroup],:is(.page-settings,.panel-choices) :is(input:not([hidden]),select,[role=radiogroup]),.mix-panel [role=radiogroup],.mix-panel h5,.mix-panel input:not([hidden]),.mix-panel button:not(.help):not([role=radio]),:is(.profile-side,.profile-pick>.pick-pop) :is(input:not([hidden]),select,button:not(.help):not([role=radio]),summary),.deck-page-tabs button:not(.help),.finish-shelf h5,#settings-dialog input,#settings-dialog select,#settings-dialog button:not(.help),#rotate,#phone-link,#away';
+const ignore=n=>n.matches('.pick>summary,#settings-close,.picture-choice,.finish-tile,.shelf-chip,.legend-row,.editor-done,.editor-back,.pad-unavailable button,.deck-tile,.deck-chip,.deck-app,.deck-pro-open,.step-remove,.key-done')||['Cancel','Edit for everyone'].includes(n.textContent.trim());
 export function helpCoverage(root=document){return [...root.querySelectorAll(OPTION_SELECTOR)].filter(n=>!ignore(n)).map(n=>({label:n.getAttribute('aria-label')||n.textContent.trim(),id:optionHelpId(n),covered:!!OPTION_HELP[optionHelpId(n)]&&!!(n.dataset.helpLinked||n.closest("[data-help-linked]"))}));}
 function install(){
  for(const n of document.querySelectorAll(OPTION_SELECTOR)){
@@ -10,11 +10,13 @@ function install(){
   const id=optionHelpId(n);if(!OPTION_HELP[id])continue;
   const field=n.closest('.inspector-field')||n.closest('label'),owner=field||n;
   if(owner.dataset.helpLinked){n.dataset.helpLinked=id;continue;}
-  const b=helpButton(id);b.setAttribute('aria-label',tr('Help: ')+(n.getAttribute('aria-label')||field?.firstElementChild?.textContent||n.textContent.trim()));b._option=owner;
+  const b=helpButton(id);b.setAttribute('aria-label',tr('Help: ')+(n.getAttribute('aria-label')||field?.querySelector('.pick-title')?.textContent||field?.firstElementChild?.textContent||n.textContent.trim()));b._option=owner;
   // Reveal the whole option before positioning its help, including the names below its tiles.
   if(owner.closest('.inspector'))b.addEventListener('click',()=>owner.scrollIntoView({block:'nearest',inline:'nearest'}),{capture:true});
   n.dataset.helpLinked=id;owner.dataset.helpLinked=id;
-  if(field){let label=field.firstElementChild;if(!label||label===n){label=document.createElement('span');label.textContent=n.getAttribute('aria-label')||'';field.prepend(label);}label.classList.add('option-label');label.append(b);}
+  // A choice that is one line keeps its ? on the line, not among the pictures that open under it.
+  if(field?.classList.contains('compact'))field.append(b);
+  else if(field){let label=field.firstElementChild;if(!label||label===n){label=document.createElement('span');label.textContent=n.getAttribute('aria-label')||'';field.prepend(label);}label.classList.add('option-label');label.append(b);}
   else if(n.matches('h5,summary'))n.append(b);
   else if(n.matches('[role=radiogroup]')){const label=document.createElement('div');label.className='option-label choice-label';label.textContent=n.getAttribute('aria-label');label.append(b);n.before(label);}
   else {const focused=document.activeElement===n,wrap=document.createElement('span');wrap.className='option-with-help';n.before(wrap);wrap.append(n,b);if(focused)n.focus({preventScroll:true});}

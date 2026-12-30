@@ -199,7 +199,6 @@
   "Choose the apps “{0}” shows for": "Vali rakendused, kus „{0}” kuvatakse",
   "Choose the body, buttons, screen and effect separately. Mixes need Pro on this phone.": "Vali korpus, nupud, ekraan ja efekt eraldi. Kombinatsioonide jaoks on selles telefonis vaja Pro versiooni.",
   "Choose the colour of this deck button on your phone.": "Vali telefonis selle paneelinupu värv.",
-  "Choose the controller your game shows on screen. The phone’s buttons then carry the same letters or shapes: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are. Choose No controller when the game should get only keys and the mouse: this computer then shows it no gamepad, and a button with no key or mouse action does nothing.": "Vali mängus ekraanil kuvatav kontroller. Telefoni nuppudele ilmuvad samad tähed või kujundid: Xboxil all A, PlayStationil neli kujundit ja Nintendol all B. Määratud klahvid jäävad samaks. Kui mäng peaks saama ainult klahvi- ja hiiresisendit, vali „Kontrollerita“. Siis ei näita arvuti mängule mängupulti ning klahvi- või hiiretoiminguta nupp ei tee midagi.",
   "Choose the deck page this button will show on your phone.": "Vali paneeli leht, mille nupp telefonis kuvab.",
   "Choose the four keys this stick presses, one for each direction. W A S D and the arrow keys are one click; or press your own key for each direction.": "Vali juhtkangi neli klahvi, üks igale suunale. W A S D või nooleklahvid saad valida ühe klõpsuga. Võid ka igale suunale ise klahvi vajutada.",
   "Choose the games for": "Vali mängud profiilile",
@@ -1471,6 +1470,20 @@
   "“{0}” is full: {1} of {2} keys. Remove one, or add a page.": "„{0}” on täis: {1}/{2} klahvi. Eemalda üks või lisa leht.",
   "“{0}” is now in front.": "„{0}” on nüüd esiplaanil.",
   "”. Sounds, pictures and apps stay on the computer that exported it: choose them again here.": "”. Helid, pildid ja rakendused jäävad eksportimiseks kasutatud arvutisse. Vali need siin uuesti.",
-  "← Move": "← Liiguta"
+  "← Move": "← Liiguta",
+  "Dark": "Tumedad",
+  "This deck has glass keys on Pro phones. This phone shows dark ones until it has Pro.": "Proga telefonides on sellel paneelil klaasklahvid. Selles telefonis kuvatakse tumedaid klahve, kuni telefon saab Pro.",
+  "Dark keys are rubber with a coloured picture. Glass keys are lit from behind, like a studio deck. Glass needs Pro on that phone.": "Tumedad klahvid on kummist ja värvilise pildiga. Klaasklahvidel on taustvalgustus nagu stuudiopuldil. Klaasklahvide jaoks peab selles telefonis olema Pro.",
+  "In games this phone is": "Mängudes on see telefon",
+  "What every button does": "Mida iga nupp teeb",
+  "Use it for these games": "Kasuta nende mängude jaoks",
+  "Profile and buttons": "Profiil ja nupud",
+  "Sound and feel": "Heli ja tunnetus",
+  "Ready-made": "Valmis stiilid",
+  "Build your own": "Pane ise kokku",
+  "Add my Steam games": "Lisa minu Steam-mängud",
+  "Your own": "Oma valik",
+  "Lock screen": "Lukusta ekraan",
+  "Pick what your game shows on screen: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are.": "Vali, mida mäng ekraanil näitab: Xboxi puhul A all, PlayStationi puhul neli kujundit, Nintendo puhul B all. Sinu määratud klaviatuuriklahvid jäävad samaks."
  }
 }

@@ -199,7 +199,6 @@
   "Choose the apps “{0}” shows for": "Piliin ang mga app kung saan lalabas ang “{0}”",
   "Choose the body, buttons, screen and effect separately. Mixes need Pro on this phone.": "Piliin nang hiwalay ang katawan, mga button, screen at effect. Kailangan ng Pro sa teleponong ito para sa mga kombinasyon.",
   "Choose the colour of this deck button on your phone.": "Piliin ang kulay ng button na ito ng deck sa telepono mo.",
-  "Choose the controller your game shows on screen. The phone’s buttons then carry the same letters or shapes: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are. Choose No controller when the game should get only keys and the mouse: this computer then shows it no gamepad, and a button with no key or mouse action does nothing.": "Piliin ang controller na ipinapakita ng laro sa screen. Tutugma rito ang mga letra o hugis sa mga button ng telepono: A sa ibaba para sa Xbox, apat na hugis para sa PlayStation, B sa ibaba para sa Nintendo. Hindi magbabago ang mga key na itinakda mo. Piliin ang Walang controller kung mga key at mouse lang ang dapat matanggap ng laro. Walang ipapakitang gamepad ang computer at walang epekto ang button na walang nakatalagang key o aksyon ng mouse.",
   "Choose the deck page this button will show on your phone.": "Piliin ang pahina ng deck na ipapakita ng button na ito sa telepono mo.",
   "Choose the four keys this stick presses, one for each direction. W A S D and the arrow keys are one click; or press your own key for each direction.": "Piliin ang apat na key na pipindutin ng stick na ito, isa bawat direksyon. Isang click lang para sa W A S D o mga arrow key. Puwede ka ring pumindot ng sarili mong key bawat direksyon.",
   "Choose the games for": "Piliin ang mga laro para sa",
@@ -1471,6 +1470,20 @@
   "“{0}” is full: {1} of {2} keys. Remove one, or add a page.": "Puno na ang “{0}”: {1} sa {2} key. Mag-alis ng isang key o magdagdag ng page.",
   "“{0}” is now in front.": "Nasa harapan na ang “{0}”.",
   "”. Sounds, pictures and apps stay on the computer that exported it: choose them again here.": "”. Nananatili ang mga tunog, larawan at app sa computer na nag-export nito. Piliin ulit ang mga ito rito.",
-  "← Move": "← Ilipat"
+  "← Move": "← Ilipat",
+  "Dark": "Madilim",
+  "This deck has glass keys on Pro phones. This phone shows dark ones until it has Pro.": "Glass ang mga key ng panel na ito sa mga phone na may Pro. Madidilim na key ang lalabas sa phone na ito hanggang sa magkaroon ito ng Pro.",
+  "Dark keys are rubber with a coloured picture. Glass keys are lit from behind, like a studio deck. Glass needs Pro on that phone.": "Madilim ang mga rubber key at may makulay na larawan. May ilaw sa likod ang mga glass key, gaya ng sa studio console. Kailangan ng Pro sa phone na iyon para sa mga glass key.",
+  "In games this phone is": "Sa mga laro, ang phone na ito ay",
+  "What every button does": "Ang ginagawa ng bawat button",
+  "Use it for these games": "Gamitin sa mga larong ito",
+  "Profile and buttons": "Profile at mga button",
+  "Sound and feel": "Tunog at pakiramdam",
+  "Ready-made": "Mga nakahandang istilo",
+  "Build your own": "Bumuo ng sarili mo",
+  "Add my Steam games": "Idagdag ang mga laro ko sa Steam",
+  "Your own": "Sarili mong disenyo",
+  "Lock screen": "I-lock ang screen",
+  "Pick what your game shows on screen: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are.": "Piliin ang ipinapakita ng laro sa screen: A sa ibaba para sa Xbox, apat na hugis para sa PlayStation, B sa ibaba para sa Nintendo. Hindi magbabago ang mga keyboard key na itinalaga mo."
  }
 }

@@ -26,8 +26,38 @@ export const BODY_GLOW_SHIFTS = Object.freeze({ slate: -5, smoke: 5 });
 const channels = color => [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16));
 const translucent = color => typeof color === "string" && color.length === 9 && color.slice(7).toLowerCase() !== "ff";
 
-/** The glow colour for a theme or a finish id, as `#rrggbb`. */
+/** A game may name its player's colour (`playerColor` in a view). The glow takes it on every
+ *  view then, so people in one room see at once whose phone is whose. The glow also sets a dark
+ *  body apart from the black screen, and a pale body has to keep its own edge: the colour's hue
+ *  stays, its brightness is brought between the plain glow's and `PLAYER_GLOW_BRIGHTEST`. Black has no hue
+ *  to show and leaves the plain glow. */
+export const PLAYER_GLOW_BRIGHTEST = 150;
+const luma = ([r, g, b]) => .2126 * r + .7152 * g + .0722 * b;
+export function playerGlowColor(color) {
+  if (typeof color !== "string" || !/^#[0-9a-f]{6}$/i.test(color)) return null;
+  const own = channels(color), light = luma(own), least = luma(channels(BODY_GLOW.color));
+  if (light < 4) return null;
+  const by = Math.min(PLAYER_GLOW_BRIGHTEST, Math.max(least, light)) / light;
+  const scaled = own.map(v => Math.min(255, v * by)), short = least - luma(scaled);
+  // A pure red or blue is dark even at full strength: some white makes up the rest.
+  const white = short > 0 ? short / (255 - luma(scaled)) : 0;
+  return "#" + scaled.map(v => Math.round(v + (255 - v) * white).toString(16).padStart(2, "0")).join("");
+}
+let player = null;
+const painters = new Set();
+/** The colour from the view that is shown now; anything else goes back to the plain glow. */
+export function setPlayerGlow(color) {
+  const next = playerGlowColor(color);
+  if (next === player) return;
+  player = next;
+  for (const paint of painters) paint();
+}
+/** `paint` runs when the player's colour changes. Returns how to stop that. */
+export function onPlayerGlow(paint) { painters.add(paint); return () => painters.delete(paint); }
+
+/** The glow colour for a theme or a finish id, as `#rrggbb`: the player's, if the game names one. */
 export function bodyGlowColor(theme = null) {
+  if (player) return player;
   const id = typeof theme === "string" ? theme : theme?.bodyId;
   const shift = BODY_GLOW_SHIFTS[id] || 0;
   return "#" + channels(BODY_GLOW.color).map(v => Math.max(0, Math.min(255, v + shift)).toString(16).padStart(2, "0")).join("");

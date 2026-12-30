@@ -1,4 +1,4 @@
-import {clickWhenReady,reach} from './support/studio-browser.mjs';
+import {clickWhenReady,reach,openLine} from './support/studio-browser.mjs';
 import './support/reserved-ports.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -82,13 +82,13 @@ test('every phone request has an on-screen answer, including the phone Pro route
  const p=await c.phone({name:'Mia',version:'1.11.0'});await page.waitForSelector('#join-dialog[open]');await clickWhenReady(page,'#join-let-in');await until(()=>p.seat().approved);
  p.event('desktop-mode',{enabled:true});await page.waitForSelector('.input-problem button');assert.match(await page.$eval('.control-grant',e=>e.textContent),/This lets Mia move the pointer and type on this Mac\./);await clickWhenReady(page,'.input-problem button');await until(()=>p.seat().systemAllowed);
  await c.api({action:'studio-select',playerId:p.id,mode:'keys',id:'arrows'});
- p.frame({type:'settings',settings:[{id:'finish',title:'Finish',value:'classic',options:[['classic','Classic'],['neon','Neon']]}]});p.frame({type:'status',pro:false,settingsKeys:['finish']});await pause(50);await clickWhenReady(page,'.shelf-chip[data-shelf=alive]');await clickWhenReady(page,'[data-finish="neon"]');
+ p.frame({type:'settings',settings:[{id:'finish',title:'Finish',value:'classic',options:[['classic','Classic'],['neon','Neon']]}]});p.frame({type:'status',pro:false,settingsKeys:['finish']});await pause(50);await clickWhenReady(page,'[data-finish="neon"]');
  await page.waitForSelector('.pro-offer:not([hidden]) button');assert.match(await page.$eval('.pro-offer',e=>e.textContent),/phone app/);await clickWhenReady(page,'.pro-offer button');await until(()=>p.frames.some(f=>f.type==='open-pro'));
 });
 
 test('joining preserves a profile text edit and a modal cannot record a game key',async t=>{
  const browser=await studioBrowser(t),c=await studioPage(t,browser,1280,900),page=c.page,p=await c.phone();await page.waitForSelector('[data-control="b0"]');
- await c.api({action:'ask-new-phones',enabled:true});await focusWhenReady(page,'[aria-label="Profile name"]');await page.keyboard.type(' edit');
+ await c.api({action:'ask-new-phones',enabled:true});await openLine(page,'[aria-label="Profile name"]');await focusWhenReady(page,'[aria-label="Profile name"]');await page.keyboard.type(' edit');
  const q=await c.phone({name:'Waiting phone'});await page.waitForSelector('.phone-card.waiting');assert.equal(await page.$eval('#join-dialog',e=>e.open),false);
  assert((await page.$eval('[aria-label="Profile name"]',e=>e.value)).includes(' edit'));
  // Leaving the name field lets the waiting phone's dialog open.

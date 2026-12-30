@@ -54,12 +54,15 @@ export const PART_HELP = Object.freeze({
 });
 const SIDES = ["left", "right"];
 const DIAMOND = ["face.south", "face.east", "face.west", "face.north"];
-/** Slot order, the gamepad button each slot takes when it is free, and the printed defaults. */
+/** The colour of a button that has none on a gamepad: the D-pad's dark rubber. */
+export const RUBBER = 4;
+/** Slot order, the gamepad button each slot takes when it is free, and the printed defaults: the
+ *  letters A, B, X and Y have the gamepad's colours, everything else is dark. */
 const BUTTON_PARTS = {
   "buttons-2": { natural: ["face.south", "face.east"] },
   "buttons-4": { natural: DIAMOND },
-  "buttons-6": { natural: ["face.south", "face.east", null, "face.west", "face.north", null], names: ["A", "B", "C", "X", "Y", "Z"], colors: [2, 1, 3, 3, 0, 1] },
-  "buttons-9": { natural: [...DIAMOND, null, null, null, null, null], names: ["1", "2", "3", "4", "5", "6", "7", "8", "9"], colors: [0, 1, 2, 1, 2, 3, 2, 3, 0] },
+  "buttons-6": { natural: ["face.south", "face.east", null, "face.west", "face.north", null], names: ["A", "B", "C", "X", "Y", "Z"], colors: [1, 2, RUBBER, 0, 3, RUBBER] },
+  "buttons-9": { natural: [...DIAMOND, null, null, null, null, null], names: ["1", "2", "3", "4", "5", "6", "7", "8", "9"], colors: Array(9).fill(RUBBER) },
 };
 /** What can go under a part: a stick or a D-pad under buttons, a D-pad under a stick, a stick under a D-pad. */
 export const under = first => BUTTON_PARTS[first] ? [...SECOND_IDS] : first === "stick" ? ["dpad"] : first === "dpad" ? ["stick"] : [];

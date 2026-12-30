@@ -91,8 +91,9 @@ export function mountLookPreview(host, options = {}) {
         const rect=(r,pad=0)=>avoid(roundRect(r.x-pad,r.y-pad,(r.w??r.width)+pad*2,(r.h??r.height)+pad*2,4));
         rect(l.bezel,2);for(const name of ["select","start","menu","center"]){const r=l[name];rect({x:r.center[0]-48,y:r.center[1]-25,w:96,h:65});}
         for(const [,x,y]of l.keys)rect({x:x-50,y:y-50,w:100,h:100});
-        if(mode==="wheel") { for(const r of [l.gas,l.brake,...l.meters])rect(r,16);for(const r of l.pedalLabels)rect({x:r.x-65,y:r.y-18,w:130,h:36}); }
-        else {rect(l.lever,46);rect({x:l.lever.x+l.lever.w,y:l.lever.y-20,w:130,h:l.lever.h+60});rect({x:l.fire.x-l.fire.r-20,y:l.fire.y-l.fire.r-20,w:l.fire.r*2+40,h:l.fire.r*2+40});rect({x:l.throttleLabel.x-95,y:l.throttleLabel.y-18,w:190,h:36});}
+        const round=(x,y,r)=>rect({x:x-r,y:y-r,w:r*2,h:r*2});for(const r of l.ends)rect(r,4);round(...l.cross.center,l.cross.r);
+        if(mode==="wheel") { for(const r of [l.gas,l.brake])rect(r,16);for(const r of l.pedalLabels)rect({x:r.x-65,y:r.y-18,w:130,h:36}); }
+        else {rect(l.well,16);rect({x:l.fire.x-l.fire.r-20,y:l.fire.y-l.fire.r-20,w:l.fire.r*2+40,h:l.fire.r*2+40});rect({x:l.throttleLabel.x-95,y:l.throttleLabel.y-18,w:190,h:36});}
         const body={width:l.W || l.width || 1000, height:l.H || l.height || 460, outline:p};
         paintFinish(c,body,theme,skin);bodyEffects(c,body,time);c.restore();
       };

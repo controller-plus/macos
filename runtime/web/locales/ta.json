@@ -199,7 +199,6 @@
   "Choose the apps “{0}” shows for": "“{0}” தோன்ற வேண்டிய செயலிகளைத் தேர்வுசெய்",
   "Choose the body, buttons, screen and effect separately. Mixes need Pro on this phone.": "உடற்பகுதி, பட்டன்கள், திரை, விளைவு ஆகியவற்றைத் தனித்தனியாகத் தேர்ந்தெடு. கலவைகளுக்கு இந்த ஃபோனில் Pro தேவை.",
   "Choose the colour of this deck button on your phone.": "ஃபோனில் இந்தப் பலகைப் பட்டனின் நிறத்தைத் தேர்ந்தெடு.",
-  "Choose the controller your game shows on screen. The phone’s buttons then carry the same letters or shapes: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are. Choose No controller when the game should get only keys and the mouse: this computer then shows it no gamepad, and a button with no key or mouse action does nothing.": "கேம் திரையில் காட்டும் கன்ட்ரோலரைத் தேர்ந்தெடு. ஃபோன் பட்டன்களிலும் அதே எழுத்துகள் அல்லது வடிவங்கள் தோன்றும். Xbox க்குக் கீழே A, PlayStation க்கு நான்கு வடிவங்கள், Nintendo க்குக் கீழே B இருக்கும். நீ அமைத்த விசைகள் மாறாது. கேம் விசைகளையும் மவுஸையும் மட்டுமே பயன்படுத்த வேண்டுமெனில் கன்ட்ரோலர் இல்லை என்பதைத் தேர்ந்தெடு. அப்போது கணினி கேமுக்கு கேம்பேடைக் காட்டாது. விசை அல்லது மவுஸ் செயல் அமைக்காத பட்டன் எதுவும் செய்யாது.",
   "Choose the deck page this button will show on your phone.": "இந்தப் பட்டன் ஃபோனில் காட்ட வேண்டிய பலகைப் பக்கத்தைத் தேர்ந்தெடு.",
   "Choose the four keys this stick presses, one for each direction. W A S D and the arrow keys are one click; or press your own key for each direction.": "இந்த ஸ்டிக் அழுத்தும் நான்கு விசைகளைத் தேர்ந்தெடு. ஒவ்வொரு திசைக்கும் ஒரு விசை. ஒரே கிளிக்கில் W A S D அல்லது அம்பு விசைகளைத் தேர்ந்தெடு அல்லது ஒவ்வொரு திசைக்கும் விருப்பமான விசையை அழுத்து.",
   "Choose the games for": "இதற்கான கேம்களைத் தேர்ந்தெடு",
@@ -1471,6 +1470,20 @@
   "“{0}” is full: {1} of {2} keys. Remove one, or add a page.": "“{0}” நிரம்பிவிட்டது: {2} விசைகளில் {1}. ஒரு விசையை அகற்றவும் அல்லது பக்கத்தைச் சேர்க்கவும்.",
   "“{0}” is now in front.": "“{0}” இப்போது முன்புலத்தில் உள்ளது.",
   "”. Sounds, pictures and apps stay on the computer that exported it: choose them again here.": "”. ஒலிகள், படங்கள், செயலிகள் ஆகியவை ஏற்றுமதி செய்த கணினியிலேயே இருக்கும். அவற்றை இங்கே மீண்டும் தேர்ந்தெடு.",
-  "← Move": "← நகர்த்து"
+  "← Move": "← நகர்த்து",
+  "Dark": "அடர் நிறம்",
+  "This deck has glass keys on Pro phones. This phone shows dark ones until it has Pro.": "Pro உள்ள ஃபோன்களில் இந்தப் பேனலில் கண்ணாடி விசைகள் இருக்கும். இந்த ஃபோனில் Pro கிடைக்கும் வரை அடர் நிற விசைகள் தெரியும்.",
+  "Dark keys are rubber with a coloured picture. Glass keys are lit from behind, like a studio deck. Glass needs Pro on that phone.": "அடர் நிற விசைகள் ரப்பரால் ஆனவை. அவற்றில் வண்ணப் படம் இருக்கும். ஸ்டுடியோ கட்டுப்பாட்டுப் பலகையைப் போலக் கண்ணாடி விசைகளுக்குப் பின்னால் விளக்கு இருக்கும். கண்ணாடி விசைகளுக்கு அந்த ஃபோனில் Pro தேவை.",
+  "In games this phone is": "கேம்களில் இந்த ஃபோனின் பங்கு",
+  "What every button does": "ஒவ்வொரு பட்டனின் வேலை",
+  "Use it for these games": "இந்த கேம்களுக்குப் பயன்படுத்து",
+  "Profile and buttons": "சுயவிவரமும் பட்டன்களும்",
+  "Sound and feel": "ஒலியும் உணர்வும்",
+  "Ready-made": "தயாரான ஸ்டைல்கள்",
+  "Build your own": "உன் கன்ட்ரோலரை நீயே உருவாக்கு",
+  "Add my Steam games": "என் Steam கேம்களைச் சேர்",
+  "Your own": "உன் விருப்பம்",
+  "Lock screen": "திரையைப் பூட்டு",
+  "Pick what your game shows on screen: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are.": "கேம் திரையில் காட்டுவதைத் தேர்ந்தெடு: Xbox என்றால் கீழே A, PlayStation என்றால் நான்கு வடிவங்கள், Nintendo என்றால் கீழே B. நீ ஒதுக்கிய விசைப்பலகை விசைகள் மாறாது."
  }
 }

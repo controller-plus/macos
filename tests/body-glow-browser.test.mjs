@@ -33,7 +33,6 @@ test('every preview shape has the contract\'s glow on the studio\'s dark backgro
       const bodies = ['wheel', 'flight'].includes(config.mode) ? hardware.hardwareModules(l) : paths, ignore = [];
       if (config.mode === 'wheel') {      // what stands outside the wheel's ring
         const {cx, cy, R, innerR, hubR, thick} = l, flat = cy + R * .8, part = build => { const p = new Path2D(); build(p); ignore.push(p); };
-        for (const i of [0, 1]) ignore.push(hardware.wheelPaddlePath(l, i));
         part(p => p.arc(cx, cy, hubR, 0, 7)); part(p => p.rect(cx - R, flat - thick, 2 * R, cy + R - flat + thick)); part(p => p.rect(cx - 8, cy - R - 1, 16, thick + 2));
         for (const [degrees, reach] of [[166, innerR + 14], [14, innerR + 14], [90, flat - thick - cy + 14]]) part(p => { const a = degrees * Math.PI / 180, d = [Math.cos(a), Math.sin(a)], n = [-d[1], d[0]]; [[0, 23], [reach, 17], [reach, -17], [0, -23]].forEach(([r, s], i) => p[i ? 'lineTo' : 'moveTo'](cx + d[0] * r + n[0] * s, cy + d[1] * r + n[1] * s)); p.closePath(); });
       }

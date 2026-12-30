@@ -199,7 +199,6 @@
   "Choose the apps “{0}” shows for": "选择使用哪些应用时显示“{0}”",
   "Choose the body, buttons, screen and effect separately. Mixes need Pro on this phone.": "分别选择外壳、按钮、屏幕和特效。自定义组合需要此手机开通 Pro。",
   "Choose the colour of this deck button on your phone.": "选择此面板按钮在手机上的颜色。",
-  "Choose the controller your game shows on screen. The phone’s buttons then carry the same letters or shapes: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are. Choose No controller when the game should get only keys and the mouse: this computer then shows it no gamepad, and a button with no key or mouse action does nothing.": "选择游戏画面中显示的控制器。手机按钮会显示相同的字母或图形：Xbox 的 A 在下方，PlayStation 使用四种图形，Nintendo 的 B 在下方。已设置的按键保持不变。如果只想让游戏接收键盘和鼠标输入，请选择“无控制器”。此时电脑不会向游戏提供手柄，未分配键盘或鼠标操作的按钮将不起作用。",
   "Choose the deck page this button will show on your phone.": "选择此按钮要在手机上显示的面板页面。",
   "Choose the four keys this stick presses, one for each direction. W A S D and the arrow keys are one click; or press your own key for each direction.": "选择此摇杆触发的四个按键，每个方向一个。可以一键选择 W A S D 或方向键，也可以为每个方向按下自选按键。",
   "Choose the games for": "选择适用的游戏：",
@@ -1471,6 +1470,20 @@
   "“{0}” is full: {1} of {2} keys. Remove one, or add a page.": "“{0}”已满，已使用 {1}/{2} 个按键。请移除一个按键或添加页面。",
   "“{0}” is now in front.": "“{0}”现在正在前台运行。",
   "”. Sounds, pictures and apps stay on the computer that exported it: choose them again here.": "”。声音、图片和应用仍保留在导出面板的电脑上，请在此重新选择。",
-  "← Move": "← 移动"
+  "← Move": "← 移动",
+  "Dark": "深色",
+  "This deck has glass keys on Pro phones. This phone shows dark ones until it has Pro.": "在已开通 Pro 的手机上，此面板使用玻璃按键。这部手机在开通 Pro 前会显示深色按键。",
+  "Dark keys are rubber with a coloured picture. Glass keys are lit from behind, like a studio deck. Glass needs Pro on that phone.": "深色按键由橡胶制成，带有彩色图案。玻璃按键带有背光，就像录音室调音台上的按键。使用玻璃按键需要在对应的手机上开通 Pro。",
+  "In games this phone is": "在游戏中，这部手机用作",
+  "What every button does": "每个按钮的功能",
+  "Use it for these games": "用于以下游戏",
+  "Profile and buttons": "配置文件和按钮",
+  "Sound and feel": "声音和触感",
+  "Ready-made": "预设外观",
+  "Build your own": "自己组装控制器",
+  "Add my Steam games": "添加我的 Steam 游戏",
+  "Your own": "自定义",
+  "Lock screen": "锁定屏幕",
+  "Pick what your game shows on screen: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are.": "选择与游戏画面一致的按钮标记：Xbox 的 A 在下方，PlayStation 使用四种图形，Nintendo 的 B 在下方。已分配的键盘按键保持不变。"
  }
 }

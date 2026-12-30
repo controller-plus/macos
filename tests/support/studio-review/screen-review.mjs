@@ -1,4 +1,5 @@
 import {labelAudit} from '../label-audit.mjs';
+import {openLine} from '../studio-browser.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -56,8 +57,13 @@ export async function walk(page,browser,c,goto){
  await call({action:'ask-new-phones',enabled:false});const q=await c.phone({name:'Second phone',features:['surface-quick','surface-keyboard-live'],version:'1.11.0'});q.frame({type:'status',pro:true});
  const profile=async()=>{const s=await status(),id=s.room.players.find(x=>x.id===p.id).studioProfileId;return s.studio.profiles.find(x=>x.id===id);};
  // The one page: keys are a profile of the Controller ("gamepad"); a target is scrolled to before it is clicked.
- const reach=async s=>{await page.waitForSelector(s);await page.$eval(s,e=>e.scrollIntoView({block:'center'}));await page.click(s);};
- async function mode(m,id){const kind=m==='keys'?'gamepad':m;await page.click('[data-phone="'+p.id+'"]');await reach('.mode-tile[data-mode="'+kind+'"]');await page.waitForFunction(m=>document.querySelector('#stage-phone').dataset.mode===m,{},kind);if(id){await reach('[data-profile="'+id+'"]');await page.waitForFunction(id=>document.querySelector('.cartridge.in [data-profile]')?.dataset.profile===id,{},id);}await pause(130);}
+ const reach=async s=>{await openLine(page,s);await page.$eval(s,e=>e.scrollIntoView({block:'center'}));await page.click(s);};
+ async function mode(m,id){const kind=m==='keys'?'gamepad':m;await page.click('[data-phone="'+p.id+'"]');await reach('.mode-tile[data-mode="'+kind+'"]');await page.waitForFunction(m=>document.querySelector('#stage-phone').dataset.mode===m,{},kind);if(id){
+  // A button's page stands in the panel until Done: the profile is behind it.
+  if(await page.evaluate(()=>!!document.querySelector('.panel.editing')))await page.click('.panel .editor-done');
+  // The list holds the profiles of the chosen kind: Gamepad, or Keys and mouse.
+  if(kind==='gamepad'){const input=id==='gamepad'?'pad':'keys';if(!await page.$('.input-key.on[data-input='+input+']')){await reach('[data-input='+input+']');await page.waitForSelector('.input-key.on[data-input='+input+']');await page.waitForSelector('[data-profile="'+id+'"]');}}
+  await reach('[data-profile="'+id+'"]');await page.waitForFunction(id=>document.querySelector('.cartridge.in [data-profile]')?.dataset.profile===id,{},id);}await pause(130);}
  for(const [width,height]of sizes){
   await page.setViewport({width,height});
   await check(width+' gamepad edit',async()=>{await mode('gamepad','gamepad');await shot('gamepad');await page.click('[data-control="b0"]');await reach('.pad-picker .pad-target[data-pad="3"]');await until(async()=>(await profile()).buttons[0]?.button===3);await shot('gamepad-edited');});
@@ -67,7 +73,7 @@ export async function walk(page,browser,c,goto){
   await check(width+' deck add and edit',async()=>{await mode('deck','home');await shot('deck');p.frame({type:'status',pro:true});await pause(80);await shot('deck-add');await page.click('.deck-tile[data-entry="record"]');await page.keyboard.down('Meta');await page.keyboard.press('KeyY');await page.keyboard.up('Meta');await until(async()=>(await profile()).pages?.some(p=>p.keys.some(k=>k.label==='⌘Y')));await shot('deck-edited');});
   await check(width+' Look preview preserves two phones’ held keys',async()=>{
    await mode('keys','arrows');await call({action:'studio-select',playerId:q.id,mode:'gamepad',id:'arrows'});p.frame({type:'status',pro:false});await pause(60);p.input([0]);q.input([0]);await until(()=>c.wire.some(f=>f.key==='Space'&&f.down));const mark=c.wire.length;
-   await reach('.shelf-chip[data-shelf=alive]');await reach('[data-finish="neon"]');await shot('look-preview');await page.waitForFunction(()=>document.querySelector('[data-finish="classic"]')?.getAttribute('aria-checked')==='true',{timeout:6000});
+   await reach('[data-finish="neon"]');await shot('look-preview');await page.waitForFunction(()=>document.querySelector('[data-finish="classic"]')?.getAttribute('aria-checked')==='true',{timeout:6000});
    assert(!c.wire.slice(mark).some(f=>f.action==='release'||f.key==='Space'&&!f.down));p.input([]);await pause(20);assert(!c.wire.slice(mark).some(f=>f.key==='Space'&&!f.down));q.input([]);await until(()=>c.wire.slice(mark).some(f=>f.key==='Space'&&!f.down));
   });
   await check(width+' permission guide',async()=>{await mode('keys','arrows');c.app.helperMessage({type:'system-permission',enabled:false});await page.waitForSelector('.permission-card');await shot('permission');await page.click('.permission-actions button');await page.waitForSelector('.stale-permission');await shot('permission-repair');c.app.helperMessage({type:'system-permission',enabled:true});await page.waitForFunction(()=>!document.querySelector('.permission-card'));});

@@ -1,4 +1,4 @@
-import { spanish, pairingText, pairingLabel, attemptText } from "./pairing-language.mjs";
+import { spanish, pairingText, pairingLabel, attemptText, noCodeText } from "./pairing-language.mjs";
 import { createLookStore, mixTheme, mixRows, finishOf, settingAllows, LOOK_HELP, PARTS, SWATCHES } from "./look-mix.mjs";
 import {FINISH_SHELVES,FINISHES,finishName} from "./finish-catalogue.mjs";
 import { surfaceSteps } from "./surface-transition.mjs";
@@ -18,12 +18,14 @@ import { parseJoinURL, SDK_VERSION } from "../src/protocol.mjs";
 import { RELAY_SOCKET_PATH, sharedRelayDirectory } from "../src/relays.mjs";
 import { SHAPE_LABELS, shapeLabels, labelSet, spokenLabel } from "./face-shapes.mjs";
 import { privateSurface, PRIVATE_VIEW_KINDS } from "./private-views.mjs";
-import { dashTargets } from "./surface-layout.mjs";
+import { dashTargets, endTargets } from "./surface-layout.mjs";
+import { dpadTargets } from "./gamepad-layout.mjs";
 import { createSurface, padTilt, usableGravity, gravityFromOrientation } from "./surfaces.mjs";
 import { gamepadInstruments } from "./surface-layout.mjs";
 import { createSurfaceView, testViewportPoint, testViewportRect } from "./surface.mjs";
 import { isSurfaceRelease } from "./trackpad-gesture.mjs";
 import { createGamepad, pressKind } from "./gamepad.mjs";
+import { setPlayerGlow } from "./body-glow.mjs";
 import { createLookTilt } from "./look-tilt.mjs";
 import { normalizeParts, partsOfLayout, namedLayout, nearestLayout, partRows, sideChoice, withSide, under, FIRST_IDS, PART_HELP, PART_SHORT, SHOULDER_SHORT } from "./gamepad-parts.mjs";
 import { createPressFeedback } from "./press-feedback.mjs";
@@ -95,7 +97,9 @@ function warnGameFeedback(channels, view = latestView) {
     && !warnedFeedback.has(`${session?.room}/${game}/${channel}`));
   if (!missing.length) return;
   for (const channel of missing) warnedFeedback.add(`${session?.room}/${game}/${channel}`);
-  feedbackWarningText = missing.map(channel => channel === "rumble" ? "RUMBLE IS OFF\nMENU > GAME RUMBLE" : "SOUND IS OFF\nMENU > GAME SOUNDS").join("\n");
+  // The way to both switches, by the name of the list they stand in.
+  const way = "MENU > " + pairingLabel(MENU_LISTS.find(list => list.sections.includes("FEEL")).title).toUpperCase();
+  feedbackWarningText = [...missing.map(channel => channel === "rumble" ? "RUMBLE IS OFF" : "SOUND IS OFF"), way].join("\n");
   statusUI.setMessage(feedbackWarningText, 3500);
 }
 // The player's button sound and haptics, on every press, anywhere on the page.
@@ -155,6 +159,7 @@ function controllerStatus() {
   return { ...padStatus, onNoticePage: page => statusUI.noticePage(page), hostMissing: hostPresent === false || !!terminalCode, ended: terminalCode,
     ...(hostPresent === false ? { route: "WAITING FOR GAME", connected: false, link: "lost", quality: 0 } : {}) };
 }
+let gamePlays = false;
 function updatePadStatus(values = {}) {
   Object.assign(padStatus, values);
   const status = controllerStatus();
@@ -165,6 +170,8 @@ function updatePadStatus(values = {}) {
   // is merely absent, the screen is blocked and comes back as it was when the game returns (the
   // relay does not resend an identical view, so waiting for one would leave the keys dead).
   if (!session?.ready || terminalCode || !navigator.onLine) surfaceNeedsView = true;
+  // A gas that stays never outlives this: at zero when the game or the link goes, and when it comes.
+  if (gamePlays !== surfaceCanPlay()) { gamePlays = !gamePlays; surface?.dropGas(); }
   surfaceSteps([()=>drawn?.setConnection(surfaceStatus(), surfaceNeedsView || !surfaceCanPlay(), testConnectionPaused)]);
 }
 function surfaceCanPlay() { return !!session?.ready && navigator.onLine && !terminalCode && hostPresent !== false && !waitingForController; }
@@ -260,6 +267,11 @@ const faceLabelsOf = (view) => view?.faceLabels && FACES.every((f) => typeof vie
 // shapes shown, the letters a computer sends (A B X Y) are drawn as their shapes.
 const activeLabels = () => labelSet($("label-select").value, latestView?.labels);
 function labels(){const set=activeLabels(),given=faceLabelsOf(latestView);if(given)return set==="playstation"?shapeLabels(given):given;return set==="playstation"?SHAPE_LABELS:set==="standard"?STANDARD_LABELS:CLASSIC_LABELS;}
+// Flight uses a dedicated action key until the game names the four buttons.
+function surfaceLabels() {
+  const map = labels();
+  return controlMode === "flight" && !faceLabelsOf(latestView) ? {...map, "face.south": "FIRE"} : map;
+}
 // The player's own parts, kept when Layout is "parts".
 let ownParts = (() => { try { return normalizeParts(JSON.parse(storeRead("localStorage", "controller-parts") || "null")); } catch { return null; } })();
 if (layoutStyle === "parts" && !ownParts) layoutStyle = "auto";
@@ -371,7 +383,9 @@ function entryStatus(value) {
   $("entry-code").textContent = value?.code || "";
   $("entry-code").hidden = !value?.code;
   $("join-message").textContent = value?.text || pairingText("ON YOUR GAME OR COMPUTER", "DEL JUEGO O LA COMPUTADORA");
-  $("camera-note").textContent = value?.action || "";
+  const noCode = prompt && !scanningInGame ? noCodeText(location.hostname) : "";
+  $("camera-note").textContent = value?.action || noCode;
+  $("entry").classList.toggle("no-code", !!noCode);
   if (!keepEntryScroll) entryScroll.reset();
   showScanBack();
 }
@@ -449,12 +463,12 @@ function readFeel() {
   return { relative:option("relative",[0,1],0), tick:option("tick",[0,1],0), analog:option("analog",[0,1],0),
     half:option("half",[30,45,67.5,90],45), zone:option("zone",[0,.02,.05,.08],.02),
     invert:option("invert",[0,1],0), flightRange:option("flightRange",[60,40,25],40),
-    smoothing:option("smoothing",[0,1,2,3],0), trigger:option("trigger",[0,1],0) };
+    smoothing:option("smoothing",[0,1,2,3],0), trigger:option("trigger",[0,1],0), gasStays:option("gasStays",[0,1],1) };
 }
 const feel = readFeel();
 function surfaceInput({ axes, buttons }, timing) {
   if ($("options").open || !$("entry").hidden || document.hidden) return;
-  // Wheel and flight keys click and tap like the pad's (pedals and paddles count as shoulders).
+  // Wheel and flight keys click and tap like the pad's (pedals count as shoulders).
   const on = (v, i) => i !== 6 && i !== 7 && v > .5;
   const fresh = buttons.flatMap((v, i) => on(v, i) && !on(surfaceButtons[i] || 0, i) ? [pressKind(i)] : []);
   surfaceButtons = [...buttons];
@@ -467,7 +481,7 @@ function surfaceInput({ axes, buttons }, timing) {
 function showSurface() {
   $("surface").hidden = false;
   if (!surface) {
-    surface = createSurface({ canvas: $("surface"), feel, onPress: kind => pressFeedback.press(kind), onTick: kind => pressFeedback.tap(kind), mode: controlMode, theme:mixTheme(looks.look), animation, labels, onChange: surfaceInput, onMotion: hardwareMotionChanged, onMotionChoice, onDraw: viewDrawn, onMenu: () => { pressFeedback.press("small"); $("settings-button").click(); }, onDisconnect: () => { pressFeedback.press("small"); leaveRoom(); }, insets: safeAreaReader() });
+    surface = createSurface({ canvas: $("surface"), feel, onPress: kind => pressFeedback.press(kind), onTick: kind => pressFeedback.tap(kind), mode: controlMode, theme:mixTheme(looks.look), animation, labels: surfaceLabels, onChange: surfaceInput, onMotion: hardwareMotionChanged, onMotionChoice, onDraw: viewDrawn, onMenu: () => { pressFeedback.press("small"); $("settings-button").click(); }, onDisconnect: () => { pressFeedback.press("small"); leaveRoom(); }, insets: safeAreaReader() });
     // A wheel or flight surface made while the page is already turned (portrait) starts turned too:
     // applyTurn only reaches renderers when the angle changes (playtest QA2-02).
     surface.setTurn(turn);
@@ -518,7 +532,7 @@ function setControlMode(mode, { game = false } = {}) {
   reportMotionState();
   reportControlMode();
   // Remote settings use a different set of parts. Rebuild an open console in both directions.
-  if ($("options").open && wasRemote !== (controlMode === "remote")) openConsole();
+  if ($("options").open && wasRemote !== (controlMode === "remote")) openConsole("Mode");
 }
 function showGamepad() {
   hideDrawn();
@@ -601,14 +615,16 @@ function testControls() {
     for (const [id, field, label] of [["options", "menu", "Menu"], ["menu.select", "select", hostPresent === false || terminalCode ? "Disconnect" : "Select"], ["menu.start", "start", "Start"], ["calibrate", "center", l.center.label]]) add(id, field === "menu" ? "menu" : "button", label, dashTargets(l)[field]);
     for (const [id, x, y, r] of l.keys) add(id, "button", spokenLabel(labels()[id]) || id, circle(x, y, r));
     if (!surface.state.tilt && typeof globalThis.DeviceMotionEvent !== "undefined") add("tilt", "tilt", "Tap for tilt", { x: l.cx - 76, y: l.cy + l.R * .6 - 16, w: 152, h: 32 });
+    for (const end of endTargets(l)) add(end.id, "button", end.id === "shoulder.left" ? "L" : "R", end);
+    for (const {id, center: [x,y], width, height} of dpadTargets({ dpad: l.cross.center, arm: l.cross.arm, screen: l })) add(id, "button", id.replace("dpad.", "D-pad "), { x: x - width / 2, y: y - height / 2, w: width, h: height });
     if (controlMode === "wheel") {
-      for (const {id, center: [x,y], r} of surface.paddles) add(id, "button", id === "shoulder.left" ? "Gear down" : "Gear up", circle(x, y, r));
       add("trigger.left", "pedal", "Brake", l.brake, track("trigger.left"));
       add("trigger.right", "pedal", "Gas", l.gas, track("trigger.right"));
       add("wheel", "wheel", "Wheel", circle(l.cx, l.cy, l.R), { arc: { center: point([l.cx, l.cy]), start: vector([0, -l.R * .8]), right: vector([l.R * .8, 0]) } });
     } else {
-      add("face.south", "button", spokenLabel(labels()["face.south"]) || "Fire", circle(l.fire.x, l.fire.y, l.fire.r));
-      add("throttle", "lever", "Throttle", {x:l.lever.x-45,y:l.lever.y-24,w:l.lever.w+90,h:l.lever.h+48}, track("throttle"));
+      add("face.south", "button", faceLabelsOf(latestView) ? spokenLabel(surfaceLabels()["face.south"]) : "Fire", circle(l.fire.x, l.fire.y, l.fire.r));
+      add("throttle", "lever", "Throttle", l.lever, track("throttle"));
+      add("trigger.left", "pedal", "Brake", { ...l.lever, y: l.lever.y + l.lever.h, h: l.brakeRoom }, track("trigger.left"));
       add("stick.left", "stick", "Flight stick", circle(l.cx, l.cy, l.R), { drag: { x: vector([l.R * .6, 0]), y: vector([0, l.R * .6]) } });
     }
     return out;
@@ -641,9 +657,9 @@ if (TEST_HOOK) window.controllerPlusTest = Object.freeze({
     testConnectionPaused = false;
   },
   settings(){return settingRows();},
-  // The rows of the phone's own settings menu, and one of them changed as its left and right keys would.
-  menuRows(){return consoleSettings().map(row=>({title:row.title,value:row.value??null}));},
-  async menuChange(title,direction=1){const row=consoleSettings().find(row=>row.title===title);if(!row?.change)throw new RangeError("No such menu row");row.change(direction);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));},
+  // The rows of the phone's own menu, the first page's and then each list's, and one of them changed as its left and right keys would.
+  menuRows(){return [null,...MENU_LISTS].flatMap(list=>consoleSettings(list).map(row=>({title:row.title,value:row.value??null,list:list?.title??null})));},
+  async menuChange(title,direction=1){const row=[null,...MENU_LISTS].flatMap(list=>consoleSettings(list)).find(row=>row.title===title);if(!row?.change)throw new RangeError("No such menu row");row.change(direction);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));},
   async setSetting(id, value) {
     if(id.startsWith("part-") || Object.values(feelIds).includes(id)){const r=settingRows().find(r=>r.id===id);if(!r?.options.some(o=>o[0]===value))throw new RangeError("Invalid controller setting");applySettings({[id]:value});await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));return;}
     if(id.startsWith("look-")){const r=settingRows().find(r=>r.id===id);if(!settingAllows(r,value))throw new RangeError("Invalid look setting");applySettings({[id]:value});await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));return;}
@@ -837,6 +853,7 @@ function renderViewContent(view, requestId = view.id) {
   if (latestView?.kind !== view.kind || latestView?.phase !== view.phase)
     neutralize();
   latestView = view;
+  setPlayerGlow(view.playerColor);
   if (!["gamepad","remote"].includes(view.kind)) hideRemote();
   if (view.kind === "remote" && !storeRead("localStorage","controller-mode") && controlMode !== "remote") {
     controlMode="remote";$("mode-select").value="remote";$("mode-button").textContent="Remote";
@@ -881,7 +898,7 @@ function renderViewContent(view, requestId = view.id) {
     const modes = Array.isArray(view.modes) ? view.modes.filter((m) => ["gamepad", "wheel", "flight", "remote"].includes(m)) : [];
     if (modes.length) {
       const modesKey = (view.title || "") + "|" + modes.join(",");
-      if (modesKey !== gameModesKey) { gameModesKey = modesKey; gameModesTitle = view.title || ""; shownHint = null; if (controlMode !== modes[0]) setControlMode(modes[0], { game: true }); }
+      if (modesKey !== gameModesKey) { gameModesKey = modesKey; gameModesTitle = view.title || ""; shownHint = null; if (controlMode !== modes[0]) setControlMode(modes[0], { game: true }); else surface?.dropGas(); }
       else if (!modes.includes(controlMode)) setControlMode(modes[0], { game: true });
     } else if (gameModesKey && (view.title || "") !== gameModesTitle) endGameMode();
     reportControlMode();
@@ -1012,6 +1029,10 @@ async function join(value, pairingMethod = "link", resumeRetried = false) {
     });
     session.network = networkType();
     const currentSession=session;attemptSession=currentSession;
+    // A relay that is being updated is away for a few seconds. The first connection waits for it, as the phone
+    // apps do: a try without an answer is repeated for 15 seconds. A refusal is final at once.
+    let waitingForRelay=joinOrigin.relay;
+    const giveUpAt=performance.now()+15000;
     // Usage counts: the join (and whether a scanned QR brought the phone here), then 2 minutes of
     // play every 2 minutes while this controller is connected.
     let playTimer = null;
@@ -1058,6 +1079,7 @@ async function join(value, pairingMethod = "link", resumeRetried = false) {
         else if (info.state === "moved") {terminalCode="J6";statusUI.show("J6");}
         else if (info.state === "connected" && waitingForController) showWaitingStatus();
         else if (info.state === "connected") statusUI.show(null);
+        else if (info.state === "disconnected" && waitingForRelay) statusUI.show("N6",attemptText(attempt, "Waiting before trying again", routeLabel));
         else if (info.state === "disconnected" && !currentSession.closed) statusUI.show("N2");
         else if (info.state === "connecting") statusUI.show("N6",attemptText(attempt, connectionStep, routeLabel));
       }
@@ -1178,7 +1200,15 @@ async function join(value, pairingMethod = "link", resumeRetried = false) {
         if (TEST_HOOK) testError = $("join-message").textContent;
       }
     });
-    await currentSession.connect();
+    for (let tries = 0; ; tries++) {
+      try { await currentSession.connect(); waitingForRelay=false; break; } catch (error) {
+        const pause = Math.min(5000, 400 * 1.5 ** tries) * (0.5 + Math.random() / 2);
+        waitingForRelay = waitingForRelay && !error.code && !currentSession.finalError && performance.now() + pause < giveUpAt;
+        if (!waitingForRelay || session !== currentSession) throw error;
+        await new Promise(resolve => setTimeout(resolve, pause));
+        if (session !== currentSession) return;
+      }
+    }
     if(session!==currentSession)return;
     // The invitation leaves the address bar (no sharing it by accident) but stays in this tab, so
     // a reload (browsers reload background tabs) brings the phone back to its seat.
@@ -1423,8 +1453,8 @@ $("entry-back").addEventListener("click", () => {
 });
 // MENU and DISCONNECT change the screen as the finger lifts. The rest of that tap presses nothing on the new one.
 const screenChanges = dropLateClicks(document);
-// MENU opens the list on its first row; BACK from a row's own screen (Enter code) reopens it there.
-function openMenu(at = "") {
+// MENU opens the first page; BACK from a row's own screen (Enter code) reopens it on that row.
+function openMenu(at) {
   screenChanges();
   surface?.setPaused(true);
   remote?.setPaused(true);
@@ -1462,12 +1492,12 @@ for(const [id,key] of [["remote-hand","hand"],["remote-buttons","buttons"],["rem
   neutralize();remote?.refresh();
   if(key === 'hand') reportControlMode();
 });
-const feelIds = {relative:"stick-origin",tick:"stick-tick",analog:"trigger-drag",half:"wheel-turn",zone:"dead-zone",flightRange:"sensitivity",trigger:"flight-trigger",invert:"pitch",smoothing:"smoothing"};
+const feelIds = {gasStays:"gas",relative:"stick-origin",tick:"stick-tick",analog:"trigger-drag",half:"wheel-turn",zone:"dead-zone",flightRange:"sensitivity",trigger:"flight-trigger",invert:"pitch",smoothing:"smoothing"};
 function feelRows(update) {
   const rows=[];
   const setting=(key,title,values,labels,help)=>{
     const id=feelIds[key];
-    const code=v=>key==="relative" ? (v?"relative":"fixed") : key==="invert" ? (v?"inverted":"normal") :
+    const code=v=>key==="relative" ? (v?"relative":"fixed") : key==="invert" ? (v?"inverted":"normal") : key==="gasStays" ? (v?"stays":"springs") :
       values.length===2 ? (v?"on":"off") : String(key==="half"?v*2:v);
     const row={id,title,help,value:code(feel[key]),options:values.map((v,i)=>[code(v),labels[i]])};
     rows.push(row);
@@ -1484,6 +1514,7 @@ function feelRows(update) {
     setting("tick","Center tick",[0,1],["Off","On"],"Feel a tap when you move a stick back to center.");
     setting("analog","Trigger drag",[0,1],["Off","On"],"Hold L2 or R2 and slide down to ease off.");
   }
+  if(controlMode==="wheel")setting("gasStays","Gas pedal",[1,0],["Stays","Returns"],"Stays: it holds where you leave it, so your right thumb is free. Returns: it goes back to zero when you let go, and the buttons move to your left thumb.");
   if(controlMode==="wheel" || controlMode==="gamepad" && tilt){
     setting("half","Wheel turn",[30,45,67.5,90],["60°","90°","135°","180°"],"Total travel from full left to full right.");
     setting("zone","Dead zone",[0,.02,.05,.08],["Off","2%","5%","8%"],"Ignore tiny turns near straight ahead.");
@@ -1615,7 +1646,7 @@ function leaveRoom() {
   statusUI.setMessage(null);statusUI.show(null,"","host");
   updatePadStatus({ route: "NOT CONNECTED", connected: false, hint: "", link: "off", quality: 0 });
   setConnection("Not connected");
-  terminalCode=null;statusUI.show(null);statusUI.setNotice(null);hideRemote();gameName="Not connected";playerNumber=null;
+  terminalCode=null;statusUI.show(null);statusUI.setNotice(null);hideRemote();gameName="Not connected";playerNumber=null;setPlayerGlow(null);
   hideSurface();hideDrawn();
   $("pad").hidden = true;$("private-view").hidden = true;
   document.documentElement.classList.remove("playing-pad");
@@ -2027,65 +2058,73 @@ const consoleBox = node("div", "pad console-pad");
 consoleBox.id = "console-pad";
 $("options").append(consoleBox);
 const settingHelp = { ...LOOK_HELP, ...PART_HELP, mode: "Gamepad, wheel, flight or one-hand Remote.", hand:"The hand holding your Remote. Controls mirror for the left hand.", buttons:"One or two buttons under your thumb in Remote.", stick:"Add a stick under your thumb in Remote.", layout: "Auto follows the game. Any other choice is yours.", finish: "Choose a complete finish, or one of your saved looks.", effects: "Optional skin animation.", triggers: "L2 and R2 inside the shell or above the shoulders.", labels: "Letters with A or B at the bottom, or PlayStation shapes.", "button-sound": "A short click every time you press a key.", "button-haptics": "A short vibration you feel on every press.", "game-rumble": "Vibration the game sends.", "game-sounds": "Sounds the game sends." };
-// Build and group the menu with stable keys, then translate its own labels. Values can be player names.
-function consoleSettings() {
-  const rows = consoleRows();
-  return !spanish ? rows : rows.map(row => ({ ...row, title: pairingLabel(row.title), section: pairingLabel(row.section), help: pairingLabel(row.help) }));
+// The menu's first page has what people open it for: the ways in and out, then the controller's shape.
+// Everything else sits in four short lists, one press away, so no list is longer than a dozen rows or so
+// (29 Dec 2026). A list's title and help are its row's on the first page.
+const MENU_LISTS = [
+  { title: "Controls", sections: ["PLAY"], help: "Choose your buttons and sticks, their letters and how tilting works." },
+  { title: "Look", sections: ["LOOK"], help: "The body, buttons, screen and effects of your controller." },
+  { title: "Sound and vibration", sections: ["FEEL"], help: "What you hear and feel when you press a button." },
+  { title: "Help and more", sections: ["CONNECTION", "ABOUT"], help: "Your name, the guide, how to contact us, connection details and privacy." },
+];
+let menuList = null;   // the open list, null on the first page
+/** The rows on the glass, in this page's own words where they are translated. Values can be players' names.
+ *  The bar on top names the list, so its rows need no headings. */
+function consoleSettings(list = menuList) {
+  const all = consoleRows(), of = section => all.filter(row => row.section === section);
+  const rows = list ? list.sections.flatMap(of) : [...of(""), ...MENU_LISTS.map(next => ({ title: next.title, help: next.help,
+    value: next.title === "Look" ? of("LOOK")[0].value : undefined, activate: () => showMenuPage(next) }))];
+  return rows.map(row => ({ ...row, section: "", title: pairingLabel(row.title), help: pairingLabel(row.help) }));
 }
+/** Every row of the menu: the first page's have no section, the others say which list they stand in. */
 function consoleRows() {
-  const rows = [{ title: "Scan QR code", help: "Scan the QR code on your game or computer.", activate: () => $("scan-button").click() }];
-  rows.push({title:"Your name",value:$("player-name").value,help:"The name the game sees.",activate:editName});
-  rows.push({title:"Connection details",help:"Recent connection steps and status codes.",activate:()=>statusUI.open()});
-  rows.push({title:"Contact & desktop app",help:"Computer setup, downloads and support.",activate:()=>statusUI.open("help")});
-  rows.push({title:"Settings guide",help:"Read what each setting does.",activate:()=>statusUI.open("settings")});
+  const rows = [], add = (section, title, help, more) => rows.push({ section, title, help, ...more });
+  const press = id => () => $(id).click();
+  if (!$("leave-room").hidden) add("", gameName === "Not connected" ? pairingText("Disconnect from game", "Desconectarse del juego") : pairingText("Disconnect from ", "Desconectarse de ") + gameName,
+    "Leave this game and go back to scanning.", { activate: press("leave-room") });
+  add("", "Scan QR code", "Scan the QR code on your game or computer.", { activate: press("scan-button") });
+  // Something to do with the computer, so it stands with the ways in and out. A game has no use for it.
+  if (!$("desktop-button").hidden) add("", "Mouse & keyboard", "Control your computer.", { activate: press("desktop-button") });
+  // Before any game, the two ways in come first, as in the apps.
+  if (!session) add("", "Enter code", "Type the six characters under the QR code.", { activate: () => { $("options").close(); $("entry").hidden = false; enterCode(); codeFromMenu = true; } });
   for (const row of settingRows()) {
-    if((["layout","triggers"].includes(row.id)||row.id.startsWith("part-"))&&controlMode!=="gamepad")continue;
-    if(row.id==="triggers"&&effectiveParts().shoulders!=="lr-triggers")continue;
-    if(["hand","buttons","stick"].includes(row.id)&&controlMode!=="remote")continue;
-    if(controlMode==="remote"&&["layout","triggers","labels"].includes(row.id))continue;
+    const {id}=row,section=id==="mode"?"":id==="finish"||id==="effects"||id.startsWith("look-")?"LOOK":/sound|haptic|rumble/.test(id)?"FEEL":"PLAY";
+    if((["layout","triggers"].includes(id)||id.startsWith("part-"))&&controlMode!=="gamepad")continue;
+    if(id==="triggers"&&effectiveParts().shoulders!=="lr-triggers")continue;
+    if(["hand","buttons","stick"].includes(id)&&controlMode!=="remote")continue;
+    if(controlMode==="remote"&&["layout","triggers","labels"].includes(id))continue;
+    // Tilt on a gamepad shares Wheel's dead zone. It is set there: this list already has thirteen rows.
+    if(id==="dead-zone"&&controlMode==="gamepad")continue;
     // A side is chosen as its first part and the one under it: two rows here for the report's one
     // (where "Nine buttons over stick" is a part of its own). The second is there when something fits under.
-    const sideRow=row.id.match(/^part-(left|right)$/);
+    const sideRow=id.match(/^part-(left|right)$/);
     if(sideRow){
       const side=sideRow[1],choice=sideChoice(effectiveParts(),side);
-      const pick=(title,help,ids,value,next)=>{if(ids.length>1)rows.push({title,value:PART_SHORT[value],help,change:direction=>{
-        const parts=next(ids[(ids.indexOf(value)+direction+ids.length)%ids.length]);if(parts)applySettings({[row.id]:parts[side]});}});};
-      pick(row.title,settingHelp[row.id],FIRST_IDS,choice.first,first=>withSide(effectiveParts(),side,first,choice.second));
-      pick(side==="left"?"Left second part":"Right second part",settingHelp[row.id+"-2"],["none",...under(choice.first)],choice.second,second=>withSide(effectiveParts(),side,choice.first,second));
+      const pick=(title,help,ids,value,next)=>{if(ids.length>1)add(section,title,help,{value:PART_SHORT[value],change:direction=>{
+        const parts=next(ids[(ids.indexOf(value)+direction+ids.length)%ids.length]);if(parts)applySettings({[id]:parts[side]});}});};
+      pick(row.title,settingHelp[id],FIRST_IDS,choice.first,first=>withSide(effectiveParts(),side,first,choice.second));
+      pick(side==="left"?"Left second part":"Right second part",settingHelp[id+"-2"],["none",...under(choice.first)],choice.second,second=>withSide(effectiveParts(),side,choice.first,second));
       continue;
     }
     // The LCD has short names for parts, and says "Your own" for a combination that has no name.
-    const shown=row.id.startsWith("part-")?PART_SHORT[row.value]||SHOULDER_SHORT[row.value]:row.id==="layout"&&layoutStyle==="parts"?"Your own":null;
-    if(row.id === "button-haptics" && !pressFeedback.canVibrate)continue;
-    if(row.id==='look-surprise'||row.id==='look-save'){rows.push({title:row.title,help:row.help,activate:()=>applySettings({[row.id]:row.value})});continue;}
-    rows.push({ title: row.id === "effects" ? row.title + " ★" : row.title, value: shown || row.options.find(o=>o[0]===row.value)?.[1] || row.value, help: settingHelp[row.id] || row.help, change: direction => {
-      const options=row.options.filter(([v])=>v!=="mix");if(row.custom)options.push(["own",row.custom==="color"?"Own colour":"Own colours"]);const i=row.id==="layout"&&layoutStyle==="parts"?-1:options.findIndex(o=>o[0]===row.value),next=options[i<0?(direction<0?options.length-1:0):(i+direction+options.length)%options.length];if(next[0]==="own")ownColours(row.id.slice(5));else applySettings({[row.id]:next[0]});
+    const shown=id.startsWith("part-")?PART_SHORT[row.value]||SHOULDER_SHORT[row.value]:id==="layout"&&layoutStyle==="parts"?"Your own":null;
+    if(id === "button-haptics" && !pressFeedback.canVibrate)continue;
+    if(id==='look-surprise'||id==='look-save'){add(section,row.title,row.help,{activate:()=>applySettings({[id]:row.value})});continue;}
+    add(section, id === "effects" ? row.title + " ★" : row.title, settingHelp[id] || row.help, { value: shown || row.options.find(o=>o[0]===row.value)?.[1] || row.value, change: direction => {
+      const options=row.options.filter(([v])=>v!=="mix");if(row.custom)options.push(["own",row.custom==="color"?"Own colour":"Own colours"]);const i=id==="layout"&&layoutStyle==="parts"?-1:options.findIndex(o=>o[0]===row.value),next=options[i<0?(direction<0?options.length-1:0):(i+direction+options.length)%options.length];if(next[0]==="own")ownColours(id.slice(5));else applySettings({[id]:next[0]});
     }});
   }
-  if(!$("motion-button").hidden)rows.push({title:controlMode==="remote"?"Motion":"Tilt steering",value:tiltOn()?"On":"Off",help:controlMode==="remote"?"Point and swing with your phone. Touch play works with motion off.":controlMode==="flight"?"Fly by tilting your phone.":"Steer by tilting your phone.",activate:()=>$("motion-button").click(),change:()=>$("motion-button").click()});
-  for(const [id,title,help] of [["clear-sounds","Clear sounds","Clear downloaded sounds."],["desktop-button","Mouse & keyboard","Control your computer."],["flip-button","Flip controller","Turn the controller the other way."],["leave-room","Disconnect","Leave this game and go back to scanning."],["close-options","Done","Return to the controller."]])
-    if(!$(id).hidden && (id!=="flip-button" || controlMode!=="remote" && phoneScreen()))rows.push({title,help,activate:()=>$(id).click()});
-  const groups = { PLAY: [], LOOK: [], FEEL: [], CONNECTION: [], ABOUT: [] };
-  for (const row of rows) {
-    const title=row.title.replace(" ★", "");
-    let section = ["Appearance","Finish","Body","Buttons","Screen","Effect","Surprise me","Save this look","Effects","Flip controller"].includes(title)?"LOOK":/sound|haptic|rumble/i.test(title)?"FEEL":/Scan|Disconnect|Connection|Mouse|name|Contact|computers/i.test(title)?"CONNECTION":/guide|Done/i.test(title)?"ABOUT":"PLAY";
-    if(title==="Appearance")row.title="Finish";
-    if(title==="Disconnect")row.title=gameName === "Not connected" ? pairingText("Disconnect from game", "Desconectarse del juego")
-      : pairingText("Disconnect from ", "Desconectarse de ") + gameName;
-    row.section=section;groups[section].push(row);
-  }
-  if(!groups.LOOK.length)groups.LOOK.push({title:"LCD",value:"Olive",section:"LOOK",help:"Connection and game messages appear on this screen.",activate:()=>statusUI.setMessage("Connection and game messages appear on the LCD.")});
-  groups.CONNECTION.push({title:"Report a problem",section:"CONNECTION",help:"Get help with your connection.",activate:()=>statusUI.open(statusUI.supportEmail ? "report" : "help")});
-  groups.ABOUT.unshift({title:"Version",value:SDK_VERSION,section:"ABOUT",help:"The browser controller version.",activate:()=>statusUI.setMessage("Controller+ "+SDK_VERSION)});
-  groups.ABOUT.push({title:"Get Pro",section:"ABOUT",help:"See finishes and effects in the Controller+ app.",activate:()=>{track("pro_open",{source:mixMessage?"mix":"menu"});statusUI.open("pro");}});
-  // Before any game, the list starts with the two ways in, as the apps' menu does.
-  if (!session) {
-    const scan = groups.CONNECTION.splice(groups.CONNECTION.findIndex(row => row.title === "Scan QR code"), 1);
-    return [...scan.map(row => ({ ...row, section: "" })),
-      { title: "Enter code", section: "", help: "Type the six characters under the QR code.", activate: () => { $("options").close(); $("entry").hidden = false; enterCode(); codeFromMenu = true; } },
-      ...Object.values(groups).flat()];
-  }
-  return Object.values(groups).flat();
+  if(!$("motion-button").hidden)add("PLAY",controlMode==="remote"?"Motion":"Tilt steering",controlMode==="remote"?"Point and swing with your phone. Touch play works with motion off.":controlMode==="flight"?"Fly by tilting your phone.":"Steer by tilting your phone.",{value:tiltOn()?"On":"Off",activate:press("motion-button"),change:press("motion-button")});
+  if(!$("flip-button").hidden&&controlMode!=="remote"&&phoneScreen())add("LOOK","Flip controller","Turn the controller the other way.",{activate:press("flip-button")});
+  if(!$("clear-sounds").hidden)add("FEEL","Clear sounds","Clear downloaded sounds.",{activate:press("clear-sounds")});
+  add("CONNECTION","Your name","The name the game sees.",{value:$("player-name").value,activate:editName});
+  add("CONNECTION","Connection details","Recent connection steps and status codes.",{activate:()=>statusUI.open()});
+  add("CONNECTION","Report a problem","Get help with your connection.",{activate:()=>statusUI.open(statusUI.supportEmail ? "report" : "help")});
+  add("CONNECTION","Contact & desktop app","Computer setup, downloads and support.",{activate:()=>statusUI.open("help")});
+  add("ABOUT","Get Pro","See finishes and effects in the Controller+ app.",{activate:()=>{track("pro_open",{source:mixMessage?"mix":"menu"});statusUI.open("pro");}});
+  add("ABOUT","Settings guide","Read what each setting does.",{activate:()=>statusUI.open("settings")});
+  add("ABOUT","Version","The browser controller version.",{value:SDK_VERSION,activate:()=>statusUI.setMessage("Controller+ "+SDK_VERSION)});
+  return rows;
 }
 function resizeConsole(){
   if(!menuConsole)return;
@@ -2094,13 +2133,24 @@ function resizeConsole(){
   consoleBox.style.transform=angle===90?"translateX(100vw) rotate(90deg)":angle===-90?"translateY(100dvh) rotate(-90deg)":"none";
   menuConsole.setTurn(angle);
 }
-function openConsole(at=""){
-  menuConsole?.destroy();$("options").classList.add("hardware-console");
-  const cursor=Math.max(0,at?consoleSettings().findIndex(row=>row.title===pairingLabel(at)):0);
-  menuConsole=createConsoleMenu({element:consoleBox,rows:consoleSettings,onClose:()=>$("options").close(),onPress:k=>pressFeedback.press(k),theme:()=>mixTheme(looks.look),animation:()=>animation,remote:controlMode==="remote",cursor});
+const menuRow=title=>Math.max(0,consoleSettings().findIndex(row=>row.title===pairingLabel(title)));
+/** Shows one of the lists, or the first page again with the cursor on the list that was open. */
+function showMenuPage(list=null){
+  const left=menuList;menuList=list;
+  menuConsole?.show(list||!left?0:menuRow(left.title));
+}
+// Before a game the menu opens on Scan QR code. In a game it opens on Mode, never on Disconnect: pressing OK
+// out of habit must not end anything.
+function openConsole(at=session?"Mode":"Scan QR code"){
+  menuConsole?.destroy();menuList=null;$("options").classList.add("hardware-console");
+  menuConsole=createConsoleMenu({element:consoleBox,rows:()=>consoleSettings(),page:()=>({title:pairingLabel(menuList?.title||"Menu"),version:menuList?"":"v"+SDK_VERSION}),
+    onClose:()=>menuList?showMenuPage():$("options").close(),onPress:k=>pressFeedback.press(k),theme:()=>mixTheme(looks.look),animation:()=>animation,remote:controlMode==="remote",cursor:menuRow(at)});
   const note=document.createElement('div');note.className='mix-notice';note.role='status';note.textContent=mixMessage;consoleBox.append(note);
   resizeConsole();
 }
-$("options").addEventListener("close",()=>{menuConsole?.destroy();menuConsole=null;$("options").classList.remove("hardware-console");});
+// The event comes a frame after closing: a menu opened again by then stays.
+$("options").addEventListener("close",()=>{if($("options").open)return;menuConsole?.destroy();menuConsole=null;menuList=null;$("options").classList.remove("hardware-console");});
+// The phone's own Back gesture leads the same way as the BACK key.
+$("options").addEventListener("cancel",e=>{if(menuList){e.preventDefault();showMenuPage();}});
 $("options").addEventListener("change",()=>menuConsole?.refresh());
 window.addEventListener("resize",resizeConsole);

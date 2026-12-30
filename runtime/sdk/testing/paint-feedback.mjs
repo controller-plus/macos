@@ -8,9 +8,13 @@ export async function heldFeedbackMatrix({desktop=false,capture=false}={}){
  const variants=[{name:'classic',layout:'classic'},{name:'two-sticks',layout:'full',complete:true},{name:'stacked',layout:'full',complete:true,triggers:'stacked',triggerStyle:'stacked'},
   {name:'one-stick',layout:'stick',analog:true},{name:'two-buttons',layout:'two',twoButtons:true},
   ...['dpad','stick','none'].map(move=>({name:'compact-'+move,layout:'compact',view:{move,buttons:[{id:'face.south',label:'A'},{id:'face.east',label:'B'}],start:true},compact:{move,buttons:[{id:'face.south',label:'A'},{id:'face.east',label:'B'}],start:true}})),
-  ...(!desktop?[{name:'console',console:true}]:[]),{name:'wheel',mode:'wheel'},{name:'flight',mode:'flight'},
+  ...(!desktop?[{name:'console',console:true}]:[]),{name:'wheel',mode:'wheel'},...(!desktop?[{name:'wheel-springs',mode:'wheel',gasStays:false}]:[]),{name:'flight',mode:'flight'},
   ...(desktop?['left','right'].map(hand=>({name:'remote-'+hand,mode:'remote',hand,remoteButtons:'2',remoteStick:true})):[])];
  let cases=0,controls=0,pixels=0;const errors=[],minimum={},counts={};
+ /** The four directions of a D-pad: only the arm that is pressed lights up. */
+ function cross(add,center,arm){
+  for(const [name,angle]of [['up',-90],['down',90],['left',180],['right',0]]){const p=new Path2D();p.addPath(roundRect(arm*.2,-arm*.3,arm*.75,arm*.6,2),new DOMMatrix().translate(...center).rotate(angle));add('dpad.'+name,p);}
+ }
  function masks(l,mode,config){
   const out=[],add=(id,path,cut=null)=>out.push({id,path,cut});
   if(mode==='remote'){
@@ -19,17 +23,21 @@ export async function heldFeedbackMatrix({desktop=false,capture=false}={}){
    const keys=remote.remoteSmallKeys(r,config.hand);for(const name of ['center','menu']){const k=keys[name];add(name,roundRect(k.x,k.y,k.width,k.height,k.height/2));}return out;
   }
   if(['wheel','flight'].includes(mode)){
-   for(const [id,x,y,r]of l.keys)add(id,circle(x,y,r));if(mode==='wheel')for(const i of [0,1]){
-    const angle=[196,-16][i]*Math.PI/180,d=[Math.cos(angle),Math.sin(angle)],n=[-d[1],d[0]],x=l.cx+d[0]*(l.R+20),y=l.cy+d[1]*(l.R+20),p=new Path2D();
-    p.moveTo(l.cx+d[0]*(l.innerR+8)+n[0]*25,l.cy+d[1]*(l.innerR+8)+n[1]*25);p.lineTo(x+n[0]*18,y+n[1]*18);p.arc(x,y,18,angle+Math.PI/2,angle-Math.PI/2,true);p.lineTo(l.cx+d[0]*(l.innerR+8)-n[0]*25,l.cy+d[1]*(l.innerR+8)-n[1]*25);p.closePath();
-    add('shoulder.'+(i?'right':'left'),p,circle(l.cx,l.cy,l.R));
+   for(const [id,x,y,r]of l.keys)add(id,circle(x,y,r));
+   for(const [i,r]of l.ends.entries())add('shoulder.'+(i?'right':'left'),roundRect(r.x,r.y,r.w,r.h,15));
+   cross(add,l.cross.center,l.cross.arm);
+   if(mode==='flight'){
+    add('fire',circle(l.fire.x,l.fire.y,l.fire.r));add('throttle',roundRect(l.well.x+l.well.w/2-44,l.lever.y+l.lever.h-24,88,48,20));
+   }else{
+    add('brake',roundRect(l.brake.x,l.brake.y+20,l.brake.w,l.brake.h-20,20));
+    // The gas that stays stands at the top of its slot while it is held at full.
+    add('gas',l.gasStays?roundRect(l.gas.x,l.gas.y,l.gas.w,l.gasPlate,18):roundRect(l.gas.x,l.gas.y+20,l.gas.w,l.gas.h-20,20));
    }
-   if(mode==='flight')add('fire',circle(l.fire.x,l.fire.y,l.fire.r));else for(const name of ['gas','brake']){const r=l[name];add(name,roundRect(r.x,r.y+20,r.w,r.h-20,20));}
    for(const name of ['select','start'])add(name,pill(l[name].center,60,24));for(const name of ['menu','center'])add(name,circle(...l[name].center,20));return out;
   }
   l.faces.forEach((c,i)=>{if(c)add(layout.FACE_IDS[i],circle(...c,l.faceRadius));});
   for(const [i,c]of [l.leftStick,l.rightStick].entries())if(c)add('stick.'+(i?'right':'left'),circle(...c,l.cap));
-  if(l.hasDpad)for(const [name,angle]of [['up',-90],['down',90],['left',180],['right',0]]){const p=new Path2D();p.addPath(roundRect(l.arm*.2,-l.arm*.3,l.arm*.75,l.arm*.6,2),new DOMMatrix().translate(...l.dpad).rotate(angle));add('dpad.'+name,p);}
+  if(l.hasDpad)cross(add,l.dpad,l.arm);
   for(const [name,c]of [['select',l.select],['start',l.start]])if(c)add(name,pill(c,l.pillLength,l.pillThickness,layout.PILL_ANGLE));add('menu',circle(...l.menu,l.menuRadius));
   if(!['console','compact'].includes(l.kind))for(const left of [true,false]){
    add('shoulder.'+(left?'left':'right'),layout.shoulderPath(l,left,false),bodyPath(l));
@@ -54,9 +62,9 @@ export async function heldFeedbackMatrix({desktop=false,capture=false}={}){
    }
    ctx.reset();ctx.fillStyle='#0a0912';ctx.fillRect(0,0,W,H);
    if(['wheel','flight'].includes(mode)){
-    l=surfaceLayout(W,H,{},mode);v={scale:l.scale,x:0,y:0};ctx.scale(v.scale,v.scale);hardware.paintHardwareStatic(ctx,l,t,hardware.decorateHardware(ctx,l,t,finish,3200));
-    const down=input===held,s={steer:0,gas:down?1:0,brake:down?1:0,roll:0,pitch:0,throttle:0,fire:down,keys:new Set(down?[...layout.FACE_IDS,"shoulder.left","shoulder.right"]:[]),select:down,start:down,menu:down,center:down};
-    hardware.paintHardwareDynamic(ctx,l,t,s,{name:'TEST',connected:true,instruments:gamepadInstruments(null)},3200,()=>hardware.paintWheelRim(ctx,l),STANDARD_LABELS);
+    l=surfaceLayout(W,H,{},mode,config);v={scale:l.scale,x:0,y:0};ctx.scale(v.scale,v.scale);hardware.paintHardwareStatic(ctx,l,t,hardware.decorateHardware(ctx,l,t,finish,3200));
+    const down=input===held,s={steer:0,gas:down?1:0,brake:down&&mode==='wheel'?1:0,roll:0,pitch:0,throttle:0,fire:down,keys:new Set(down?[...layout.FACE_IDS,"shoulder.left","shoulder.right","dpad.up","dpad.down","dpad.left","dpad.right"]:[]),held:new Set(down?["gas","lever"]:[]),select:down,start:down,menu:down,center:down};
+    hardware.paintHardwareDynamic(ctx,l,t,s,{name:'TEST',connected:true,instruments:gamepadInstruments(null)},3200,()=>hardware.paintWheelRim(ctx,l),mode === "flight" ? {...STANDARD_LABELS, "face.south": "FIRE"} : STANDARD_LABELS);
    }else{
     l=layout.padLayout({...config,screen:layout.padScreenFit(W,H,{},config.console)});v=layout.padViewport(W,H,l);ctx.setTransform(v.scale,0,0,v.scale,v.x,v.y);
     paint.paintShoulders(ctx,l,t,input.buttons);paint.paintShell(ctx,l,t,finish,()=>paint.paintEffects(ctx,l,t,finish,3200));paint.paintControls(ctx,l,t,input,STANDARD_LABELS,!!input.menu);paint.paintLCD(ctx,l,t,{name:'TEST'});

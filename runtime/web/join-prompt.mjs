@@ -14,19 +14,23 @@ export function createJoinPrompt({ request, picture, select }) {
     const node = document.activeElement;
     return { node, id: node?.id, phone: node?.dataset.phone, key: node?.dataset.focusKey };
   }
-  function restoreFocus() {
+  // The page changes while a request is open: what had the keyboard may be gone or hidden by then.
+  // The phone's own card takes it instead, which opens the request again.
+  function restoreFocus(phone) {
     const saved = restore; restore = null;
-    const target = saved?.node?.isConnected ? saved.node :
-      (saved?.id && $(saved.id)) || [...document.querySelectorAll('[data-phone], [data-focus-key]')].find(n =>
-        saved?.phone ? n.dataset.phone === saved.phone : saved?.key && n.dataset.focusKey === saved.key);
-    (target || $('rotate')).focus({ preventScroll: true });
+    const shown = n => n?.isConnected && n !== document.body && n.checkVisibility() ? n : null, all = [...document.querySelectorAll('[data-phone], [data-focus-key]')].filter(shown);
+    const target = shown(saved?.node) || shown(saved?.id && $(saved.id)) ||
+      all.find(n => saved?.phone ? n.dataset.phone === saved.phone : saved?.key && n.dataset.focusKey === saved.key) ||
+      all.find(n => n.matches('.phone-card') && n.dataset.phone === phone) || shown($('rotate')) || $('settings-open');
+    target.focus({ preventScroll: true });
   }
   function close() {
     if (!dialog.open) return;
+    const phone = current;
     dialog.close(); current = null; details = '';
     // A help popover belongs to this request, not the next phone.
     closeHelp();
-    restoreFocus();
+    restoreFocus(phone);
   }
   function blocked() {
     const active = document.activeElement;

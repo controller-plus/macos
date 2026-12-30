@@ -7,13 +7,15 @@ import {OPTION_HELP} from './option-help.mjs';
 import {createEditQueue,applyChanges} from './edit-queue.mjs';
 import {mountUpdates} from './updates.mjs';
 import {Session} from '../sdk/src/index.mjs';
-import {BUILT_INS,padReady,usesPad,noGamepadText} from './preset-model.mjs';
+import {BUILT_INS,padReady,usesPad,usesSystem,typeOf,retype,noGamepadText} from './preset-model.mjs';
 import {MODES} from './profile-model.mjs';
 import {createControllerHero} from './controller-hero.mjs';
 import {createControlEditor} from './control-editor.mjs';
 import {pageSettings} from './page-settings.mjs';
+import {pick,compactField,openLine,reopen} from './pick.mjs';
 import {createDeckStudio} from './deck-studio.mjs';
 import {createLookStudio} from './look-studio.mjs';
+import {finishName} from './look-model.mjs';
 import {profileSide} from './profile-side.mjs';
 import {gameCard,gameChooser,gameNow,gameIcon,chooserOpen} from './game-follow.mjs';
 import {previewTheme} from './look-themes.mjs';
@@ -60,7 +62,10 @@ const modeName=mode=>tr(MODES.find(([id])=>id===mode)?.[1]||'Controller');
 const modeOf=p=>p.mode==='keys'?'gamepad':p.mode||p.controller?.kind||'gamepad';
 const catalog=()=>[...studio.profiles.filter(q=>['trackpad','keyboard'].includes(q.mode)),...presets.map(q=>({...q,mode:'gamepad',builtin:q.id===q.base})),...decks.map(q=>({...q,mode:'deck',base:q.base||q.id,builtin:['home','media','browser','meetings','desktop','streaming','steam'].includes(q.id)}))];
 const settingOf=(p,id)=>p.settings?.find(s=>s.id===id);
-const modeColors={gamepad:'#ff5a5f',trackpad:'#35d3ee',keyboard:'#4cd47a',deck:'#a78bfa'};
+// The look in use, by name: one the phone's owner saved has its own.
+const lookName=p=>{const row=settingOf(p,'finish'),id=row?.value||'classic';return row?.looks?.find(l=>l.id===id)?.name||(id==='mix'?tr('Mix and match'):finishName(id==='classic_dual'?'classic':id));};
+// One accent for the whole studio: what is chosen is always this colour.
+const modeColors={gamepad:'#ff5a5f',trackpad:'#ff5a5f',keyboard:'#ff5a5f',deck:'#ff5a5f'};
 const colorOf=p=>modeColors[modeOf(p)];
 const tag=p=>p.remembered?'—':String(p.id).toUpperCase();
 const route=p=>p.connected?({local:tr('On this Wi-Fi'),lan:tr('Direct · Same Wi-Fi'),p2p:tr('Peer to peer'),turn:tr('Through a nearby server'),relay:tr('Through our server')}[p.route]||tr('On this Wi-Fi')):tr('Not here now');
@@ -155,17 +160,19 @@ function availability(p,mode){
 // loads the profile this phone used last of that kind (else the first starter of it); the Profiles
 // list beside the page holds every profile of both kinds.
 const lastOfKind=new Map();
-function inputModeRow(p,profile){
+function inputModeRow(p,profile,change){
  if(!profile?.sticks)return null;
  const now=inputModeOf(profile,backend),who=p.pairingId||p.id;lastOfKind.set(who+':'+now.kind,profile.id);
  const keys=el('div',{className:'input-keys',role:'radiogroup',ariaLabel:tr('What games get')});
  for(const [kind,title] of [['pad',tr('Gamepad')],['keys',tr('Keys and mouse')]]){
-  const on=now.kind===kind,b=button(title,on?null:safely(()=>{const q=profileFor(kind,profilesFor('gamepad'),lastOfKind.get(who+':'+kind));return q&&selectProfile(p,'gamepad',q.id);}),'input-key'+(on?' on':''));
+  // A profile that presses keys as well stays loaded: it only loses its gamepad buttons, and gets them back.
+  const same=kind==='keys'?usesSystem(profile):typeOf(profile)==='none'&&!profile.builtin;
+  const on=now.kind===kind,b=button(title,on?null:safely(()=>{if(same)return change(c=>{const next=retype(c,kind==='keys'?'none':'xbox');for(const k of ['buttons','dpad','sticks','extras','type'])if(next[k]===undefined)delete c[k];else c[k]=next[k];});const q=profileFor(kind,profilesFor('gamepad'),lastOfKind.get(who+':'+kind));return q&&selectProfile(p,'gamepad',q.id);}),'input-key'+(on?' on':''));
   b.setAttribute('role','radio');b.setAttribute('aria-checked',String(on));b.dataset.focusKey='input:'+kind;b.dataset.input=kind;
   // No gamepad can be made here: Gamepad stays lit only for a profile that already uses one, and says why.
   if(kind==='pad'&&!on&&!now.ready){b.disabled=true;b.title=noPadLine(backend);}
   keys.append(b);}
- return el('div',{className:'input-mode'+(now.kind==='pad'&&!now.ready?' no-pad':'')},el('span',{className:'input-mode-label',textContent:tr('Computer input')}),keys,el('p',{className:'input-mode-line',textContent:now.line}),helpButton('input-mode'));
+ return el('div',{className:'input-mode'+(now.kind==='pad'&&!now.ready?' no-pad':'')},el('span',{className:'input-mode-label',textContent:tr('In games this phone is')}),keys,el('p',{className:'input-mode-line',textContent:now.line}),helpButton('input-mode'));
 }
 function selectProfile(p,mode,id){return action({action:'studio-select',...identity(p),mode,id});}
 const identity=p=>p.remembered?{pairing:p.pairingId}:{playerId:p.id};
@@ -204,18 +211,19 @@ function firstMinute(p,hero,strip,normal){
  hero.dataset.firstPress=String(p.firstPressAt??'');
  clearTimeout(firstMinuteTimer);
  if(!p.connected||!p.approved)return;
- const lcd=strip.querySelector('.lcdbar');lcd.setAttribute('role','status');lcd.setAttribute('aria-live','polite');lcd.textContent=normal;
+ const lcd=strip.querySelector('.lcdbar');lcd.setAttribute('role','status');lcd.setAttribute('aria-live','polite');lcd.textContent=normal;strip.classList.toggle('plain',p.firstPressAt!=null);
  if(p.firstPressAt==null){lcd.textContent=tr('PRESS ANY BUTTON ON YOUR PHONE');return;}
  const remaining=p.firstPressAt+2000-Date.now(),stamp=p.id+':'+p.firstPressAt;
  if(remaining>0){
-  lcd.textContent=tr('IT WORKS. PLAYER {0} IS READY.',p.id.replace('p',''));
+  lcd.textContent=tr('IT WORKS. PLAYER {0} IS READY.',p.id.replace('p',''));strip.classList.remove('plain');
   if(!celebrated.has(stamp)){hero.classList.add('first-press');celebrated.add(stamp);}
-  firstMinuteTimer=setTimeout(()=>{if(lcd.isConnected)lcd.textContent=normal;hero.classList.remove('first-press');fitPicture();},remaining);
+  firstMinuteTimer=setTimeout(()=>{if(lcd.isConnected){lcd.textContent=normal;strip.classList.add('plain');}hero.classList.remove('first-press');fitPicture();},remaining);
  }
  // The offer sits under the phone's name, seen without scrolling, and hides nothing: every control stays usable.
  if(p.firstMinuteDismissed||p.inputProblem||document.querySelector('.play-offer'))return;
  const offer=el('div',{className:'play-offer'},el('div',{},el('h3',{textContent:tr('Take it for a spin.')}),el('p',{textContent:tr('A quick race. Just steer and boost.')})),el('div',{className:'play-offer-actions'},button(tr('Test with a race'),safely(()=>action({action:'play-now-open',playerId:p.id})),'btn primary play-open'),button(tr('Set up for my own games'),()=>dismissFirstMinute(p),'quiet-key setup-own')));
- document.querySelector('.page-what')?.before(offer);
+ // Beside the picture, so nothing on the page moves when it comes or goes.
+ document.querySelector('.panel-home')?.prepend(offer);
 }
 // Remembered phones this computer could not save: what went wrong, until a write succeeds.
 function showPairingsProblem(message){
@@ -267,7 +275,8 @@ function renderStage(){
  if(stageKey&&catalogRevision<roomRevision&&!stageOverdue){stageTimer??=setTimeout(()=>{stageTimer=null;stageOverdue=true;renderStage();},250);return;}
  clearTimeout(stageTimer);stageTimer=null;stageOverdue=false;stageKey=key;
  const stage=$('stage-phone'),active=document.activeElement,focused=active?.dataset.focusKey,selection=typeof active?.selectionStart==='number'?[active.selectionStart,active.selectionEnd,active.selectionDirection]:null,written=active?.value;
- // The page keeps its place when a phone report or a save redraws it.
+ // The page keeps its place, and the line that is open, when a phone report or a save redraws it.
+ const line=stage.dataset.phone===p.id&&stage.dataset.mode===mode?openLine():null;
  if(stage.dataset.phone)pageScroll.set(stage.dataset.phone,scroller()?.scrollTop||0);
  teardown();
  stage.style.setProperty('--mode',colorOf(p));document.querySelector('.studio').style.setProperty('--mode',colorOf(p));stage.dataset.mode=mode;stage.dataset.phone=p.id;
@@ -300,15 +309,29 @@ function renderStage(){
  const linkGame=body=>action(()=>({action:'studio-game-link',...identity(p),mode:'gamepad',id:current().id,...body})),unlinkGame=l=>action({action:'studio-game-unlink',...identity(p),mode:'gamepad',id:l.profile,link:l.id});
  const redraw=({reveal:show=false}={})=>{stageKey='';renderStage();if(show)requestAnimationFrame(()=>reveal(document.querySelector('.page-games')));};
  const gameTools=mode==='gamepad'?{card:()=>gameCard({p,profile,games,request,link:linkGame,unlink:unlinkGame,openPro:p.canOpenPro?()=>action({action:'open-pro',playerId:p.id}):null,profileName:padName,redraw}),icons:q=>{const own=games.links.filter(l=>l.profile===q.id);if(!own.length)return null;const row=el('span',{className:'cartridge-games'});row.setAttribute('aria-label',tr('Used for ')+own.map(l=>l.name).join(', '));for(const l of own.slice(0,4))row.append(gameIcon(request,l,16));if(own.length>4)row.append(el('small',{textContent:'+'+(own.length-4)}));return row;}}:null;
- const side=profileSide({p,mode,profile,profiles:profilesFor(mode),phones:allPhones().map(q=>({...q,profileId:profileOf(q)?.id})),action,identity:identity(p),modeName:modeName(mode),tag,os:backend.os,padOff:off,currentProfile:current,offer:text=>offer(p,text),selectProfile:id=>selectProfile(p,mode,id),games:gameTools});
+ const side=profileSide({p,mode,profile,profiles:profilesFor(mode).filter(q=>mode!=='gamepad'||!profile||q.id===profile.id||usesPad(q)===usesPad(profile)),phones:allPhones().map(q=>({...q,profileId:profileOf(q)?.id})),action,identity:identity(p),modeName:modeName(mode),tag,os:backend.os,padOff:off,currentProfile:current,offer:text=>offer(p,text),selectProfile:id=>selectProfile(p,mode,id),games:gameTools});
  if(p.approved===false)notices.append(el('div',{className:'row-note waiting'},el('b',{textContent:tr('{0} wants to join',p.name)}),button(tr('Review phone'),()=>joinPrompt.open(p.id))));
  if(p.remembered)notices.append(el('span',{textContent:tr('These choices will be here when {0} returns.',p.name)}));else notices.append(...permissionGuide(p,backend,{el,action:body=>action(body).catch(()=>{}),request,fix:off?.fix,help:off?helpButton(off.help):null}));
  if(mode==='gamepad'&&!p.remembered){const now=gameNow({p,games,request,profileName:padName,useOwn:()=>selectProfile(p,'gamepad',p.ownProfileId)});if(now)notices.append(now);}
  const chooser=mode==='gamepad'&&p.pro===true&&chooserOpen(p.id)?gameChooser({p,profile,games,request,link:linkGame,unlink:unlinkGame,profileName:padName,redraw}):null;
  // A deck's keys come first under its picture; its finish follows.
- const inputRow=mode==='gamepad'?inputModeRow(p,profile):null;
- const page=el('div',{className:'page'},header,notices,inputRow,what,picture,chooser,...(mode==='deck'?[editor,look]:[look,editor]),settings);
- stage.replaceChildren(page,side);
+ const inputRow=mode==='gamepad'?inputModeRow(p,profile,edit=>save(edit)):null;
+ // Beside the picture: what games get and the profile, or, once a button is clicked, that button.
+ const users=side.querySelector('.give-profile'),profileBox=profile?pick({title:mode==='deck'?tr('Deck'):tr('Profile'),value:profileLabel(profile),note:mode==='gamepad'?tr('What every button does'):'',content:[...side.children],id:'profile',className:'profile-pick'}):null;
+ // Another profile chosen: done, the list folds away. Its name, file and Give to stay open to work with.
+ profileBox?.addEventListener('click',e=>{if(e.target.closest('.cartridge-load'))profileBox.open=false;});
+ const card=profileBox?.querySelector('.game-follow')||null,own=games.links.filter(l=>l.profile===profile?.id).map(l=>l.name);
+ const gamesBox=card?pick({title:tr('Use it for these games'),value:own.length?own.join(', '):tr('No games yet'),content:[card],id:'games',className:'games-pick'}):null;
+ const choices=el('div',{className:'panel-choices'}),deckPage=mode==='deck'?el('div',{className:'panel-page deck-editor inspector'}):null,home=el('div',{className:'panel-home'},inputRow,profileBox,deckPage,choices,gamesBox);
+ const deckKey=mode==='deck'?el('div',{className:'deck-editor inspector'}):null,lookPick=mode==='deck'?pick({title:tr('Look'),value:lookName(p),content:[look],id:'look',className:'look-pick'}):null;
+ const panel=el('aside',{className:'panel'},home,el('div',{className:'panel-control'},mode==='deck'?deckKey:editor));
+ // A panel that goes on below its edge fades there, so a line cut in half never looks like the last one.
+ const more=()=>panel.classList.toggle('more',panel.scrollHeight-panel.clientHeight-panel.scrollTop>4),sized=new ResizeObserver(more);panel.addEventListener('scroll',more,{passive:true});sized.observe(panel);sized.observe(home);
+ panel.setAttribute('aria-label',tr('Profile and buttons'));
+ const bench=el('div',{className:'bench'},picture,panel);
+ // A deck needs the room under its picture for its keys: its look, sound and feel are lines of the panel.
+ const page=el('div',{className:'page'+(mode==='deck'?' page-deck':'')},header,notices,what,bench,chooser,...(mode==='deck'?[editor]:[look,settings]));
+ stage.replaceChildren(page);
  keepAsking(p,profile,editor);
  renderCodes(p);
  if(!profile)return;
@@ -325,9 +348,9 @@ function renderStage(){
  const upload=async(url,file)=>{const r=await fetch(url,{method:'POST',headers:{Authorization:'Bearer '+owner,'Content-Type':file.type||'application/octet-stream','X-Filename':file.name.replace(/[^\x20-\x7e]|[\\/]/g,'_')},body:file});if(!r.ok)throw Error(tr('The file could not be added.'));return r.json();};
  // Selecting a control lights it on the picture and opens its editor under the picture.
  const selectControl=(i,show=true)=>{
-  chosenControl.set(p.id,i);stageMap?.select?.(i);mountEditor();
+  chosenControl.set(p.id,i);stageMap?.select?.(i);panel.classList.toggle('editing',i>=0);mountEditor();
   if(i>=0&&p.approved&&!p.remembered)dismissFirstMinute(p);
-  if(show&&i>=0)requestAnimationFrame(()=>reveal(editor));
+  if(show&&i>=0)panel.scrollTop=0;
  };
  function mountEditor(){
   stageEditor?.destroy();stageEditor=null;
@@ -337,13 +360,15 @@ function renderStage(){
  const mount=(overrides={})=>{
   stageMap?.destroy();stageView?.destroy?.();stageMap=stageView=null;art.replaceChildren();
   if(mode==='gamepad')stageMap=createControllerHero({host:art,phone:p,profile,backend,selected:chosenControl.get(p.id)??-1,onSelect:i=>selectControl(i),overrides});
-  else if(mode==='deck')stageMap=createDeckStudio({host:art,inspector:inspect,phone:p,deck:decks.find(q=>q.id===profile.id),save,os:backend.os,openPro:p.canOpenPro?()=>action({action:'open-pro',playerId:p.id}):null,turnPage:pageId=>p.remembered?Promise.resolve():action(()=>({action:'studio-page',...identity(p),mode:'deck',id:savedId,pageId})),request,upload,offer:text=>offer(p,text),beforeEdit:()=>beforeEdit(profile,p),animation:overrides.effects??(settingOf(p,'effects')?.value!=='off'),mixLook:overrides.look||(p.settings?.some(r=>r.id==='look-body')?lookFromRows(p.settings):null),finish:overrides.finish||settingOf(p,'finish')?.value||'classic',colour:overrides.colour||settingOf(p,'controller-color')?.value,lcdColour:overrides.lcdColour||settingOf(p,'lcd-color')?.value});
+  else if(mode==='deck')stageMap=createDeckStudio({host:art,inspector:inspect,pageHost:deckPage,keyHost:deckKey,onKey:on=>panel.classList.toggle('editing',on),phone:p,deck:decks.find(q=>q.id===profile.id),save,os:backend.os,openPro:p.canOpenPro?()=>action({action:'open-pro',playerId:p.id}):null,turnPage:pageId=>p.remembered?Promise.resolve():action(()=>({action:'studio-page',...identity(p),mode:'deck',id:savedId,pageId})),request,upload,offer:text=>offer(p,text),beforeEdit:()=>beforeEdit(profile,p),animation:overrides.effects??(settingOf(p,'effects')?.value!=='off'),mixLook:overrides.look||(p.settings?.some(r=>r.id==='look-body')?lookFromRows(p.settings):null),finish:overrides.finish||settingOf(p,'finish')?.value||'classic',colour:overrides.colour||settingOf(p,'controller-color')?.value,lcdColour:overrides.lcdColour||settingOf(p,'lcd-color')?.value});
   else {
    const surfaceHost=el('div',{className:'surface-hero'});art.append(surfaceHost);
    import('../sdk/web/surface.mjs').then(async({createSurfaceView})=>{const [m,{PAD_THEMES}]=await Promise.all([import('./deck-surface.mjs'),import('../sdk/web/gamepad-paint.mjs')]);if(!surfaceHost.isConnected)return;const skin=overrides.finish||settingOf(p,'finish')?.value||'classic',previous=PAD_THEMES[skin];PAD_THEMES[skin]=previewTheme(skin,overrides.colour||settingOf(p,'controller-color')?.value,overrides.lcdColour||settingOf(p,'lcd-color')?.value);stageView=createSurfaceView({element:surfaceHost,skin,animation:!!(overrides.look||p.settings?.some(r=>r.id==='look-body'))&&(overrides.effects??(settingOf(p,'effects')?.value!=='off')),theme:overrides.look?mixTheme(overrides.look):p.settings?.some(r=>r.id==='look-body')?mixTheme(lookFromRows(p.settings)):null,insets:()=>({left:0,right:0,bottom:0}),onEvent(){}});if(previous)PAD_THEMES[skin]=previous;else delete PAD_THEMES[skin];stageView.show(mode==='trackpad'?m.trackpadSurface({quick:true}):m.keyboardSurface({quick:true,live:true,language:profile.config.language}));});
   }
  };
- mount();mountEditor();
+ // A deck says by itself whether a key is open (onKey).
+ // A button's page shows before it is drawn: the pictures in it need a size to put their targets on.
+ mount();if(mode!=='deck')panel.classList.toggle('editing',mode==='gamepad'&&(chosenControl.get(p.id)??-1)>=0);mountEditor();panel.classList.toggle('settings-here',mode==='trackpad'||mode==='keyboard');
  if(mode==='trackpad'||mode==='keyboard'){
   inspect.replaceChildren(el('div',{className:'inspect-title'},el('div',{},el('h3',{textContent:mode==='trackpad'?tr('Pointer speed'):tr('Keyboard language')}),el('p',{textContent:mode==='trackpad'?tr('Uses this computer’s tracking curve and scroll direction.'):tr('Each key types on this computer as you press it.')}))));
   if(mode==='trackpad'){const speed=el('input',{type:'range',min:.25,max:3,step:.25,value:profile.config.speed,ariaLabel:tr('Pointer speed')}),out=el('output',{textContent:profile.config.speed+'×'});speed.oninput=()=>out.textContent=speed.value+'×';speed.onchange=safely(()=>save({speed:Number(speed.value)}));inspect.append(speed,out);}
@@ -354,13 +379,25 @@ function renderStage(){
  const studioLook=createLookStudio({phone:p,side:lookRow,pro,preview:mount,set:(id,value)=>action({action:'phone-settings',playerId:p.id,set:typeof id==='object'?id:{[id]:value}}),offer:(text,source)=>offer(p,text,source),
   onChoose:id=>{if(id==='layout'&&mode==='gamepad'&&profile?.parts)save(c=>{delete c.parts;delete c.extras;}).catch(()=>{});}});
  const settingStops=[];stopLook=()=>{studioLook.stop();for(const stop of settingStops)stop?.();};
- if(!p.settings?.length)lookRow.append(el('p',{className:'settings-note',textContent:p.connected?tr('Open the Controller+ app on this phone to choose its finish from here.'):tr('Its finish can be chosen when this phone is here.')}));
- pageSettings({host:settingsHost,phone:p,look:studioLook.fields,profile:mode==='gamepad'?profile:null,save,backend,stops:settingStops,preview:mount,setPhone:(id,value)=>action({action:'phone-settings',playerId:p.id,set:{[id]:value}})});
+ const noLooks=p.settings?.length?'':el('p',{className:'settings-note',textContent:p.connected?tr('Open the Controller+ app on this phone to choose its finish from here.'):tr('Its finish can be chosen when this phone is here.')});
+ if(noLooks&&mode==='deck')lookRow.append(noLooks);
+ pageSettings({host:settingsHost,phone:p,look:studioLook.fields,profile:mode==='gamepad'?profile:null,controller:mode==='gamepad',save,backend,stops:settingStops,preview:mount,setPhone:(id,value)=>action({action:'phone-settings',playerId:p.id,set:{[id]:value}})});
+ for(const f of settingsHost.querySelectorAll('.inspector-field'))compactField(f);
+ // The controller's own choices sit beside its picture; sound and feel are one row under it.
+ choices.append(...settingsHost.querySelector('.settings-structure').childNodes);
+ const feel=settingsHost.querySelector('.settings-feel');
+ if(mode==='deck'){choices.append(...feel?.childNodes||[]);choices.before(lookPick);}
+ else if(feel?.childElementCount)feel.prepend(el('div',{className:'card-head'},el('h2',{className:'card-title',textContent:tr('Sound and feel')}),settingsHost.querySelector(':scope>.settings-note')||''));
+ if(mode!=='deck')lookRow.before(el('div',{className:'card-head'},el('h2',{className:'card-title'},el('span',{textContent:tr('Look')}),helpButton('finish')),noLooks));
+ const ready=lookRow.querySelector('.shelf-chip[data-shelf=free]');if(ready)ready.textContent=tr('Ready-made');
+ const toChosen=()=>{const on=lookRow.querySelector('.finish-tile.on'),row=lookRow.querySelector('.finish-gallery');if(!on||!row)return;if(lookPick)on.scrollIntoView({block:'center'});else row.scrollLeft=Math.max(0,on.offsetLeft-row.offsetLeft-140);};
+ lookPick?lookPick.addEventListener('toggle',()=>{if(lookPick.open)toChosen();}):requestAnimationFrame(toChosen);
  art.addEventListener('click',e=>{if(e.target.closest('.deck-hit')&&p.approved&&!p.remembered)dismissFirstMinute(p);},{capture:true});
  firstMinute(p,hero,strip,lcdText());
  // A switch to a game's profile, or back, shows on the LCD over the picture for a moment.
  const flash=gameFlash.get(p.id);
  if(flash&&flash.until>Date.now()&&p.firstPressAt!=null&&Date.now()-p.firstPressAt>2000){const lcd=strip.querySelector('.lcdbar');lcd.textContent=flash.text;lcd.classList.add('game-flash');setTimeout(()=>{if(lcd.isConnected){lcd.textContent=lcdText();lcd.classList.remove('game-flash');}},flash.until-Date.now());}
+ reopen(stage,line);
  fitPicture();
  // The page keeps its place, except when a problem has just appeared: the page goes up to it,
  // because it says why this phone stopped working and what to do.

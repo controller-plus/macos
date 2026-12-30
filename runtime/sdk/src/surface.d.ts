@@ -1,3 +1,5 @@
+import type { VolumeKeys } from './index.js';
+export type { VolumeKeys } from './index.js';
 /** Surface builders copy options. Call normalizeSurface before rendering untrusted data. */
 export const SURFACE_VERSION: 1;
 export const SURFACE_APPS: Readonly<{ ios: '1.0.0'; android: '1.0.0' }>;
@@ -147,6 +149,8 @@ export interface SurfaceOptions {
   minApp?: unknown;
   /** Feedback used by this game; older controllers ignore this hint. */
   feedback?: Array<'rumble' | 'sound'>;
+  /** Ids of keys on this surface that an Android phone's volume buttons press too. Browsers and iPhones ignore it. */
+  volumeKeys?: VolumeKeys<string> | null;
 }
 export type SurfaceView = {
   /** Optional view receipt ID (1–64 characters), distinct from surface.id. */
@@ -156,6 +160,7 @@ export type SurfaceView = {
   minApp?: unknown;
   legacy?: LegacyView;
   feedback?: Array<'rumble' | 'sound'>;
+  volumeKeys?: VolumeKeys<string> | null;
 };
 export interface DrawingToolsOptions {
   colors?: readonly SurfaceColor[];
@@ -224,7 +229,10 @@ export function normalizeSurface(input: unknown, options?: { onWarning?: ((warni
 export type Rect = [x: number, y: number, width: number, height: number];
 export type Point = [x: number, y: number];
 export interface SurfaceFit { size: readonly [width: number, height: number]; side: number; bottom: number }
-export function surfaceFit(width: number, height: number, insets?: { left?: number; right?: number; bottom?: number }): SurfaceFit & { scale: number; corner: number };
+/** `square` marks a nearly square phone, such as an opened foldable. */
+export function surfaceFit(width: number, height: number, insets?: { left?: number; right?: number; bottom?: number }): SurfaceFit & { scale: number; corner: number; square: boolean };
+/** The controller's body around every part, with black all round it. */
+export function surfaceBody(fit: SurfaceFit): Rect;
 export interface SurfacePart<Node = SurfaceLeaf> { node: Node; rect: Rect; path: string; menu?: true }
 export interface SurfaceLayout<Node = SurfaceLeaf> { content: Rect; parts: SurfacePart<Node>[] }
 export function layoutSurface(desc: NormalizedSurfaceDescription, fit: SurfaceFit): SurfaceLayout<NormalizedSurfaceLeaf>;

@@ -1,12 +1,13 @@
 import { tr } from './locale.mjs';
 // The Button deck editor. The picture is the deck exactly as this phone draws it; above it, one
-// key per page (app pages wear their apps' icons); under it, the selected key and the key shelf:
-// every action drawn as the key it makes. Nothing selected: a click on the shelf adds that key.
-// A key selected: a click on the shelf changes it. No forms of dropdowns.
+// key per page (app pages wear their apps' icons); beside it, the page or the clicked key; under
+// it, the key shelf: every action drawn as the key it makes. Nothing selected: a click on the
+// shelf adds that key. A key selected: a click on the shelf changes it. No forms of dropdowns.
 import {mixTheme} from "../sdk/web/look-mix.mjs";
-import {deckSurface, DECK_COLORS, DECK_ICONS} from './deck-surface.mjs';
+import {deckSurface, keyColor, DECK_COLORS, DECK_ICONS} from './deck-surface.mjs';
+import {pick as choice} from './pick.mjs';
 import {normalizeSurface, layoutSurface, surfaceFit, keyGrid} from '../sdk/src/surface.mjs';
-import {paintSurfaceShell, paintSurfaceLCD, paintKey, surfaceOutline} from '../sdk/web/surface-paint.mjs';
+import {paintSurfaceShell, paintSurfaceLCD, paintMenuKey, lcdGeometry, paintKey, surfaceOutline} from '../sdk/web/surface-paint.mjs';
 import {paintBodyGlow, seeThroughBody, BODY_GLOW} from '../sdk/web/body-glow.mjs';
 import {previewTheme} from './look-themes.mjs';
 import {ALLOWED_KEYS} from './preset-model.mjs';
@@ -25,6 +26,8 @@ let appsList = null, steamList = null, obsState = null;
 const iconURLs = new Map();
 const PLATFORM = {macOS: 'darwin', Windows: 'win32', Linux: 'linux'};
 const MOD_KEYS = ['Meta', 'Control', 'Alt', 'Shift'];
+// The page's one accent colour (--mode, desktop.mjs), for what is drawn on the picture.
+const ACCENT = '#ff5a5f';
 
 /** The words for what an action does, as the key card prints them. */
 function doesText(a, platform, d) {
@@ -49,7 +52,7 @@ function doesText(a, platform, d) {
   }
 }
 
-export function createDeckStudio({host, inspector, phone, deck, save, turnPage, request, upload, offer, openPro = null, beforeEdit, os = 'macOS', finish = 'classic', mixLook = null, animation = true, colour = null, lcdColour = null}) {
+export function createDeckStudio({host, inspector, pageHost = null, keyHost = null, onKey = null, phone, deck, save, turnPage, request, upload, offer, openPro = null, beforeEdit, os = 'macOS', finish = 'classic', mixLook = null, animation = true, colour = null, lcdColour = null}) {
   if (!deck) return {monitor() {}, destroy() {}};
   const platform = PLATFORM[os] || 'darwin', mac = osOf(platform) === 'mac', computer = mac ? 'Mac' : os === 'Windows' ? 'PC' : 'computer';
   const pro = phone.pro === true, newIcons = phone.newIcons === true, identities = phone.proIdentities || [];
@@ -68,7 +71,7 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
   function key() { return page().keys.find(k => k.id === state.key) || null; }
   function pageOpen(p) { return !p?.proOwner || pro || identities.includes(p.proOwner); }
   const capacity = () => Math.min(32, (d.columns || 5) * (d.rows || 3));
-  // Glass keys as this phone draws them: a free phone shows a glass deck's keys bright (deck-surface.mjs).
+  // Glass keys as this phone draws them: a free phone shows a glass deck's keys dark (deck-surface.mjs).
   const glass = () => d.style === 'glass' && pro;
 
   // ------------------------------------------------------------------------------------------
@@ -157,13 +160,17 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
     paintSurfaceShell(ctx, layout, fit, theme, finish, moving() ? time : null);
     if (!artOnly) targets.replaceChildren();
     for (const part of layout.parts) {
-      if (part.node.type === 'lcd') paintSurfaceLCD(ctx, part.rect, theme, part.node, {menu: false, blink: true});
+      if (part.node.type === 'lcd') {
+        // The display as the phone draws it, with its MENU key: its words then keep to the glass.
+        paintSurfaceLCD(ctx, part.rect, theme, part.node, {menu: !!part.menu, blink: true});
+        if (part.menu) { const g = lcdGeometry(part.rect, true); paintMenuKey(ctx, g.menu, g.menuRadius, theme, false); }
+      }
       if (part.node.type !== 'keys') continue;
       for (const cell of keyGrid(part.node, part.rect)) {
         const k = cell.key, r = cell.rect, nav = k.event === 'deck-page', add = k.event === 'deck-add', saved = !nav && !add ? page().keys.find(x => x.id === k.id) : null;
         if (add) paintAddKey(r, state.key === null);
-        else paintKey(ctx, k, r, theme, {shape: part.node.shape, selected: !!saved && saved.id === state.key, pressed: pressed === k.id, accent: '#a78bfa'});
-        if (state.flash === k.id) { ctx.save(); ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 4; ctx.shadowColor = '#ffe066'; ctx.shadowBlur = 16; ctx.beginPath(); ctx.roundRect(r[0] - 4, r[1] - 4, r[2] + 8, r[3] + 8, 18); ctx.stroke(); ctx.restore(); }
+        else paintKey(ctx, k, r, theme, {shape: part.node.shape, pressed: pressed === k.id, accent: ACCENT});
+        if (state.flash === k.id) { ctx.save(); ctx.strokeStyle = ACCENT; ctx.lineWidth = 4; ctx.shadowColor = ACCENT; ctx.shadowBlur = 16; ctx.beginPath(); ctx.roundRect(r[0] - 4, r[1] - 4, r[2] + 8, r[3] + 8, 18); ctx.stroke(); ctx.restore(); }
         if (artOnly || (!saved && !nav && !add)) continue;
         targets.append(hitTarget(k, r, fit, offset, {nav, add, saved}));
       }
@@ -171,10 +178,10 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
   }
   function paintAddKey(r, on) {
     ctx.save();
-    ctx.strokeStyle = on ? '#c4b5fd' : theme.print + 'aa'; ctx.lineWidth = on ? 3 : 2.4; ctx.setLineDash([9, 7]);
-    if (on) { ctx.shadowColor = '#a78bfa'; ctx.shadowBlur = 14; }
+    ctx.strokeStyle = on ? ACCENT : theme.print + 'aa'; ctx.lineWidth = on ? 3 : 2.4; ctx.setLineDash([9, 7]);
+    if (on) { ctx.shadowColor = ACCENT; ctx.shadowBlur = 14; }
     ctx.beginPath(); ctx.roundRect(r[0] + 3, r[1] + 3, r[2] - 6, r[3] - 6, 14); ctx.stroke(); ctx.setLineDash([]); ctx.shadowBlur = 0;
-    ctx.fillStyle = on ? '#ddd6fe' : theme.print; ctx.font = '800 ' + Math.round(r[3] * .36) + 'px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = on ? ACCENT : theme.print; ctx.font = '800 ' + Math.round(r[3] * .36) + 'px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText('+', r[0] + r[2] / 2, r[1] + r[3] * .44);
     ctx.font = '800 ' + Math.max(10, Math.round(r[3] * .13)) + 'px system-ui'; ctx.fillText('ADD', r[0] + r[2] / 2, r[1] + r[3] * .76);
     ctx.restore();
@@ -266,22 +273,23 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
   // The editor under the picture.
   function renderEditor() {
     if (dead) return;
-    const active = document.activeElement, focused = state.focus || (inspector.contains(active) ? active?.dataset.focusKey : null);
+    const active = document.activeElement, focused = state.focus || (inspector.contains(active) || pageHost?.contains(active) || keyHost?.contains(active) ? active?.dataset.focusKey : null);
     const caret = !state.focus && focused && typeof active.selectionStart === 'number' ? [active.value, active.selectionStart, active.selectionEnd, active.selectionDirection] : null;
     state.focus = null;
-    drawing = true; inspector.replaceChildren(); drawing = false;
+    drawing = true; inspector.replaceChildren(); pageHost?.replaceChildren(); keyHost?.replaceChildren(); drawing = false;
     const box = el('div', {className: 'deck-editor'});
     // Choosing an app for a new page is about that page, not the one shown.
-    if (state.panel?.kind !== 'new-page') box.append(pageBar());
+    if (state.panel?.kind !== 'new-page') (pageHost || box).append(pageBar());
     if (state.pro && state.panel) box.append(proNote());
     if (state.panel) box.append(panel());
     else {
       const k = key();
-      if (k) box.append(keyCard(k));
+      if (k) (keyHost || box).append(keyCard(k));
       box.append(shelf(k));
     }
+    onKey?.(!!key() && !state.panel);
     inspector.append(box);
-    const next = focused && [...inspector.querySelectorAll('[data-focus-key]')].find(n => n.dataset.focusKey === focused);
+    const next = focused && [pageHost, keyHost, inspector].flatMap(part => [...(part?.querySelectorAll('[data-focus-key]') || [])]).find(n => n.dataset.focusKey === focused);
     next?.focus({preventScroll: true});
     if (next && caret && next.value === caret[0]) next.setSelectionRange?.(...caret.slice(1));
   }
@@ -307,21 +315,21 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
     } else follow.append(el('span', {className: 'follow-text', textContent: first ? tr('Your phone’s main page.') : tr('A page you flip to with the arrows on your phone.')}));
     const change = el('button', {type: 'button', className: 'chip-btn follow-change', textContent: apps.length ? tr('Change apps') : tr('Follow an app')});
     change.dataset.focusKey = 'deck-follow'; change.dataset.helpOption = 'page-follow';
-    change.addEventListener('click', () => { state.panel = {kind: 'follow'}; state.key = null; renderEditor(); });
+    change.addEventListener('click', () => { state.panel = {kind: 'follow'}; state.key = null; renderEditor(); reveal(inspector.querySelector('.deck-apps')); });
     follow.append(change);
     bar.append(follow);
     const tools = el('div', {className: 'page-tools'});
     const style = el('div', {className: 'deck-style', role: 'radiogroup', ariaLabel: tr('Keys')});
     style.dataset.helpOption = 'deck-style';
-    for (const [id, title] of [['bright', tr('Bright')], ['glass', tr('Glass')]]) {
-      // The choice this phone shows: a free phone shows a glass deck (from a Pro phone) as Bright.
-      const on = (glass() ? 'glass' : 'bright') === id, b = el('button', {type: 'button', className: 'style-choice' + (on ? ' on' : ''), tabIndex: on ? 0 : -1});
+    for (const [id, title] of [['dark', tr('Dark')], ['glass', tr('Glass')]]) {
+      // The choice this phone shows: a free phone shows a glass deck (from a Pro phone) as Dark.
+      const on = (glass() ? 'glass' : 'dark') === id, b = el('button', {type: 'button', className: 'style-choice' + (on ? ' on' : ''), tabIndex: on ? 0 : -1});
       b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(on)); b.dataset.style = id; b.dataset.focusKey = 'deck-style:' + id;
       b.append(el('span', {className: 'style-art style-' + id}), el('span', {textContent: title}));
       if (id === 'glass' && !pro) b.append(el('span', {className: 'pro-tag', textContent: 'PRO'}));
       b.addEventListener('click', () => {
         if (on) return;
-        if (id === 'glass' && !pro) return needPro(d.style === 'glass' ? tr('This deck has glass keys on Pro phones. This phone shows them bright until it has Pro.') : tr('Glass keys come with Pro: dark glass keys with lit icons, like a studio deck.'));
+        if (id === 'glass' && !pro) return needPro(d.style === 'glass' ? tr('This deck has glass keys on Pro phones. This phone shows dark ones until it has Pro.') : tr('Glass keys come with Pro: dark glass keys with lit icons, like a studio deck.'));
         edit(x => { if (id === 'glass') x.style = 'glass'; else delete x.style; });
       });
       style.append(b);
@@ -361,8 +369,19 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
       if (value !== k.label) edit(x => { const target = written(x); if (target) target.label = value; }, {redraw: false}).then(live => { if (live) { draw(); paintTile(preview, key() || k, 120); } });
     });
     name.dataset.helpOption = 'key-name';
-    const does = el('p', {className: 'key-does', textContent: doesText(k.action, platform, d)});
-    fields.append(el('div', {className: 'keycard-top'}, el('label', {className: 'inspector-field key-name-field'}, el('span', {textContent: tr('Name')}), name), does));
+    const does = el('p', {className: 'key-does', textContent: k[slot] ? doesText(k[slot], platform, d) : tr('Nothing')});
+    const top = el('div', {className: 'keycard-top'}, el('div', {className: 'key-preview-tray'}, preview), el('label', {className: 'inspector-field key-name-field'}, el('span', {textContent: tr('Name')}), name));
+    // Tap, hold, double tap: which gesture the shelf below sets, and what it does now.
+    const gestures = el('div', {className: 'key-gestures', role: 'radiogroup', ariaLabel: tr('When you')});
+    gestures.dataset.helpOption = 'key-gesture';
+    for (const [id, title] of [['action', tr('Tap')], ['hold', tr('Hold')], ['double', tr('Double tap')]]) {
+      const on = slot === id, b = el('button', {type: 'button', className: 'gesture' + (on ? ' on' : '') + (id !== 'action' && k[id] ? ' set' : ''), tabIndex: on ? 0 : -1, textContent: title});
+      b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(on)); b.dataset.gesture = id; b.dataset.focusKey = 'deck-gesture:' + id;
+      if (k[id]) b.title = doesText(k[id], platform, d);
+      b.addEventListener('click', () => { stopRecording(); state.gesture = id; renderEditor(); });
+      gestures.append(b);
+    }
+    fields.append(top, el('div', {className: 'gesture-field'}, gestures), does);
     // Text to type, or a website: written here, saved as you type.
     const a = k[state.gesture];
     if (a?.type === 'text') {
@@ -383,7 +402,7 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
     const colours = el('div', {className: 'key-colours', role: 'radiogroup', ariaLabel: tr('Colour')});
     colours.dataset.helpOption = 'key-colour';
     for (const c of DECK_COLORS) {
-      const on = (k.color || '').toLowerCase() === c, b = el('button', {type: 'button', className: 'colour-led' + (on ? ' on' : ''), tabIndex: on ? 0 : -1});
+      const on = keyColor(k).toLowerCase() === c, b = el('button', {type: 'button', className: 'colour-led' + (on ? ' on' : ''), tabIndex: on ? 0 : -1});
       b.style.setProperty('--led', c); b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(on)); b.setAttribute('aria-label', tr('Colour ') + c); b.dataset.focusKey = 'deck-colour:' + c;
       b.addEventListener('click', () => edit(x => { const t = x.pages[state.page].keys.find(y => y.id === k.id); if (t) t.color = c; }));
       colours.append(b);
@@ -395,21 +414,14 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
       const on = (k.icon || null) === icon, b = el('button', {type: 'button', className: 'icon-cap' + (on ? ' on' : ''), tabIndex: on ? 0 : -1});
       b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(on)); b.setAttribute('aria-label', icon ? tr('Picture: ') + icon.replaceAll('-', ' ') : tr('No picture, a big name')); b.dataset.focusKey = 'deck-icon:' + icon;
       const c = el('canvas', {width: 64, height: 64}); b.append(c);
-      paintIcon(c, icon, k.color);
+      paintIcon(c, icon, keyColor(k));
       b.addEventListener('click', () => edit(x => { const t = x.pages[state.page].keys.find(y => y.id === k.id); if (!t) return; if (icon) t.icon = icon; else delete t.icon; }));
       icons.append(b);
     }
-    fields.append(el('div', {className: 'keycard-looks'}, colours, icons));
-    // Tap, hold, double tap: which gesture the shelf below sets.
-    const gestures = el('div', {className: 'key-gestures', role: 'radiogroup', ariaLabel: tr('When you')});
-    gestures.dataset.helpOption = 'key-gesture';
-    for (const [slot, title] of [['action', tr('Tap')], ['hold', tr('Hold')], ['double', tr('Double tap')]]) {
-      const on = state.gesture === slot, b = el('button', {type: 'button', className: 'gesture' + (on ? ' on' : '') + (slot !== 'action' && k[slot] ? ' set' : ''), tabIndex: on ? 0 : -1});
-      b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(on)); b.dataset.gesture = slot; b.dataset.focusKey = 'deck-gesture:' + slot;
-      b.append(el('b', {textContent: title}), el('small', {textContent: k[slot] ? doesText(k[slot], platform, d) : tr('Nothing')}));
-      b.addEventListener('click', () => { stopRecording(); state.gesture = slot; renderEditor(); });
-      gestures.append(b);
-    }
+    // Each is one line that shows what is chosen; the colours and pictures open under it.
+    const now = el('canvas', {className: 'pick-icon', width: 64, height: 64}); paintIcon(now, k.icon || null, keyColor(k));
+    const led = el('i', {className: 'pick-led'}); led.style.setProperty('--led', keyColor(k));
+    fields.append(el('div', {className: 'keycard-looks'}, choice({title: tr('Colour'), value: led, content: colours, id: 'key-colour'}), choice({title: tr('Picture'), value: now, content: icons, id: 'key-icon'})));
     const tools = el('div', {className: 'keycard-tools'});
     if (state.gesture !== 'action' && k[state.gesture]) {
       const clear = el('button', {type: 'button', className: 'chip-btn gesture-clear', textContent: (state.gesture === 'hold' ? tr('Hold') : tr('Double tap')) + tr(' does nothing')});
@@ -423,7 +435,7 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
     left.dataset.focusKey = 'deck-move-left'; right.dataset.focusKey = 'deck-move-right';
     left.disabled = i <= 0; right.disabled = i >= page().keys.length - 1;
     left.addEventListener('click', () => moveKeyBy(k.id, -1)); right.addEventListener('click', () => moveKeyBy(k.id, 1));
-    const back = el('button', {type: 'button', className: 'chip-btn key-done', textContent: tr('+ Add a new key instead')});
+    const back = el('button', {type: 'button', className: 'chip-btn key-done', textContent: tr('Done')});
     back.dataset.focusKey = 'deck-key-done';
     back.addEventListener('click', () => { stopRecording(); state.key = null; state.gesture = 'action'; draw(); renderEditor(); });
     const remove = el('button', {type: 'button', className: 'chip-btn danger key-remove', textContent: tr('Remove key')});
@@ -433,8 +445,8 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
     const moves = el('div', {className: 'inspector-field key-moves'}, el('span', {textContent: tr('Move')}), left, right);
     moves.dataset.helpOption = 'key-move';
     tools.append(moves, remove, back);
-    fields.append(el('div', {className: 'keycard-bottom'}, el('div', {className: 'gesture-field'}, gestures), tools));
-    card.append(el('div', {className: 'key-preview-tray'}, preview), fields);
+    fields.append(tools);
+    card.append(fields);
     return card;
   }
   // Several steps on one key (Pro): the steps in order, each with its wait.
@@ -467,7 +479,7 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
       {id: 'app', name: 'Open an app', key: {label: 'App', icon: 'windows', color: COLORS.apps}, group: 'apps'},
       {id: 'website', name: 'Open a website', key: {label: 'Website', icon: 'globe', color: COLORS.web}, group: 'web'},
       {id: 'text', name: 'Type text', key: {label: 'Text', icon: 'chat', color: COLORS.text}, group: 'suggested'},
-      {id: 'multi', name: 'Several steps, one press', pro: true, key: {label: 'Steps', icon: 'right', color: '#f59e0b'}, group: 'streaming'},
+      {id: 'multi', name: 'Several steps, one press', pro: true, key: {label: 'Steps', icon: 'right', color: COLORS.system}, group: 'streaming'},
     ];
   }
   // The library contains fixed labels. Dynamic titles already contain a
@@ -478,7 +490,7 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
     const onPage = new Set(p.keys.map(k => JSON.stringify(k.action)));
     const pageTiles = d.pages.length > 1 ? d.pages.filter(q => q.id !== p.id).map(q => ({id: 'page:' + q.id, name: tr('Show the page “{0}”',q.name), group: 'pages', key: {label: short(q.name), icon: 'right', color: COLORS.page, action: {type: 'page', page: q.id}}})) : [];
     const steam = (steamList || []).map(g => ({id: 'steam:' + g.appId, name: g.name, group: 'steam', key: {label: short(g.name), icon: 'gamepad', color: COLORS.steam, action: {type: 'steam', op: 'launch', appId: String(g.appId)}}}));
-    const obs = obsState?.connected ? [...(obsState.scenes || []).map(scene => ({id: 'obs-scene:' + scene, name: tr('OBS: switch to “{0}”',scene), group: 'streaming', pro: true, key: {label: short(scene), icon: 'camera', color: '#ef4444', light: 'obs-scene:' + scene, action: {type: 'obs', op: 'scene', scene}}})), ...(obsState.inputs || []).map(input => ({id: 'obs-mute:' + input, name: tr('OBS: mute “{0}”',input), group: 'streaming', pro: true, key: {label: short(input), icon: 'mic-off', color: COLORS.talk, light: 'obs-mute:' + input, action: {type: 'obs', op: 'mute-toggle', input}}}))] : [];
+    const obs = obsState?.connected ? [...(obsState.scenes || []).map(scene => ({id: 'obs-scene:' + scene, name: tr('OBS: switch to “{0}”',scene), group: 'streaming', pro: true, key: {label: short(scene), icon: 'camera', color: COLORS.place, light: 'obs-scene:' + scene, action: {type: 'obs', op: 'scene', scene}}})), ...(obsState.inputs || []).map(input => ({id: 'obs-mute:' + input, name: tr('OBS: mute “{0}”',input), group: 'streaming', pro: true, key: {label: short(input), icon: 'mic-off', color: COLORS.talk, light: 'obs-mute:' + input, action: {type: 'obs', op: 'mute-toggle', input}}}))] : [];
     const all = [...specialTiles(), ...shelfEntries, ...pageTiles, ...steam, ...obs];
     const q = state.search.trim().toLowerCase();
     if (q) return all.filter(e => tileName(e).toLowerCase().includes(q) || e.name.toLowerCase().includes(q) || String(e.key.label).toLowerCase().includes(q) || (e.app || '').toLowerCase().includes(q));
@@ -502,9 +514,6 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
         ? 'Choose what holding “{0}” does' : 'Choose what a double tap on “{0}” does',keyName)
       : tr('Add a key to “{0}”',p.name);
     const sub = multi ? tr('Each key you click is added as the next step.') : k ? tr('Click a key below. Your phone changes at once.') : full ? tr('“{0}” is full: {1} of {2} keys. Remove one, or add a page.',p.name,p.keys.length,capacity()) : tr('Click a key below to put it on this page. To change a key instead, click it on the picture.');
-    box.append(el('div', {className: 'shelf-head'}, el('h3', {textContent: title}), el('p', {textContent: sub})));
-    // What Pro adds, said right where it was asked for.
-    if (state.pro) box.append(proNote());
     const search = el('input', {type: 'search', value: state.search, className: 'shelf-search', placeholder: tr('Find a key: copy, mute, screenshot…'), ariaLabel: tr('Find a key'), spellcheck: false});
     search.dataset.focusKey = 'deck-search'; search.dataset.helpOption = 'deck-search';
     search.addEventListener('input', () => { state.search = search.value; renderTiles(); });
@@ -518,7 +527,10 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
       b.addEventListener('click', () => { state.shelf = id; state.search = ''; if (id === 'steam') loadSteam(); if (id === 'streaming') loadObs(); renderEditor(); });
       chips.append(b);
     }
-    box.append(el('div', {className: 'shelf-tools'}, search, chips));
+    box.append(el('div', {className: 'shelf-line'}, el('div', {className: 'shelf-head'}, el('h3', {textContent: title}), el('p', {textContent: sub, title: sub})), search));
+    // What Pro adds, said right where it was asked for.
+    if (state.pro) box.append(proNote());
+    box.append(chips);
     const tiles = el('div', {className: 'deck-tiles', role: 'list'});
     box.append(tiles);
     function renderTiles() {
@@ -570,12 +582,12 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
     const k = key(), slot = state.gesture;
     if (e.id === 'record') { state.recording ? stopRecording() : startRecording(); return; }
     stopRecording();
-    if (e.id === 'app') { state.panel = {kind: 'key-app'}; renderEditor(); return; }
+    if (e.id === 'app') { state.panel = {kind: 'key-app'}; renderEditor(); reveal(inspector.querySelector('.deck-apps')); return; }
     // A key of several steps takes what is clicked as its next step (see place); what is written first has no words yet.
     if (k?.[slot]?.type === 'multi' && ['website', 'text', 'multi'].includes(e.id)) return;
     const made = e.id === 'website' ? {label: 'Website', icon: 'globe', color: COLORS.web, action: {type: 'open', target: {kind: 'url', value: ''}}}
       : e.id === 'text' ? {label: 'Text', icon: 'chat', color: COLORS.text, action: {type: 'text', text: ''}}
-      : e.id === 'multi' ? {label: 'Steps', icon: 'right', color: '#f59e0b', action: {type: 'multi', steps: []}}
+      : e.id === 'multi' ? {label: 'Steps', icon: 'right', color: COLORS.system, action: {type: 'multi', steps: []}}
       : structuredClone(e.key);
     if (['website', 'text'].includes(e.id) && k && slot === 'action') state.focus = e.id === 'text' ? 'deck-key-text' : 'deck-key-url';
     await place(made, {select: ['website', 'text', 'multi'].includes(e.id)});
@@ -716,7 +728,7 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
     const known = Object.values(APPS).find(a => [a.mac, a.windows, a.linux].includes(app.value));
     const recipe = recipeForApp(app.value, platform), icon = recipe === 'browser' ? 'globe' : ['finder', 'files'].includes(recipe) ? 'folder' : known && ['spotify', 'music'].some(n => APPS[n] === known) ? 'music' : undefined;
     state.panel = null;
-    place({label: short(app.name), ...(icon ? {icon} : {}), color: known?.color || COLORS.apps, action: {type: 'open', target: {kind: 'app', value: app.value}}}).catch(reportError);
+    place({label: short(app.name), ...(icon ? {icon} : {}), color: COLORS.apps, action: {type: 'open', target: {kind: 'app', value: app.value}}}).catch(reportError);
   }
   function toggleFollow(id) {
     const os = osOf(platform);
@@ -766,7 +778,7 @@ export function createDeckStudio({host, inspector, phone, deck, save, turnPage, 
     const g = c.getContext('2d'), scale = c.width / size;
     g.resetTransform(); g.clearRect(0, 0, c.width, c.height); g.scale(scale, scale);
     const icon = phoneIcon(k.icon, newIcons);
-    paintKey(g, {label: k.label || '', ...(icon ? {icon} : {}), color: k.color || COLORS.system, fill: !glass()}, [2, 2, size - 4, size - 4], theme, {shape: 'screen'});
+    paintKey(g, {label: k.label || '', ...(icon ? {icon} : {}), color: keyColor(k), fill: !glass()}, [2, 2, size - 4, size - 4], theme, {shape: 'screen'});
   }
   function paintIcon(c, icon, color) {
     const g = c.getContext('2d'); g.resetTransform(); g.clearRect(0, 0, 64, 64); g.scale(2, 2);

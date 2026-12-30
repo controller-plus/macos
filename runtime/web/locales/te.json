@@ -199,7 +199,6 @@
   "Choose the apps “{0}” shows for": "“{0}” కనిపించాల్సిన యాప్‌లను ఎంచుకోండి",
   "Choose the body, buttons, screen and effect separately. Mixes need Pro on this phone.": "బాడీ, బటన్‌లు, స్క్రీన్, ఎఫెక్ట్ విడివిడిగా ఎంచుకోండి. కలయికలకు ఈ ఫోన్‌లో Pro అవసరం.",
   "Choose the colour of this deck button on your phone.": "ఫోన్‌లో ఈ డెక్ బటన్ రంగు ఎంచుకోండి.",
-  "Choose the controller your game shows on screen. The phone’s buttons then carry the same letters or shapes: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are. Choose No controller when the game should get only keys and the mouse: this computer then shows it no gamepad, and a button with no key or mouse action does nothing.": "మీ గేమ్ స్క్రీన్‌పై చూపించే కంట్రోలర్‌ను ఎంచుకోండి. ఫోన్ బటన్‌లపై అవే అక్షరాలు లేదా ఆకారాలు కనిపిస్తాయి: Xboxకు కింద A, PlayStationకు నాలుగు ఆకారాలు, Nintendoకు కింద B. మీరు సెట్ చేసిన కీలు మారవు. గేమ్‌కు కీలు, మౌస్ మాత్రమే కావాలంటే కంట్రోలర్ లేదు ఎంచుకోండి. అప్పుడు కంప్యూటర్ గేమ్‌కు గేమ్‌ప్యాడ్‌ను చూపించదు. కీ లేదా మౌస్ చర్య లేని బటన్ ఏమీ చేయదు.",
   "Choose the deck page this button will show on your phone.": "ఈ బటన్ ఫోన్‌లో చూపించే డెక్ పేజీ ఎంచుకోండి.",
   "Choose the four keys this stick presses, one for each direction. W A S D and the arrow keys are one click; or press your own key for each direction.": "ఈ స్టిక్ నొక్కే నాలుగు కీలను ఎంచుకోండి, ప్రతి దిశకు ఒకటి చొప్పున. W A S D లేదా బాణం కీలను ఒక్క క్లిక్‌తో ఎంచుకోండి లేదా ప్రతి దిశకు మీకు నచ్చిన కీని నొక్కండి.",
   "Choose the games for": "దీనికి గేమ్‌లు ఎంచుకోండి:",
@@ -1471,6 +1470,20 @@
   "“{0}” is full: {1} of {2} keys. Remove one, or add a page.": "“{0}” నిండిపోయింది: {2} కీలలో {1} వాడుకలో ఉన్నాయి. ఒక కీని తీసివేయండి లేదా పేజీని జోడించండి.",
   "“{0}” is now in front.": "ఇప్పుడు “{0}” ముందుంది.",
   "”. Sounds, pictures and apps stay on the computer that exported it: choose them again here.": "”. సౌండ్లు, చిత్రాలు, యాప్‌లు డెక్‌ను ఎగుమతి చేసిన కంప్యూటర్‌లోనే ఉంటాయి. వాటిని ఇక్కడ మళ్లీ ఎంచుకోండి.",
-  "← Move": "← జరపండి"
+  "← Move": "← జరపండి",
+  "Dark": "ముదురు రంగు",
+  "This deck has glass keys on Pro phones. This phone shows dark ones until it has Pro.": "Pro ఉన్న ఫోన్లలో ఈ ప్యానెల్‌లో గాజు కీలు ఉంటాయి. ఈ ఫోన్‌లో Pro వచ్చే వరకు ముదురు రంగు కీలు కనిపిస్తాయి.",
+  "Dark keys are rubber with a coloured picture. Glass keys are lit from behind, like a studio deck. Glass needs Pro on that phone.": "ముదురు రంగు కీలు రబ్బరుతో చేసినవి. వాటిపై రంగుల బొమ్మ ఉంటుంది. స్టూడియో కంట్రోల్ ప్యానెల్‌లా గాజు కీల వెనుక నుంచి వెలుతురు వస్తుంది. గాజు కీల కోసం ఆ ఫోన్‌లో Pro ఉండాలి.",
+  "In games this phone is": "గేమ్‌లలో ఈ ఫోన్ పాత్ర",
+  "What every button does": "ఏ బటన్ ఏం చేస్తుంది",
+  "Use it for these games": "ఈ గేమ్‌లకు వాడు",
+  "Profile and buttons": "ప్రొఫైల్, బటన్లు",
+  "Sound and feel": "సౌండ్, స్పర్శానుభూతి",
+  "Ready-made": "రెడీమేడ్ లుక్‌లు",
+  "Build your own": "నీ కంట్రోలర్ నువ్వే తయారు చేసుకో",
+  "Add my Steam games": "నా Steam గేమ్‌లను జోడించు",
+  "Your own": "నీ సొంతది",
+  "Lock screen": "స్క్రీన్ లాక్",
+  "Pick what your game shows on screen: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are.": "గేమ్ స్క్రీన్‌పై చూపించేది ఎంచుకో: Xbox అయితే కింద A, PlayStation అయితే నాలుగు ఆకారాలు, Nintendo అయితే కింద B. నువ్వు సెట్ చేసిన కీబోర్డ్ కీలు మారవు."
  }
 }

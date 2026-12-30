@@ -47,11 +47,11 @@ test('studio: live controllers, cartridges, direct editing, Look and responsive 
   for(const [os,label]of [['macOS','mac'],['Windows','windows'],['Linux','linux']]){
    caps(os);await pause(100);let dimensions=[];
    for(const [m,id]of [['gamepad','gamepad'],['keys','arrows'],['trackpad','pointer'],['keyboard','typing'],['deck','browser']]){await mode(m,id);await shot(label+'-'+m);dimensions.push(await page.$eval('.hero',e=>{const b=e.getBoundingClientRect();return [b.width,b.height];}));}
-   // The four controller modes share one picture size; a deck's picture is taller by design (its keys
-   // stay readable), the same width, and the page's picture height says so (deck.css).
+   // The four controller modes share one picture size. A deck's picture is as wide and nearly as tall:
+   // the keys to pick from stand under it in the same window.
    const shared=dimensions.slice(0,4),deckSize=dimensions[4];
    assert(shared.every(d=>d.every((n,i)=>Math.abs(n-shared[0][i])<1)),label+' mode panels stay the same size: '+JSON.stringify(dimensions));
-   assert(Math.abs(deckSize[0]-shared[0][0])<1&&deckSize[1]>=shared[0][1],label+' the deck picture is as wide and at least as tall: '+JSON.stringify(dimensions));
+   assert(Math.abs(deckSize[0]-shared[0][0])<1&&deckSize[1]>=shared[0][1]*.9,label+' the deck picture is as wide and nearly as tall: '+JSON.stringify(dimensions));
    assert.equal(await page.$eval('#stage-phone',e=>getComputedStyle(e).getPropertyValue('--picture-h').trim()!==''),true);
   }
   caps('macOS');await mode('gamepad','gamepad');
@@ -60,18 +60,22 @@ test('studio: live controllers, cartridges, direct editing, Look and responsive 
   await mode('keys','arrows');await clickWhenReady(page,'[data-control="b0"]');await clickWhenReady(page,'.kind-tile[data-kind=key]');await page.waitForSelector('.key-target.listening');await shot('mac-change-key');await page.keyboard.press('Backspace');await pause(150);assert.match(await page.$eval('.inspect-title',e=>e.innerText),/Bksp|Backspace/);
   p.input([0]);await pause(80);assert(await page.$eval('[data-control="b0"]',e=>e.classList.contains('live')));await shot('mac-live-key');p.input([]);
   await shot('mac-profile-tools');
+  // The profile's own line is behind the button's page: Done goes back to it.
+  await clickWhenReady(page,'.editor-done');
   await clickWhenReady(page,'[data-give="'+q.id+'"]');await pause(120);await shot('mac-give-profile');
   const shared=await page.$eval('.cartridge.in b',e=>e.textContent);assert(shared.startsWith('My'));
+  // In a small window the open list lies over the picture: Escape folds it.
+  await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.querySelector('.profile-pick').open);
   await clickWhenReady(page,'[data-control="b1"]');await clickWhenReady(page,'.kind-tile[data-kind=key]');await page.waitForSelector('.key-target.listening');await page.keyboard.press('KeyJ');await page.waitForSelector('.shared-edit-notice');await shot('mac-shared-profile');await clickWhenReady(page,'.shared-edit-notice .primary');await pause(160);
   // The deck: nothing selected, so a key picked from the shelf (or recorded by pressing it) is added.
   await mode('deck','browser');await shot('mac-deck-add');await clickWhenReady(page,'.deck-tile[data-entry="record"]');await page.keyboard.down('Meta');await page.keyboard.press('KeyY');await page.keyboard.up('Meta');await page.waitForSelector('.deck-hit[aria-label^="⌘Y"]');await pause(160);await shot('mac-deck-shortcut');
   await clickWhenReady(page,'.deck-tile[data-entry="text"]');await page.waitForSelector('[aria-label="Text to type"]');const typedKey=await page.$eval('.deck-hit.selected',e=>e.dataset.key);await page.type('[aria-label="Text to type"]','Hello');await until(async()=>{const state=await(await fetch(c.base+'/api/status',{headers:{Authorization:'Bearer '+c.app.ownerToken}})).json(),id=state.room.players.find(x=>x.id===p.id).studioProfileId;return state.decks.find(d=>d.id===id)?.pages.some(p=>p.keys.some(k=>k.id===typedKey&&k.action.type==='text'&&k.action.text==='Hello'));});await page.waitForFunction(()=>{const e=document.querySelector('[aria-label="Text to type"]');return document.activeElement===e&&e.selectionStart===5;});await shot('mac-deck-text');
   p.frame({type:'status',pro:false});await pause(100);await page.keyboard.press('Escape');await clickWhenReady(page,'.deck-chip[data-shelf="streaming"]');await clickWhenReady(page,'.deck-tile[data-entry="obs-live"]');await shot('mac-deck-pro');
   p.frame({type:'status',pro:true,settingsKeys:settings.map(s=>s.id)});await pause(100);await clickWhenReady(page,'.deck-chip[data-shelf="streaming"]');await shot('mac-deck-pro-unlocked');
-  await mode('gamepad','gamepad');await clickWhenReady(page,'.shelf-chip[data-shelf=throwback]');await clickWhenReady(page,'[data-finish="indigo"]');await pause(120);await shot('mac-look-pro');
-  p.frame({type:'status',pro:false,settingsKeys:settings.map(s=>s.id)});await pause(100);await clickWhenReady(page,'.shelf-chip[data-shelf=alive]');await clickWhenReady(page,'[data-finish="neon"]');await shot('mac-look-preview');
+  await mode('gamepad','gamepad');await clickWhenReady(page,'[data-finish="indigo"]');await pause(120);await shot('mac-look-pro');
+  p.frame({type:'status',pro:false,settingsKeys:settings.map(s=>s.id)});await pause(100);await clickWhenReady(page,'[data-finish="neon"]');await shot('mac-look-preview');
   if(width===1280){await page.waitForFunction(()=>document.querySelector('[data-finish="classic"]')?.getAttribute('aria-checked')==='true');assert.match(await page.$eval('.pro-offer',e=>e.innerText),/Get Pro in the phone app/);}
-  for(const [m,id]of [['deck','browser'],['trackpad','pointer'],['keyboard','typing']]){await mode(m,id);await clickWhenReady(page,'.shelf-chip[data-shelf=alive]');await clickWhenReady(page,'[data-finish="neon"]');await shot('mac-look-'+m);}
+  for(const [m,id]of [['deck','browser'],['trackpad','pointer'],['keyboard','typing']]){await mode(m,id);await clickWhenReady(page,'[data-finish="neon"]');await shot('mac-look-'+m);}
   
   await clickWhenReady(page,'[data-phone^="remembered:"]');await shot('mac-remembered');await clickWhenReady(page,'[data-phone="'+p.id+'"]');
   await clickWhenReady(page,'#settings-open');await shot('mac-settings');await clickWhenReady(page,'#settings-close');
@@ -85,10 +89,10 @@ test('studio: live controllers, cartridges, direct editing, Look and responsive 
   await mode('gamepad','gamepad');for(const type of ['xbox','playstation','nintendo']){await clickWhenReady(page,'.type-tile[data-type="'+type+'"]');await page.waitForFunction(t=>document.querySelector('.type-tile[data-type="'+t+'"]')?.getAttribute('aria-checked')==='true',{},type);await shot(label+'-type-'+type);}
   await clickWhenReady(page,'[data-control="b0"]');await shot(label+'-pad-remap');
   await mode('keys','arrows');await clickWhenReady(page,'[data-control="b0"]');await clickWhenReady(page,'.kind-tile[data-kind=key]');await page.waitForSelector('.key-target.listening');await shot(label+'-change-key');await page.keyboard.press('Escape');
-  await shot(label+'-profile-tools');await clickWhenReady(page,'[data-give="'+q.id+'"]');await pause(80);await shot(label+'-give-profile');
+  await shot(label+'-profile-tools');await clickWhenReady(page,'.editor-done');await clickWhenReady(page,'[data-give="'+q.id+'"]');await pause(80);await shot(label+'-give-profile');
   await mode('deck','browser');await shot(label+'-deck-add');p.frame({type:'status',pro:false});await pause(80);await clickWhenReady(page,'.deck-chip[data-shelf="streaming"]');await clickWhenReady(page,'.deck-tile[data-entry="obs-live"]');await shot(label+'-deck-pro');
   p.frame({type:'status',pro:true});await pause(80);await clickWhenReady(page,'.deck-chip[data-shelf="streaming"]');await shot(label+'-deck-pro-unlocked');
-  await mode('gamepad','gamepad');await clickWhenReady(page,'.shelf-chip[data-shelf=throwback]');await clickWhenReady(page,'[data-finish="indigo"]');await shot(label+'-look-pro');p.frame({type:'status',pro:false});await pause(80);await clickWhenReady(page,'.shelf-chip[data-shelf=alive]');await clickWhenReady(page,'[data-finish="neon"]');await shot(label+'-look-preview');for(const [m,id]of [['deck','browser'],['trackpad','pointer'],['keyboard','typing']]){await mode(m,id);await clickWhenReady(page,'.shelf-chip[data-shelf=alive]');await clickWhenReady(page,'[data-finish="neon"]');await shot(label+'-look-'+m);}
+  await mode('gamepad','gamepad');await clickWhenReady(page,'[data-finish="indigo"]');await shot(label+'-look-pro');p.frame({type:'status',pro:false});await pause(80);await clickWhenReady(page,'[data-finish="neon"]');await shot(label+'-look-preview');for(const [m,id]of [['deck','browser'],['trackpad','pointer'],['keyboard','typing']]){await mode(m,id);await clickWhenReady(page,'[data-finish="neon"]');await shot(label+'-look-'+m);}
   await clickWhenReady(page,'[data-phone^="remembered:"]');await shot(label+'-remembered');await clickWhenReady(page,'[data-phone="'+p.id+'"]');await clickWhenReady(page,'#settings-open');await shot(label+'-settings');await clickWhenReady(page,'#settings-close');
   c.app.helperMessage({type:'capabilities',os,gamepadAvailable:false,gamepadEntitled:false,...(os==='Windows'?{vigemBus:'missing'}:{})});await shot(label+'-unavailable');caps(os);
   await c.api({action:'ask-new-phones',enabled:true});const waiting=await c.phone({name:'Alex’s phone'});await page.waitForSelector('#join-dialog[open]');await shot(label+'-wants-to-join');await clickWhenReady(page,'#join-remove');waiting.ws.terminate();await c.api({action:'ask-new-phones',enabled:false});

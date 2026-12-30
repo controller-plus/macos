@@ -1,11 +1,16 @@
 import { NEUTRAL } from "./controls.mjs";
 
+/** Whether a phone gives its volume buttons to a game that asks with a view's `volumeKeys`. The phone says so when
+ * it joins. The Android app does. An iPhone and a browser never can. Takes what a `join` event brings, one of
+ * the `players` of a room or a ControllerHost, or a record of trackPlayers. */
+export const hasVolumeKeys = (player) => Array.isArray(player?.capabilities) && player.capabilities.includes("input.volume-keys");
+
 /**
  * One record per seat of a room (`createRoom`) or a `ControllerHost`, kept through every way a
  * seat comes and goes: a phone joins, drops out (its seat stays for five minutes) and comes back
  * with the same id, the game removes it or the seat expires, and, in a room, the page's own
  * connection to the relay drops and comes back. Each record has `id`, `name`, `source`,
- * `connected`, `input` (neutral whenever the phone is away), `network`, `route` and
+ * `connected`, `input` (neutral whenever the phone is away), `capabilities`, `network`, `route` and
  * `reservedUntil`.
  *
  * The game keeps its own state on the same record: `create(player)` returns the fields for a new
@@ -36,6 +41,7 @@ export function trackPlayers(room, { create = () => ({}), joined = () => {}, cha
     }
     record.name = remote.name;
     record.source = remote.source ?? "phone";
+    record.capabilities = [...(remote.capabilities ?? [])];
     record.connected = !!isConnected(remote);
     record.network = remote.connection?.network ?? remote.network ?? "unknown";
     record.route = remote.connection?.route ?? "unknown";

@@ -172,7 +172,7 @@ export function createDeckEditor({ api, changed = () => {}, image = null, upload
     if (!preview || !deck()) return;
     const view = deckSurface(deck(), pageIndex, { editing: true });
     // The key being edited wears the lit collar in the picture.
-    const grid = view.surface.root.children[1].children.find((c) => c.shape === "screen");
+    const keysOf = (n) => n.shape === "screen" ? n : (n.children || []).map(keysOf).find(Boolean), grid = keysOf(view.surface.root);
     for (const k of grid.keys) k.selected = k.id === keyId;
     preview.show(view);
   }

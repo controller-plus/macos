@@ -97,7 +97,10 @@ test('join dialog opens with the phone picture, name and real code; Enter does n
   assert.equal(await c.page.$eval('#join-title', n => n.textContent), "Kaan wants to join");
   assert.equal(await c.page.$eval('#join-code', n => n.textContent), p.pairingCode);
   assert.match(await c.page.$eval('#join-picture .pc-art', n => n.className),/role-(keys|gamepad)/);
-  assert.equal(await c.page.$eval('#join-picture .role-art',n=>getComputedStyle(n).backgroundImage),await c.page.$eval('.mode-tile.on .role-art',n=>getComputedStyle(n).backgroundImage),'the joining phone picture matches its selected mode');
+  // The mode line shows a small symbol, the dialog a picture: both of the mode this phone has.
+  const role = n => [...n.classList].find(name => name.startsWith('role-'));
+  assert.equal(await c.page.$eval('#join-picture .pc-art', role), await c.page.$eval('.mode-tile.on', role), 'the joining phone picture matches its selected mode');
+  assert.match(await c.page.$eval('#join-picture .role-art', n => getComputedStyle(n).backgroundImage), /mode-(keys|gamepad)/);
   assert.equal(await c.page.$eval('#join-dialog', n => n.getAttribute('aria-modal')), 'true');
   assert.equal(await c.page.evaluate(() => document.activeElement.id), 'join-title');
   const ax = await c.page.accessibility.snapshot({ interestingOnly: false });
@@ -123,16 +126,22 @@ test('Remove sends the existing action and removes the phone', async t => {
 });
 
 test('Later and Escape fold to glowing card and line, restore focus, and never approve', async t => {
-  const c = await setup(t); await c.page.focus('#rotate');
+  const c = await setup(t); await c.page.focus('#settings-open');
   const p = await c.phone(); await c.open(); await c.page.click('#join-later'); await c.closed();
   assert.equal(c.app.seats.get(p.playerId).approved, false);
-  assert.equal(await c.page.evaluate(() => document.activeElement.id), 'rotate');
+  assert.equal(await c.page.evaluate(() => document.activeElement.id), 'settings-open');
   assert.equal(await c.page.title(), '● Kaan wants to join');
   for (const selector of ['.phone-card.waiting', '.row-note.waiting']) {
     assert.equal(await c.page.$eval(selector, n => getComputedStyle(n).animationName), 'waiting-pulse');
   }
   await c.page.click('.phone-card.waiting'); await c.open();
   await c.page.keyboard.press('Escape'); await c.closed();
+  // What had the keyboard is hidden by now: the phone's own card takes it, and Enter asks again.
+  await c.page.$eval('.phone-card.waiting', n => n.blur());
+  await c.page.click('.row-note.waiting button'); await c.open();
+  await c.page.evaluate(() => { document.querySelector('.row-note.waiting').hidden = true; document.querySelector('.row-note.waiting').style.display = 'none'; });
+  await c.page.keyboard.press('Escape'); await c.closed();
+  assert.equal(await c.page.evaluate(() => document.activeElement.dataset.phone), p.playerId);
   assert.equal(c.actions.filter(a => ['let-in', 'remove'].includes(a.action)).length, 0);
 });
 

@@ -2,7 +2,7 @@ import './support/reserved-ports.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import {studioBrowser,studioPage,clickWhenReady} from './support/studio-browser.mjs';
+import {studioBrowser,studioPage,clickWhenReady,openLine} from './support/studio-browser.mjs';
 import {pause,until} from './support/desktop-review-fixture.mjs';
 import {looksSettings} from './support/looks-fixture.mjs';
 import {mixSettings} from './support/mix-match-fixture.mjs';
@@ -14,7 +14,8 @@ async function fixture(t){const browser=await studioBrowser(t),c=await studioPag
 
 test('structure tiles: Classic colours, accent, and 4% distinct pixels at the actual 1024×700 size in every finish',{timeout:180000},async t=>{
  const {page,p}=await fixture(t);p.frame({type:'settings',settings:looksSettings});p.frame({type:'status',pro:true,settingsKeys:looksSettings.map(r=>r.id)});await page.waitForSelector('[data-choice=layout]');
- const sizes=await page.$$eval('.picture-choices',es=>Object.fromEntries(es.map(e=>[e.dataset.choice,e.clientWidth])));
+ // Each line's pictures at the size they have when it is open.
+ const sizes=await page.$$eval('.pick .picture-choices',es=>Object.fromEntries(es.map(e=>{const line=e.closest('.pick');line.open=true;const width=e.clientWidth;line.open=false;return [e.dataset.choice,width];})));
  const result=await page.evaluate(async sizes=>{
   const {pictureChoices}=await import('/web/picture-choices.mjs'),{FINISHES}=await import('/sdk/web/finish-catalogue.mjs'),{matchedLook}=await import('/sdk/web/look-mix.mjs');
   const choices={layout:['auto','classic','full','stick','two','compact'],triggers:['inner','stacked','off'],'remote-hand':['left','right'],shape:['gamepad','wheel','flight','remote'],labels:['auto','standard','classic'],letters:['standard','classic'],symbols:['auto','standard','classic','playstation'],'remote-buttons':['off','1','2'],'remote-stick':['off','on']};
@@ -25,7 +26,7 @@ test('structure tiles: Classic colours, accent, and 4% distinct pixels at the ac
   function diff(a,b){if(a.w!==b.w||a.h!==b.h)throw Error('Tile sizes differ');let changed=0;for(let n=0;n<a.data.length;n+=4)if(Math.max(...[0,1,2].map(k=>Math.abs(a.data[n+k]-b.data[n+k])))>=12)changed++;return changed/(a.w*a.h);}
   for(const [setting,values]of Object.entries(choices)){
    const id=['letters','symbols'].includes(setting)?'labels':setting;
-   root.style.width=(sizes[id]||sizes.layout)+'px';root.className='look-fields';let classic;
+   root.style.width=(sizes[id]||sizes.layout)+24+'px';root.style.maxHeight='none';root.className='look-fields pick-pop';let classic;
    for(const finish of FINISHES){const group=pictureChoices({id,title:id,options:values.map(v=>[v,v]),value:values[0],change(){},preview:{finish,look:matchedLook(finish),colour:'#320900',lcdColour:'#000000',mode:'gamepad',layout:'full',view:{completeControls:true}}});const field=document.createElement('div');field.className='inspector-field';field.append(group);root.replaceChildren(field);await settle();
     const arts=[...group.querySelectorAll('.choice-art')].map(pixels);sizesUsed[id]=arts.map(a=>[a.w,a.h]);if(!classic)classic=arts;
     for(let i=0;i<arts.length;i++){invariantChecks++;if(diff(arts[i],classic[i])!==0)errors.push({id,finish,value:values[i],reason:'finish changed structure colours'});for(let j=i+1;j<arts.length;j++){const ratio=diff(arts[i],arts[j]);pairs++;minimum[id]=Math.min(minimum[id]??1,ratio);if(ratio<.04)errors.push({id,finish,a:values[i],b:values[j],ratio});}}
@@ -40,7 +41,7 @@ test('structure tiles: Classic colours, accent, and 4% distinct pixels at the ac
  for(const [setting,values]of result.settings){
   const boxes=await page.evaluate(async({setting,values,sizes})=>{
    const id=['letters','symbols'].includes(setting)?'labels':setting,{pictureChoices}=await import('/web/picture-choices.mjs');
-   const root=document.createElement('div');root.id='structure-pixel-sample';root.className='look-fields';root.style.cssText=`position:fixed;left:0;top:0;width:${sizes[id]||sizes.layout}px;z-index:10000;background:#15121f;--mode:#ff5a5f`;
+   const root=document.createElement('div');root.id='structure-pixel-sample';root.className='look-fields pick-pop';root.style.cssText=`position:fixed;left:0;top:0;max-height:none;border:0;padding:0;width:${sizes[id]||sizes.layout}px;z-index:10000;background:#15121f;--mode:#ff5a5f`;
    const field=document.createElement('div');field.className='inspector-field';const group=pictureChoices({id,title:id,options:values.map(v=>[v,v]),value:values[0],change(){}});group.querySelectorAll('.on').forEach(e=>e.classList.remove('on'));field.append(group);root.append(field);document.body.append(root);window.stopStructureSample=()=>{group.dispose();root.remove();};
    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(r))));
    const bounds=root.getBoundingClientRect();return [...group.children].map(e=>{const r=e.getBoundingClientRect();return {id:e.dataset.value,x:r.x-bounds.x,y:r.y-bounds.y,w:r.width,h:r.height};});
@@ -56,39 +57,33 @@ test('structure tiles: Classic colours, accent, and 4% distinct pixels at the ac
  delete result.settings;await record('structure-tiles',result);assert.equal(result.errorCount,0);
 });
 
-test('Look shelf chips keep every shelf and the whole mixer in reach at three window sizes',{timeout:120000},async t=>{
+test('the Look row keeps every finish and the whole mixer in reach at three window sizes',{timeout:120000},async t=>{
  const c=await fixture(t),{page,p}=c;let current=matchedLook('lava');const report=()=>p.frame({type:'settings',settings:mixSettings(current)});report();p.frame({type:'status',pro:true,settingsKeys:mixSettings().map(r=>r.id)});
  p.ws.on('message',data=>{const f=JSON.parse(data);if(f.type==='settings'&&f.set){current=candidateLook(mixSettings(current),f.set);report();}});
- await page.waitForSelector('.mix-panel');assert((await page.$$('.shelf-chip')).length>=8,'Every shelf and Mix and match need a visible navigation chip');assert.equal(await page.$eval('.shelf-chip[aria-selected=true]',e=>e.dataset.shelf),'alive');
- const cases=[];
+ await page.waitForSelector('.mix-panel');
+ const shown=()=>page.$$eval('.shelf-chip',es=>es.filter(e=>e.checkVisibility()).map(e=>[e.dataset.shelf,e.getAttribute('aria-selected')]));
+ assert.deepEqual(await shown(),[['free','true'],['mix-match','false']],'two choices: the finishes, or Mix and match');
+ const wanted=FINISH_SHELVES.flatMap(s=>s.finishes),cases=[];
  for(const [width,height]of [[1024,700],[1280,900],[1680,1050]]){
   await page.setViewport({width,height});await pause(100);
-  const ids=await page.$$eval('.shelf-chip',es=>es.map(e=>e.dataset.shelf));assert.equal(ids.at(-1),'mix-match');assert.deepEqual(ids.filter(id=>id!=='my-looks'),[...FINISH_SHELVES.map(s=>s.id),'mix-match']);
-  for(const id of ids){await clickWhenReady(page,`.shelf-chip[data-shelf="${id}"]`);await pause(80);const state=await page.evaluate(async id=>{
-    // In reach: scrolled to, inside the window and not under the picture, which stays in view.
-    const reachable=async e=>{e.scrollIntoView({block:'center'});await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));const r=e.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return r.width>0&&r.height>0&&r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight&&(hit===e||e.contains(hit));};
-    // The glow behind each tile is decorative and may fade past the shelf's edge onto the page; the
-    // shelf's own content must fit, so measure it with the glows set aside.
-    for(const g of document.querySelectorAll('.preview-glow'))g.style.display='none';
-    const panel=document.querySelector(`[role=tabpanel][data-shelf="${id}"]`),items=id==='mix-match'?[...panel.querySelectorAll('.mix-field,.mix-actions')]:[...panel.querySelectorAll('.finish-tile')];
-    let chips=true;for(const chip of document.querySelectorAll('.shelf-chip'))chips=chips&&await reachable(chip);
-    let tiles=items.length>0;for(const item of items)tiles=tiles&&await reachable(item);
-    // One row of tiles under the picture, wrapping onto a second only when a shelf is long.
-    const tops=new Set(items.map(e=>Math.round(e.getBoundingClientRect().top)));
-    const across=panel.scrollWidth-panel.clientWidth,scrollV=panel.scrollHeight-panel.clientHeight;for(const g of document.querySelectorAll('.preview-glow'))g.style.display='';
-    return {id,chips,tiles,scroll:scrollV,across,rows:id==='mix-match'?null:tops.size,perRow:id==='mix-match'?null:Math.ceil(items.length/tops.size),tilesCount:items.length,pro:panel.querySelectorAll('.pro-tag').length};
-   },id);cases.push({width,height,...state});assert(state.chips&&state.tiles,JSON.stringify(cases.at(-1)));assert(state.scroll<=1&&state.across<=1,JSON.stringify(cases.at(-1)));if(id!=='mix-match')assert(state.perRow>=Math.min(4,state.tilesCount)&&state.rows<=3,JSON.stringify(cases.at(-1)));assert.equal(state.pro,['free','my-looks'].includes(id)?0:1);}
-  await page.$eval('.mix-field [data-help-id=look-effect]',e=>e.click());await page.waitForSelector('.help-pop');if(out)await page.screenshot({path:out+`/look-${width}x${height}.png`});await page.keyboard.press('Escape');
-  // A scroll closes a help note: scroll to the ?, let the page settle, then click it.
-  await page.$eval('#stage-phone [data-help-id=shape]',e=>e.scrollIntoView({block:'center'}));await pause(80);await page.$eval('#stage-phone [data-help-id=shape]',e=>e.click());await page.waitForSelector('.help-pop');if(out)await page.screenshot({path:out+`/controls-${width}x${height}.png`});await page.keyboard.press('Escape');
-  // The shelf the owner opened last stays open.
-  assert.equal(await page.$eval('.shelf-chip[aria-selected=true]',e=>e.dataset.shelf),'mix-match');
+  for(const id of ['free','mix-match']){await clickWhenReady(page,`.shelf-chip[data-shelf="${id}"]`);await pause(80);const state=await page.evaluate(async id=>{
+    // In reach: scrolled to, inside the window and nothing over it.
+    const reachable=async e=>{e.scrollIntoView({block:'center',inline:'center'});await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));const r=e.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return r.width>0&&r.height>0&&r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight&&(hit===e||e.contains(hit));};
+    const items=[...document.querySelectorAll(id==='mix-match'?'.mix-panel .mix-field,.mix-panel .mix-actions':'.finish-gallery .finish-tile')],missed=[];
+    for(const item of items)if(!await reachable(item))missed.push(item.dataset.finish||item.className);
+    return {id,missed,ids:items.map(e=>e.dataset.finish),rows:id==='free'?new Set(items.map(e=>e.offsetTop)).size:null,wide:document.documentElement.scrollWidth-innerWidth};
+   },id);cases.push({width,height,id,missed:state.missed,rows:state.rows});
+   assert.deepEqual(state.missed,[],JSON.stringify(cases.at(-1)));assert(state.wide<=0,'the page never scrolls sideways');
+   if(id==='free'){assert.deepEqual(state.ids.filter(x=>wanted.includes(x)),wanted,'every finish is in the row');assert.equal(state.rows,1,'one row');}
+  }
+  await openLine(page,'.pick .mix-field [data-help-id=look-effect], .mix-field [data-help-id=look-effect]');await page.$eval('.mix-field [data-help-id=look-effect]',e=>e.click());await page.waitForSelector('.help-pop');if(out)await page.screenshot({path:out+`/look-${width}x${height}.png`});await page.keyboard.press('Escape');
+  // What the owner opened last stays open.
+  assert.deepEqual(await shown(),[['free','false'],['mix-match','true']]);
  }
- await clickWhenReady(page,'.shelf-chip[data-shelf=pop]');await clickWhenReady(page,'[data-finish=tangerine]');await until(()=>current.body==='tangerine');await page.waitForSelector('[data-finish=tangerine][aria-checked=true]');assert.equal(await page.$eval('.shelf-chip[aria-selected=true]',e=>e.dataset.shelf),'pop');
- // A finish chosen on the phone itself, on another shelf, brings the row to that shelf.
- current=matchedLook('lava');report();await page.waitForFunction(()=>document.querySelector('.shelf-chip[aria-selected=true]')?.dataset.shelf==='alive');
- await clickWhenReady(page,'.shelf-chip[data-shelf=pop]');
- await page.focus('.shelf-chip[data-shelf=pop]');await page.keyboard.press('ArrowRight');assert.equal(await page.$eval('.shelf-chip[aria-selected=true]',e=>e.dataset.shelf),'pastel');await record('look-rail',cases);
+ await clickWhenReady(page,'.shelf-chip[data-shelf=free]');await clickWhenReady(page,'[data-finish=tangerine]');await until(()=>current.body==='tangerine');await page.waitForSelector('[data-finish=tangerine][aria-checked=true]');
+ // A finish chosen on the phone itself is the chosen one here too.
+ current=matchedLook('lava');report();await page.waitForSelector('[data-finish=lava][aria-checked=true]');assert.equal(await page.$$eval('[data-finish][aria-checked=true]',es=>es.length),1);
+ await record('look-rail',cases);
 });
 
 test('mix strips: visible effects and distinct tiles on all seven free bodies',{timeout:120000},async t=>{

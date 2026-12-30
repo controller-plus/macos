@@ -3,7 +3,7 @@ import { tr } from './locale.mjs';
 // or keys and the mouse (each button presses what its profile maps). Shown at the top of the
 // phone's page, with the two keys that switch between them. The words never promise a gamepad
 // this computer cannot create.
-import {usesPad, usesSystem, padReady, typeOf, TYPE_NAMES} from './preset-model.mjs';
+import {usesPad, usesSystem, padReady} from './preset-model.mjs';
 
 const NO_PAD = {
   macOS: 'This copy of Controller+ cannot create a gamepad on this Mac, so gamepad buttons do nothing. Keys and the mouse work.',
@@ -26,8 +26,9 @@ export function inputModeOf(profile, backend = {}) {
   const pad = usesPad(profile), keys = usesSystem(profile), ready = padReady(backend) || backend.phase === 'starting';
   if (!pad) return {kind: 'keys', ready, line: tr('Games see key presses and the mouse, no controller.') + (ready ? '' : ' ' + tr(PAD_LATER[backend.os] || PAD_LATER.Linux))};
   if (!ready) return {kind: 'pad', ready, line: noPadLine(backend)};
-  const name = TYPE_NAMES[typeOf(profile)] || 'Xbox';
-  return {kind: 'pad', ready, line: tr(name === 'Xbox' ? 'Games see an {0} controller.' : 'Games see a {0} controller.', name) + (keys ? tr(' Some buttons press keys.') : '')};
+  // The gamepad each computer creates, whatever letters are printed on the buttons.
+  const seen = backend.os === 'macOS' ? tr('Games see a {0} controller.', 'PlayStation') : backend.os === 'Linux' ? tr('Games see a generic gamepad on Linux.') : tr('Games see an {0} controller.', 'Xbox');
+  return {kind: 'pad', ready, line: seen + (keys ? tr(' Some buttons press keys.') : '')};
 }
 
 /** The profile a key switches to: the one this phone used last of that kind, else the first starter of it. */

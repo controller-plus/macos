@@ -17,6 +17,8 @@ import { pause } from "./deck-fixtures.mjs";
 const draft = () => ({ name: "Test", pages: [{ name: "Main", keys: [{ label: "Count", action: { type: "counter", id: "wins", op: "add" }, hold: { type: "counter", id: "wins", op: "sub" }, double: { type: "counter", id: "wins", op: "reset" }, light: "obs-live" }] }] });
 async function folder(t) { const directory = await fs.mkdtemp(path.join(os.tmpdir(), "cp-streaming-")); t.after(() => fs.rm(directory, { recursive: true, force: true })); return directory; }
 
+// The keys of a deck page: the one block of screens, wherever it stands in the layout.
+const keysOf = surface => { const find = n => n.shape === 'screen' ? n : (n.children || []).map(find).find(Boolean); return find(surface.root); };
 test("streaming schemas enforce exact shapes, bounded values, no nested multi-actions and all gesture references", () => {
   assert(validateDeck(draft()));
   const good = [{ type: "multi", steps: [{ delay: 10000, action: { type: "obs", op: "stream-start" } }] }, { type: "timer", id: "break", op: "start", seconds: 86400 }, { type: "sound", file: "sound-id", mode: "loop", volume: 0 }, { type: "light", device: "studio", op: "brightness", value: 100 }, { type: "streamerbot", action: "a-b", name: "Action" }];
@@ -70,7 +72,7 @@ test("surface enrichment provides light aliases, active scenes, recording, uptim
   assert.equal(keyState({ light: "obs-live" }, states).badge, "LIVE 1:02:11"); assert.equal(keyState({ light: "obs-rec" }, states).badge, "PAUSED");
   assert.equal(keyState({ light: "obs-live" }, states).badgeTone, "alert"); assert.equal(keyState({ light: "obs-rec" }, states).badgeTone, undefined);
   assert.equal(keyState({ action: { type: "timer", id: "break" } }, states).badge, "1:33");
-  const deck = validateDeck(draft()), original = deckSurface(deck), view = enrichDeckSurface(structuredClone(original), deck, states), cell = view.surface.root.children[1].children[0].keys[0];
+  const deck = validateDeck(draft()), original = deckSurface(deck), view = enrichDeckSurface(structuredClone(original), deck, states), cell = keysOf(view.surface).keys[0];
   assert.equal(cell.badge, "4"); assert.equal(cell.lit, true); assert.equal(cell.action, undefined); assert.deepEqual(cell.payload, { page: deck.pages[0].id, key: deck.pages[0].keys[0].id }); assert.equal(view.surface.root.children.length, original.surface.root.children.length);
 });
 test("streaming deck stays within existing limits; Discord chooses unused platform-supported F keys", () => {

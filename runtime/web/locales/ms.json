@@ -199,7 +199,6 @@
   "Choose the apps “{0}” shows for": "Pilih aplikasi yang memaparkan “{0}”",
   "Choose the body, buttons, screen and effect separately. Mixes need Pro on this phone.": "Pilih badan, butang, skrin dan kesan secara berasingan. Gabungan memerlukan Pro pada telefon ini.",
   "Choose the colour of this deck button on your phone.": "Pilih warna butang panel ini pada telefon.",
-  "Choose the controller your game shows on screen. The phone’s buttons then carry the same letters or shapes: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are. Choose No controller when the game should get only keys and the mouse: this computer then shows it no gamepad, and a button with no key or mouse action does nothing.": "Pilih alat kawalan yang dipaparkan oleh permainan pada skrin. Butang telefon akan menggunakan huruf atau simbol yang sama: A di bawah untuk Xbox, empat simbol untuk PlayStation dan B di bawah untuk Nintendo. Kekunci yang telah ditetapkan tidak berubah. Pilih Tanpa alat kawalan jika permainan hanya perlu menerima input papan kekunci dan tetikus. Komputer tidak akan menunjukkan pad permainan kepada permainan itu dan butang tanpa tindakan kekunci atau tetikus tidak akan berfungsi.",
   "Choose the deck page this button will show on your phone.": "Pilih halaman panel yang akan dipaparkan oleh butang ini pada telefon.",
   "Choose the four keys this stick presses, one for each direction. W A S D and the arrow keys are one click; or press your own key for each direction.": "Pilih empat kekunci yang ditekan oleh kayu analog ini, satu bagi setiap arah. Pilih W A S D atau anak panah dengan satu klik, atau tekan kekunci pilihan anda bagi setiap arah.",
   "Choose the games for": "Pilih permainan untuk",
@@ -1471,6 +1470,20 @@
   "“{0}” is full: {1} of {2} keys. Remove one, or add a page.": "“{0}” sudah penuh: {1} daripada {2} kekunci. Alih keluar satu atau tambah halaman.",
   "“{0}” is now in front.": "“{0}” kini berada di latar depan.",
   "”. Sounds, pictures and apps stay on the computer that exported it: choose them again here.": "”. Bunyi, gambar dan apl kekal pada komputer yang mengeksport panel ini. Pilih semula di sini.",
-  "← Move": "← Alih"
+  "← Move": "← Alih",
+  "Dark": "Gelap",
+  "This deck has glass keys on Pro phones. This phone shows dark ones until it has Pro.": "Panel ini mempunyai kekunci kaca pada telefon dengan Pro. Telefon ini memaparkan kekunci gelap sehingga Pro diaktifkan padanya.",
+  "Dark keys are rubber with a coloured picture. Glass keys are lit from behind, like a studio deck. Glass needs Pro on that phone.": "Kekunci gelap diperbuat daripada getah dengan gambar berwarna. Kekunci kaca diterangi dari belakang seperti pada panel kawalan studio. Kekunci kaca memerlukan Pro pada telefon tersebut.",
+  "In games this phone is": "Dalam permainan, telefon ini ialah",
+  "What every button does": "Fungsi setiap butang",
+  "Use it for these games": "Gunakan untuk permainan ini",
+  "Profile and buttons": "Profil dan butang",
+  "Sound and feel": "Bunyi dan rasa",
+  "Ready-made": "Gaya siap pakai",
+  "Build your own": "Bina sendiri",
+  "Add my Steam games": "Tambah permainan Steam saya",
+  "Your own": "Pilihan sendiri",
+  "Lock screen": "Kunci skrin",
+  "Pick what your game shows on screen: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are.": "Pilih apa yang dipaparkan dalam permainan: A di bawah untuk Xbox, empat bentuk untuk PlayStation, B di bawah untuk Nintendo. Kekunci papan kekunci yang anda tetapkan tidak berubah."
  }
 }

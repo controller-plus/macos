@@ -13,7 +13,11 @@ const starters = BUILT_INS.map(q => ({...q, builtin: true}));
 const [gamepad, arrows, wasd] = starters;
 
 test('a profile is a gamepad or keys and the mouse, and says what games see', () => {
-  assert.deepEqual(inputModeOf(gamepad, mac), {kind: 'pad', ready: true, line: 'Games see an Xbox controller.'});
+  // Each computer creates its own kind of gamepad, whatever letters are printed on the buttons.
+  assert.deepEqual(inputModeOf(gamepad, mac), {kind: 'pad', ready: true, line: 'Games see a PlayStation controller.'});
+  assert.equal(inputModeOf(gamepad, {...mac, os: 'Windows'}).line, 'Games see an Xbox controller.');
+  assert.equal(inputModeOf(retype(gamepad, 'playstation'), {...mac, os: 'Windows'}).line, 'Games see an Xbox controller.');
+  assert.equal(inputModeOf(gamepad, {...mac, os: 'Linux'}).line, 'Games see a generic gamepad on Linux.');
   assert.equal(inputModeOf(retype(gamepad, 'playstation'), mac).line, 'Games see a PlayStation controller.');
   assert.equal(inputModeOf(arrows, mac).kind, 'keys');
   assert.equal(inputModeOf(arrows, mac).line, 'Games see key presses and the mouse, no controller.');
@@ -21,7 +25,7 @@ test('a profile is a gamepad or keys and the mouse, and says what games see', ()
   assert.equal(inputModeOf({...gamepad, type: 'none'}, mac).kind, 'keys');
   // A profile that mixes both is a gamepad that also presses keys.
   const mixed = {...gamepad, buttons: [arrows.buttons[0], ...gamepad.buttons.slice(1)]};
-  assert.equal(inputModeOf(mixed, mac).line, 'Games see an Xbox controller. Some buttons press keys.');
+  assert.equal(inputModeOf(mixed, mac).line, 'Games see a PlayStation controller. Some buttons press keys.');
 });
 
 test('no gamepad is promised where this computer cannot create one', () => {

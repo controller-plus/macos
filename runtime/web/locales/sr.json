@@ -199,7 +199,6 @@
   "Choose the apps “{0}” shows for": "Изабери апликације у којима се приказује „{0}“",
   "Choose the body, buttons, screen and effect separately. Mixes need Pro on this phone.": "Засебно изабери кућиште, дугмад, екран и ефекат. За комбинације је потребан Pro на овом телефону.",
   "Choose the colour of this deck button on your phone.": "Изабери боју овог дугмета табле на телефону.",
-  "Choose the controller your game shows on screen. The phone’s buttons then carry the same letters or shapes: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are. Choose No controller when the game should get only keys and the mouse: this computer then shows it no gamepad, and a button with no key or mouse action does nothing.": "Изабери контролер који игра приказује на екрану. Дугмад на телефону имаће иста слова или симболе: A на дну за Xbox, четири симбола за PlayStation и B на дну за Nintendo. Подешени тастери остају непромењени. Изабери Без контролера ако игра треба да прима само команде тастатуре и миша. Рачунар тада игри не приказује гејмпад, а дугме без додељеног тастера или радње миша не ради ништа.",
   "Choose the deck page this button will show on your phone.": "Изабери страницу табле коју ће ово дугме приказати на телефону.",
   "Choose the four keys this stick presses, one for each direction. W A S D and the arrow keys are one click; or press your own key for each direction.": "Изабери четири тастера која ова палица притиска, по један за сваки смер. Једним кликом изабери W A S D или стрелице или притисни жељени тастер за сваки смер.",
   "Choose the games for": "Изабери игре за",
@@ -1471,6 +1470,20 @@
   "“{0}” is full: {1} of {2} keys. Remove one, or add a page.": "У „{0}“ нема места: {1} од {2} тастера. Уклони један или додај страницу.",
   "“{0}” is now in front.": "{0} је сада у првом плану.",
   "”. Sounds, pictures and apps stay on the computer that exported it: choose them again here.": "”. Звукови, слике и апликације остају на рачунару са ког је табла извезена. Овде их поново изабери.",
-  "← Move": "← Помери"
+  "← Move": "← Помери",
+  "Dark": "Тамни",
+  "This deck has glass keys on Pro phones. This phone shows dark ones until it has Pro.": "На телефонима са Pro овај панел има стаклене тастере. На овом телефону приказују се тамни тастери док не добије Pro.",
+  "Dark keys are rubber with a coloured picture. Glass keys are lit from behind, like a studio deck. Glass needs Pro on that phone.": "Тамни тастери су гумени и имају слику у боји. Стаклени тастери имају позадинско осветљење као на студијској конзоли. За стаклене тастере је потребан Pro на том телефону.",
+  "In games this phone is": "У играма овај телефон служи као",
+  "What every button does": "Чему служи свако дугме",
+  "Use it for these games": "Користи за ове игре",
+  "Profile and buttons": "Профил и дугмад",
+  "Sound and feel": "Звук и осећај",
+  "Ready-made": "Готови изгледи",
+  "Build your own": "Састави свој контролер",
+  "Add my Steam games": "Додај моје игре са Steam-а",
+  "Your own": "По твом избору",
+  "Lock screen": "Закључај екран",
+  "Pick what your game shows on screen: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are.": "Изабери шта игра приказује на екрану: A доле за Xbox, четири симбола за PlayStation, B доле за Nintendo. Додељени тастери на тастатури остају исти."
  }
 }

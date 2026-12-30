@@ -1741,7 +1741,7 @@ Object.assign(FINISH_PALETTES, {
 });
 const rgb = color => [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16));
 const hex = values => "#" + values.map(v => Math.round(v).toString(16).padStart(2, "0")).join("");
-const mix = (a, b, t) => hex(rgb(a).map((v, i) => v * (1 - t) + rgb(b)[i] * t));
+export const mix = (a, b, t) => hex(rgb(a).map((v, i) => v * (1 - t) + rgb(b)[i] * t));
 const alpha = (color, a = 1) => a === 1 ? color : color.slice(0, 7) + Math.round(a * 255).toString(16).padStart(2, "0");
 const ink = (color, dark = "#26222e") => rgb(color).reduce((n, v, i) => n + v * [.299, .587, .114][i], 0) / 255 > .62 ? dark : "#ffffff";
 export function finishTheme(skin, colour = null, lcdColour = null) {

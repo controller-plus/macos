@@ -1,10 +1,10 @@
-export {VERSION,SDK_VERSION,APP_PLATFORMS,NETWORKS,parseVersion,compareVersions,updateNeeded,validateRequires,MAX_FRAME_BYTES,CONTROL_INPUT_LIMITS,ProtocolError,parseFrame,validateHello,applyInput,validateEvent,joinURL,parseJoinURL,manifest} from './index.js';
+export {VERSION,SDK_VERSION,APP_PLATFORMS,NETWORKS,parseVersion,compareVersions,updateNeeded,validateRequires,MAX_FRAME_BYTES,CONTROL_INPUT_LIMITS,ProtocolError,parseFrame,validateHello,applyInput,validateEvent,playerName,joinURL,parseJoinURL,manifest} from './index.js';
 export type {Frame,HelloFrame,EventFrame,JoinAddress,ConnectionManifest,AppPlatform,AppInfo,Network,ControllerRequirements} from './index.js';
 export {validateInstruments} from './index.js';
 export type {GamepadInstruments,InstrumentPatch} from './index.js';
 export {FEATURES,negotiateFeatures,validateInputAt,validateMotionState,validateViewId,validateViewResult} from './index.js';
 export type {Feature,InputOptions,ClockEstimate,MotionState,ViewStatus,ViewResult,WelcomeFrame} from './index.js';
-export {validateNotice,validatePlayerLabel,validateRemoteView,validateRemoteEvent} from './index.js';
+export {validateNotice,validatePlayerLabel,validatePlayerColor,validateRemoteView,validateRemoteEvent} from './index.js';
 export type {Notice,RemoteView,Swing,Flick,RemoteEvent} from './index.js';
 export type {GameFeedback} from './index.js';
 export {CONNECTION_ROUTES,validateConnectionReport} from './index.js';

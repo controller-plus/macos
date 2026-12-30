@@ -40,6 +40,8 @@ async function setup(t, options = {}) {
   const choose = (phone, kind = "deck", deckId = "media") => api("/api/action", { action: "controller", playerId: phone.id, kind, ...(kind === "deck" ? { deckId } : {}) });
   return { app, api, phone, choose, decks, pairings, directory, actions, events, base };
 }
+// The keys of a deck page: the one block of screens, wherever it stands in the layout.
+const keysOf = surface => { const find = n => n.shape === "screen" ? n : (n.children || []).map(find).find(Boolean); return find(surface.root); };
 test("deck CRUD and Steam endpoints are owner-only and never expose local paths", async t => {
   const c = await setup(t, { readSteamLibrary: async () => [{ appId: "42", name: "Game", installDir: "/private/library/Game", art: path.join(c.directory, "art.jpg") }] });
   await fs.writeFile(path.join(c.directory, "art.jpg"), "image fixture");
@@ -82,16 +84,16 @@ test("views normalize, page keys navigate, front app temporarily switches and to
   await c.api("/api/decks", deck); await c.choose(phone);
   const seat = c.app.seats.get(phone.id); let view = c.app.view(seat), normalized = normalizeSurface(view.surface);
   // The phone draws exactly the page's keys: no empty wells after the last one.
-  assert(normalized); assert.equal(normalized.id, "deck/media/main"); assert.equal(normalized.root.children[1].children[1].shape, "screen"); assert.equal(normalized.root.children[1].children[1].keys.length, deck.pages[0].keys.length);
-  assert(normalized.root.children[1].children[1].keys.every(k => !k.disabled));
+  assert(normalized); assert.equal(normalized.id, "deck/media/main"); assert.equal(keysOf(normalized).shape, "screen"); assert.equal(keysOf(normalized).keys.length, deck.pages[0].keys.length);
+  assert(keysOf(normalized).keys.every(k => !k.disabled));
   phone.event("deck-page", { delta: 1 }); await until(() => seat.deckPage === "browser");
-  view = c.app.view(seat); assert.equal(view.surface.root.children[1].children[1].keys[0].image, undefined);
+  view = c.app.view(seat); assert.equal(keysOf(view.surface).keys[0].image, undefined);
   phone.event("deck-key", { page: "main", key: "mute" }); await pause(20); assert.equal(c.actions.length, 0);
   phone.event("deck-key", { page: "browser", key: "back" }); await until(() => seat.deckPage === "main");
   c.app.helperMessage({ type: "front-app", id: "com.example.Browser", name: "Browser" }); assert.equal(seat.deckPage, "browser");
   c.app.helperMessage({ type: "front-app", id: "com.example.Other", name: "Other" }); assert.equal(seat.deckPage, "main");
   c.app.helperMessage({ type: "audio-state", volume: .25, muted: true, micMuted: true });
-  const keys = c.app.view(seat).surface.root.children[1].children[1].keys; assert(keys.find(k => k.id === "mic").selected); assert(keys.find(k => k.id === "mute").selected);
+  const keys = keysOf(c.app.view(seat).surface).keys; assert(keys.find(k => k.id === "mic").selected); assert(keys.find(k => k.id === "mute").selected);
   c.app.helperMessage({ type: "system-permission", enabled: true });
   await c.choose(phone, "trackpad"); normalized = normalizeSurface(c.app.view(seat).surface); assert.equal(normalized.root.children[1].children[0].type, "trackpad");
 });
@@ -254,11 +256,11 @@ test("new owner routes protect settings and exports, generate a streaming deck, 
   const saved = await c.api("/api/decks/streaming", {}); assert.equal(saved.status, 200); assert.deepEqual(saved.body.pages.map(p => p.name), ["Go Live", "Scenes", "Audio", "Counters"]);
   const phone = await c.phone(); await c.choose(phone, "deck", saved.body.id); const seat = c.app.seats.get(phone.id);
   const scene = saved.body.pages.find(p => p.name === "Scenes"); phone.event("deck-page", { page: scene.id }); await until(() => seat.deckPage === scene.id);
-  let cells = c.app.view(seat).surface.root.children[1].children[1].keys; assert.equal(cells[0].lit, true);
+  let cells = keysOf(c.app.view(seat).surface).keys; assert.equal(cells[0].lit, true);
   phone.frames.length = 0;
   for (let i = 0; i < 50; i++) fake.event("CurrentProgramSceneChanged", { sceneName: "BRB" });
-  await until(() => phone.frames.some(f => f.type === "view" && f.view?.surface?.root.children[1].children[1].keys[1].lit)); await pause(270);
-  assert(phone.frames.filter(f => f.type === "view").length <= 3); cells = c.app.view(seat).surface.root.children[1].children[1].keys; assert.equal(cells[1].lit, true); assert.equal(cells[0].lit, false);
+  await until(() => phone.frames.some(f => f.type === "view" && f.view?.surface && keysOf(f.view.surface).keys[1].lit)); await pause(270);
+  assert(phone.frames.filter(f => f.type === "view").length <= 3); cells = keysOf(c.app.view(seat).surface).keys; assert.equal(cells[1].lit, true); assert.equal(cells[0].lit, false);
   const exported = await c.api(`/api/decks/${saved.body.id}/export`); const imported = await c.api("/api/decks/import", exported.body); assert.equal(imported.status, 200); assert.notEqual(imported.body.id, saved.body.id);
   const mute = (await c.api("/api/decks/discord", { op: "mute" })).body; assert.equal(mute.key, "F13"); assert.deepEqual((await c.api("/api/lights")).body, []);
   assert.equal((await c.api("/api/decks/discord", { op: "deafen" })).body.key, "F13", "a key that was never saved does not use the range up");

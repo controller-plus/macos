@@ -2,7 +2,7 @@ import { NEUTRAL } from "./controls.mjs";
 
 export const VERSION = 1;
 /** This SDK's version; the browser controller reports it as its app version. */
-export const SDK_VERSION = "0.37.1";
+export const SDK_VERSION = "0.42.0";
 /**
  * Controller app versions. A phone says which app and version it is in its hello
  * (`app: { platform, version }`); a game can require a minimum (`requires: { controller }`).
@@ -43,7 +43,7 @@ export function validateMotionState(motion) {
   return { tilt: motion.tilt, receiving: motion.receiving };
 }
 export function validateViewId(id) {
-  if (typeof id !== "string" || !id.length || id.length > 64)
+  if (typeof id !== "string" || !id.length || id.length > 64 || /[\0\p{Cs}]/u.test(id))
     throw new ProtocolError("invalid_view_id", "View id must have 1 to 64 characters.");
   return id;
 }
@@ -254,6 +254,19 @@ export function applyInput(previous, frame) {
   } else if (previous?.motion) next.motion = structuredClone(previous.motion);
   return next;
 }
+// Games in other languages refuse half an emoji and very deep nesting, and one refused message
+// costs them the connection to every phone.
+const whole = (text) => text.replace(/\p{Cs}/gu, "\ufffd");
+function portable(value, depth = 0) {
+  if (typeof value === "string") return whole(value);
+  if (!value || typeof value !== "object") return value;
+  if (depth === 16) throw new ProtocolError("invalid_event", "An event body can nest 16 levels deep.");
+  return Array.isArray(value) ? value.map((v) => portable(v, depth + 1))
+    : Object.fromEntries(Object.entries(value).map(([key, v]) => [whole(key), portable(v, depth + 1)]));
+}
+/** A player's name as every host can read it: one line of at most 24 characters, no half emoji at the cut. */
+export const playerName = (name) =>
+  String(name || "Player").replace(/[\p{Cc}\p{Cf}]/gu, "").slice(0, 24).replace(/\p{Cs}/gu, "") || "Player";
 export function validateEvent(frame) {
   if (
     typeof frame.event !== "string" ||
@@ -263,6 +276,7 @@ export function validateEvent(frame) {
   if (frame.payload === undefined) frame.payload = {};
   if (!object(frame.payload))
     throw new ProtocolError("invalid_event", "Invalid event body.");
+  frame.payload = portable(frame.payload);
   if (["swing", "flick", "remote-center"].includes(frame.event)) validateRemoteEvent(frame.event, frame.payload);
   if (frame.event === 'controller-mode') {
     const {mode, hand} = frame.payload;
@@ -334,6 +348,13 @@ export function validateInstruments(value) {
 export function validatePlayerLabel(value) {
   if (typeof value !== "string" || value.length > 16 || !/^[\x20-\x7e]*$/.test(value))
     throw Object.assign(new ProtocolError("invalid_view", "playerLabel: Expected up to 16 printable ASCII characters."), { path: "view.playerLabel" });
+  return value;
+}
+/** A game's color for one phone's player, as "#rrggbb": the light around the controller takes it
+ *  on every kind of view, so people in one room see at once whose phone is whose. */
+export function validatePlayerColor(value) {
+  if (typeof value !== "string" || !/^#[0-9a-f]{6}$/i.test(value))
+    throw Object.assign(new ProtocolError("invalid_view", 'playerColor: Expected a color such as "#25b8a9".'), { path: "view.playerColor" });
   return value;
 }
 // page: where the controller is served. "/join" by default (developer servers keep their own

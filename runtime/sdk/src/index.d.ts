@@ -4,14 +4,21 @@ export type AxisID = 'stick.left.x'|'stick.left.y'|'stick.right.x'|'stick.right.
 export interface Motion { gyro?: number[]; accel?: number[]; orientation?: number[]; }
 export interface Notice { code: string; text: string; level: 'info'|'warning'|'error'; }
 export type GameFeedback = 'rumble' | 'sound';
-export interface RemoteView { kind:'remote';id?:string;hand?:'left'|'right';buttons:[{id:'face.south';label:string}]|[{id:'face.south';label:string},{id:'face.east';label:string}];stick:boolean;centre?:{prompt:string};autoCentre?:boolean;hold?:'upright'|'point';stickHand?:'same'|'other';aimAt?:[number,number];notice?:Notice;feedback?:GameFeedback[];[key:string]:unknown; }
-export interface GamepadView {kind:'gamepad';id?:string;modes?:Array<'gamepad'|'wheel'|'flight'|'remote'>;motion?:'steering'|'flight'|'remote';notice?:Notice;feedback?:GameFeedback[];[key:string]:unknown;}
+/** A button that an Android phone's volume buttons may press. */
+export type VolumeButton = 'face.south'|'face.east'|'face.west'|'face.north'|'shoulder.left'|'shoulder.right'|'trigger.left'|'trigger.right'|'menu.select'|'menu.start';
+/** What an Android phone's volume buttons press too: `up` is volume up, `down` is volume down. Either may be left out.
+ * Browsers and iPhones ignore it. On a surface the names are the ids of its keys. */
+export interface VolumeKeys<Button extends string = VolumeButton> { up?:Button;down?:Button; }
+export interface RemoteView { kind:'remote';id?:string;hand?:'left'|'right';buttons:[{id:'face.south';label:string}]|[{id:'face.south';label:string},{id:'face.east';label:string}];stick:boolean;centre?:{prompt:string};autoCentre?:boolean;hold?:'upright'|'point';stickHand?:'same'|'other';aimAt?:[number,number];notice?:Notice;feedback?:GameFeedback[];volumeKeys?:VolumeKeys|null;[key:string]:unknown; }
+export interface GamepadView {kind:'gamepad';id?:string;modes?:Array<'gamepad'|'wheel'|'flight'|'remote'>;motion?:'steering'|'flight'|'remote';notice?:Notice;feedback?:GameFeedback[];volumeKeys?:VolumeKeys|null;[key:string]:unknown;}
 export interface Swing {power:number;speed:number;dir:'forehand'|'backhand'|'overhead'|'underhand';hand:'left'|'right';t:number;}
 export interface Flick {power:number;dir:'forward'|'up'|'down';t:number;}
 export type RemoteEvent = {event:'swing';payload:Swing}|{event:'flick';payload:Flick}|{event:'remote-center';payload:{t:number}};
 export function validateNotice(value:unknown):Notice;
 /** A game's name for one player ("P1 RED"): up to 16 printable ASCII characters. Throws ProtocolError otherwise. */
 export function validatePlayerLabel(value:unknown):string;
+/** A game's color for one player ("#22c7b8"), which lights the edge around that phone's controller. Throws ProtocolError otherwise. */
+export function validatePlayerColor(value:unknown):string;
 export function validateRemoteView(value:unknown):RemoteView;
 export function validateRemoteEvent(event:'swing',payload:unknown):Swing;
 export function validateRemoteEvent(event:'flick',payload:unknown):Flick;
@@ -76,7 +83,7 @@ declare global {interface Window {controllerPlusOptions?:BrowserControllerOption
 export interface ControlState { axes: number[]; buttons: number[]; motion?: Motion; centre?:RemoteCentre; custom?: Record<string,number>; }
 export interface PhysicalGamepad { index:number;id:string;connected?:boolean;axes:readonly number[];buttons:ReadonlyArray<{value:number}>; }
 export const VERSION:1;
-export const SDK_VERSION:'0.37.1';
+export const SDK_VERSION:'0.42.0';
 export type AppPlatform = 'ios' | 'android' | 'web' | 'desktop';
 export type Network = 'wifi' | 'cellular' | 'ethernet' | 'other' | 'unknown';
 export interface AppInfo {platform:AppPlatform;version:string;}
@@ -141,6 +148,8 @@ export interface EventFrame extends Frame {event:string;payload:Record<string,un
 export function parseFrame(raw:string|ArrayBuffer|ArrayBufferView):Frame&{v:1};
 export function validateHello(frame:unknown):HelloFrame;
 export function validateEvent(frame:unknown):EventFrame;
+/** A player's name as every host can read it: one line of at most 24 characters, no half emoji. */
+export function playerName(name:unknown):string;
 export function applyInput(previous:ControlState|null|undefined,frame:Frame):ControlState;
 export function joinURL(origin:string,room:string,token:string,options?:{path?:string;page?:string;name?:string}):string;
 export function parseJoinURL(value:string):JoinAddress;
@@ -276,5 +285,5 @@ export function validatePattern(pattern:HapticEvent[]):Required<HapticEvent>[];
 export function validateFeedback(request:FeedbackRequest):ValidatedFeedback;
 export function validateCatalog(entries:FeedbackCue[],endpoint:string):ValidatedFeedbackCue[];
 export function inspectFeedbackWav(data:ArrayBuffer|Uint8Array):{channels:number;sampleRate:number;block:number;offset:number;bytes:number;duration:number};
-export { trackPlayers } from "./players.js";
+export { trackPlayers, hasVolumeKeys } from "./players.js";
 export type { TrackedPlayer, TrackedPlayers, TrackPlayersOptions, TrackableRoom } from "./players.js";

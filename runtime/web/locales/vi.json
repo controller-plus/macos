@@ -199,7 +199,6 @@
   "Choose the apps “{0}” shows for": "Chọn ứng dụng sẽ hiển thị “{0}”",
   "Choose the body, buttons, screen and effect separately. Mixes need Pro on this phone.": "Chọn riêng thân máy, nút, màn hình và hiệu ứng. Cần Pro trên điện thoại này để phối kiểu.",
   "Choose the colour of this deck button on your phone.": "Chọn màu của nút này trên bảng phím điện thoại.",
-  "Choose the controller your game shows on screen. The phone’s buttons then carry the same letters or shapes: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are. Choose No controller when the game should get only keys and the mouse: this computer then shows it no gamepad, and a button with no key or mouse action does nothing.": "Chọn loại tay cầm trò chơi hiển thị trên màn hình. Các nút trên điện thoại sẽ có chữ hoặc hình tương ứng: A ở dưới với Xbox, bốn hình với PlayStation và B ở dưới với Nintendo. Các phím đã gán vẫn giữ nguyên. Chọn Không dùng tay cầm nếu trò chơi chỉ cần nhận bàn phím và chuột. Máy tính sẽ không tạo tay cầm cho trò chơi, và nút chưa gán thao tác bàn phím hoặc chuột sẽ không làm gì.",
   "Choose the deck page this button will show on your phone.": "Chọn trang bảng phím mà nút này sẽ hiển thị trên điện thoại.",
   "Choose the four keys this stick presses, one for each direction. W A S D and the arrow keys are one click; or press your own key for each direction.": "Chọn bốn phím cho cần này, mỗi hướng một phím. Nhấp một lần để chọn W A S D hoặc các phím mũi tên, hoặc tự nhấn phím cho từng hướng.",
   "Choose the games for": "Chọn trò chơi cho",
@@ -1471,6 +1470,20 @@
   "“{0}” is full: {1} of {2} keys. Remove one, or add a page.": "“{0}” đã đầy: {1}/{2} phím. Xóa một phím hoặc thêm trang.",
   "“{0}” is now in front.": "“{0}” hiện đang ở phía trước.",
   "”. Sounds, pictures and apps stay on the computer that exported it: choose them again here.": "”. Âm thanh, hình ảnh và ứng dụng vẫn ở máy tính đã xuất tệp. Hãy chọn lại tại đây.",
-  "← Move": "← Di chuyển"
+  "← Move": "← Di chuyển",
+  "Dark": "Màu tối",
+  "This deck has glass keys on Pro phones. This phone shows dark ones until it has Pro.": "Trên điện thoại có Pro, bảng phím này có các phím kính. Điện thoại này sẽ hiển thị phím màu tối cho đến khi có Pro.",
+  "Dark keys are rubber with a coloured picture. Glass keys are lit from behind, like a studio deck. Glass needs Pro on that phone.": "Phím màu tối làm bằng cao su và có hình màu. Phím kính có đèn nền như trên bàn điều khiển trong phòng thu. Muốn dùng phím kính, điện thoại đó cần có Pro.",
+  "In games this phone is": "Trong trò chơi, điện thoại này là",
+  "What every button does": "Chức năng của từng nút",
+  "Use it for these games": "Dùng cho các trò chơi sau",
+  "Profile and buttons": "Hồ sơ và các nút",
+  "Sound and feel": "Âm thanh và cảm giác",
+  "Ready-made": "Kiểu có sẵn",
+  "Build your own": "Tự tạo tay cầm",
+  "Add my Steam games": "Thêm trò chơi Steam của tôi",
+  "Your own": "Tự chọn",
+  "Lock screen": "Khóa màn hình",
+  "Pick what your game shows on screen: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are.": "Chọn ký hiệu giống trên màn hình trò chơi: Xbox có A ở dưới, PlayStation dùng bốn hình, Nintendo có B ở dưới. Các phím bàn phím bạn đã gán vẫn giữ nguyên."
  }
 }

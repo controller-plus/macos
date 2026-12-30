@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import {studioBrowser,studioPage,clickWhenReady,reach,reachSettled} from './support/studio-browser.mjs';
+import {openLine,studioBrowser,studioPage,clickWhenReady,reach,reachSettled} from './support/studio-browser.mjs';
 import {pause} from './support/desktop-review-fixture.mjs';
 import {FINISHES,FINISH_SHELVES,finishName} from '../runtime/web/look-model.mjs';
 const output=process.env.LOOKS_QA_DIR;
@@ -27,7 +27,7 @@ test('looks: painted choices, finish shelves, option help and responsive capture
   await bubble(page,'#stage-phone [data-help-id=layout]');if(output)await page.screenshot({path:path.join(output,`look-${width}x${height}.png`)});
   await page.keyboard.press('Escape');assert.equal(await page.$('.help-pop'),null);
  }
- await page.focus('[data-choice=layout] [data-value=full]');await page.keyboard.press('ArrowRight');assert.equal(await page.$eval(':focus',e=>e.dataset.value),'stick');await page.keyboard.press('Enter');await pause(100);
+ await openLine(page,'[data-choice=layout] [data-value=full]');await page.focus('[data-choice=layout] [data-value=full]');await page.keyboard.press('ArrowRight');assert.equal(await page.$eval(':focus',e=>e.dataset.value),'stick');await page.keyboard.press('Enter');await pause(100);
  await bubble(page,'#stage-phone [data-help-id=layout]');await clickWhenReady(page,'#stage-phone [data-help-id=triggers]');assert.equal(await page.$$eval('.help-pop',es=>es.length),1);await page.click('.hero-strip');assert.equal(await page.$('.help-pop'),null);
  await clickWhenReady(page,'#settings-open');await coverage(page);await bubble(page,'[data-help-id=default-profile]');await page.keyboard.press('Escape');await clickWhenReady(page,'#settings-close');
  for(const [mode,id]of [['gamepad','arrows'],['trackpad','pointer'],['keyboard','typing'],['deck','browser']]){await c.api({action:'studio-select',playerId:p.id,mode,id});await page.waitForFunction(m=>document.querySelector('#stage-phone')?.dataset.mode===m,{},mode);await pause(160);await coverage(page);}
@@ -37,6 +37,8 @@ test('looks: painted choices, finish shelves, option help and responsive capture
  await reachSettled(page,'.deck-hit[data-key=new]');await pause(160);await coverage(page);
  for(const shelf of ['suggested','sound','system','editing','apps','web','steam','streaming']){await reachSettled(page,'.deck-chip[data-shelf='+shelf+']');await pause(140);await coverage(page);}
  for(const entry of ['text','website','multi']){await reachSettled(page,'.deck-chip[data-shelf='+(entry==='multi'?'streaming':'suggested')+']');await reachSettled(page,'.deck-tile[data-entry='+entry+']');await pause(160);await coverage(page);await page.keyboard.press('Escape');await reachSettled(page,'.deck-hit[data-key=new]');}
+ // The key's page closes first: the deck's own settings stand in the same place.
+ await page.keyboard.press('Escape');await page.waitForFunction(()=>document.querySelector('.follow-change')?.checkVisibility());
  await reachSettled(page,'.follow-change');await pause(160);await coverage(page);await reachSettled(page,'.deck-apps .editor-done');
  await reachSettled(page,'.deck-page.add');await pause(160);await coverage(page);
 

@@ -26,7 +26,7 @@ test('Forget that cannot be saved shows why, and Try again finishes it', {timeou
   assert.equal(await page.$eval('.play-open',e=>e.textContent),'Test with a race');
   assert.equal(await page.$eval('.page-what .page-label',e=>e.textContent),'Phone controls');
   assert.equal(await page.$eval('.mode-bar',e=>e.getAttribute('aria-label')),'Phone controls');
-  assert.equal(await page.$eval('.input-mode-label',e=>e.textContent),'Computer input');
+  assert.equal(await page.$eval('.input-mode-label',e=>e.textContent),'In games this phone is');
   assert.ok(await page.$$eval('.mode-bar [role=radio]',e=>e.length)>=4,'the mode choice is still on the page');
   await shot('connected');
 

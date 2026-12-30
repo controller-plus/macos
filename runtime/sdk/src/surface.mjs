@@ -34,9 +34,10 @@ const TONES = new Set(["normal", "good", "bad", "alert", "dim"]);
 // ---------------------------------------------------------------------------------------------
 // Builders: what games write.
 
-/** A surface view. `root` is a part or a row/column of parts. */
-export function surface({ id, root, turn = null, accent = null, minApp = null, feedback = null }) {
-  return { kind: "surface", surface: { v: SURFACE_VERSION, id: String(id), root, ...(turn ? { turn } : {}), ...(accent ? { accent } : {}) }, ...(minApp ? { minApp } : {}), ...(feedback ? { feedback } : {}) };
+/** A surface view. `root` is a part or a row/column of parts. `volumeKeys` ({ up, down }, the ids of
+ * keys on this surface) asks an Android phone to press those keys with its volume buttons too. */
+export function surface({ id, root, turn = null, accent = null, minApp = null, feedback = null, volumeKeys = null }) {
+  return { kind: "surface", surface: { v: SURFACE_VERSION, id: String(id), root, ...(turn ? { turn } : {}), ...(accent ? { accent } : {}) }, ...(minApp ? { minApp } : {}), ...(feedback ? { feedback } : {}), ...(volumeKeys ? { volumeKeys } : {}) };
 }
 export const row = (children, options = {}) => ({ type: "row", children, ...options });
 export const column = (children, options = {}) => ({ type: "column", children, ...options });
@@ -159,14 +160,25 @@ export function normalizeSurface(input, { onWarning = warning => console.warn(wa
 // ---------------------------------------------------------------------------------------------
 // Layout: the surface fills the screen; parts get rectangles in design units.
 
-/** Surfaces have a portrait canvas too. Keep landscape controllers in their existing units. */
+/** Surfaces have a portrait canvas too. Keep landscape controllers in their existing units.
+ * `square` marks a nearly square phone, such as an opened foldable. */
 export function surfaceFit(width, height, insets = {}) {
-  if (!(width > 1 && height > 1)) return { size: [940, 450], scale: 0, side: 12, bottom: 8, corner: 0 };
+  if (!(width > 1 && height > 1)) return { size: [940, 450], scale: 0, side: 12, bottom: 8, corner: 0, square: false };
   const aspect = width / height, w = height > width ? 450 : Math.max(940, 450 * aspect);
   const scale = width / w, sidePx = Math.max(insets.left || 0, insets.right || 0), bottomPx = insets.bottom || 0;
+  const short = Math.min(width, height);
   return { size: [w, w / aspect], scale, side: Math.max(12, sidePx / scale), bottom: Math.max(8, bottomPx / scale),
-    corner: sidePx || bottomPx ? 52 / scale : 0 };
+    corner: sidePx || bottomPx ? 52 / scale : 0, square: short < 740 && Math.max(width, height) / short < 1.6 };
 }
+
+/** The body of a surface, [x, y, w, h]: a controller of its own with black all round it, clear of the
+ * island, the corners and the home bar, like the gamepad's. Its parts keep inside it. */
+export function surfaceBody(fit) {
+  const [W, H] = fit.size, side = Math.max(12, fit.side || 0), top = 8;
+  return [side, top, W - side * 2, H - top - Math.max(8, fit.bottom || 0)];
+}
+/** The edge of the body around its parts. */
+const BODY_ROOM = [14, 13];
 
 // A row folds when its parts would be too narrow to use. Sizes are preferences, not a reason
 // to stretch a key; spare portrait height belongs to screens, paper and trackpads.
@@ -219,84 +231,140 @@ function minimumHeight(n,w) {
  * centres in its slot. Nothing ever exceeds the content box, so nothing scrolls.
  */
 export function layoutSurface(desc, fit) {
-  const [W, H] = fit.size;
-  const left = fit.side + 12, top = 14, bottom = fit.bottom + 12;
-  const content = [left, top, W - left * 2, H - top - bottom];
+  const [W, H] = fit.size, [bodyX, bodyY, bodyW, bodyH] = surfaceBody(fit), [roomX, roomY] = BODY_ROOM;
+  const content = [bodyX + roomX, bodyY + roomY, bodyW - roomX * 2, bodyH - roomY * 2];
   const parts = [];
-  // Reserve physical key space before honouring a game's preferred part sizes.
-  // A narrow palette or a short confirm tray must not shrink its rubber keys.
-  // `hard` asks only for the 44 px a finger needs, not a lone key's or a tray's preferred size.
-  const keyMinimum = 44 / (fit.scale || 1);
-  function floor(n, horizontal, rect, hard = false) {
+  // Reserve physical key space before honouring a game's preferred part sizes: a narrow palette or a
+  // short confirm tray must not shrink its rubber keys. Sizes are CSS pixels times `unit`.
+  // `hard` asks only for the 44 px a finger needs, not for the preferred size of a lone key, a display
+  // or paper.
+  const unit = 1 / (fit.scale || 1), keyMinimum = 44 * unit;
+  // A single game action has the same presence as a face key. A key beside a display, such as a
+  // deck's page keys, needs a finger's 44 px and no more.
+  const keySize = (n, hard) => (!hard && n.keys.length === 1 && !n.keys[0].tool && n.shape !== "paddle" ? 64 : 44) * unit;
+  /** The least length of a part along one axis, in a room of [width, height]. */
+  function floor(n, horizontal, room, hard = false) {
     if (n.type === "row" || n.type === "column") {
-      const along = horizontalGroup(n, rect[2]) === horizontal;
-      const sizes = n.children.map(c => floor(c, horizontal, rect, hard));
-      return along ? sizes.reduce((a,b)=>a+b,0) + (n.gap ?? 14) * (sizes.length - 1) : Math.max(...sizes);
+      const gaps = (n.gap ?? 14) * (n.children.length - 1), across = horizontalGroup(n, room[0]);
+      if (across && !horizontal) {
+        // A tray that is short of height can use another column. Measure the row by the height at which
+        // the least widths of all its children fit together. It is never lower than one whole key.
+        const least = width => Math.max(...n.children.map(c => floor(c, false, [width, room[1]], hard)));
+        let low = least(Infinity), high = Math.max(low, least(room[0]));
+        for (let i = 0; i < 24; i++) {
+          const height = (low + high) / 2;
+          if (n.children.reduce((sum, c) => sum + floor(c, true, [room[0], height], hard), 0) + gaps <= room[0]) high = height; else low = height;
+        }
+        return high;
+      }
+      const sizes = n.children.map(c => floor(c, horizontal, room, hard));
+      return across === horizontal ? sizes.reduce((a,b)=>a+b,0) + gaps : Math.max(...sizes);
     }
     if (n.type === "keys") {
-      const tools = n.keys.every(k=>k.tool), unit = hard ? keyMinimum : Math.max(keyMinimum, n.keys.length === 1 && !tools ? 96 : 56);
-      let columns = n.columns || Math.min(3,n.keys.length);
-      if (tools) {
-        const rows = Math.max(1,Math.floor((rect[3]-12)/(unit+12)));
-        columns = horizontal ? Math.max(columns,Math.ceil(n.keys.length/rows))
-          : Math.max(1,Math.floor((rect[2]-12)/(unit+12)));
+      const key = keySize(n, hard), count = n.keys.length, columns = Math.min(n.columns || count, count);
+      let cells = horizontal ? columns : Math.ceil(count / columns);
+      if (!n.columns || n.keys.every(k => k.tool)) {
+        // keyGrid chooses the columns of these: as many cells as fit across the other way.
+        const fits = Math.max(1, Math.floor((Math.max(0, room[horizontal ? 1 : 0] - 24) + 12) / (key + 12)));
+        cells = Math.max(1, n.columns && horizontal ? columns : 1, Math.ceil(count / fits));
       }
-      const count = horizontal ? columns : Math.ceil(n.keys.length/columns);
-      return 24 + count * unit + (count - 1) * 12;
+      return 24 + cells * key + (cells - 1) * 12;
     }
-    if (n.type === "lcd") return horizontal ? 220 : n.quick ? 104 / Math.max(fit.scale,0.001) : 80;
+    if (n.type === "lcd") {
+      const preferred = (horizontal ? 140 : n.quick ? 104 : 54) * unit;
+      return hard && !n.quick ? Math.min(preferred, horizontal ? 220 : 80) : preferred;
+    }
     if (n.type === "keyboard") return horizontal
       ? Math.max(minimumWidth(n),(n.charset === "digits" ? 3 : 10)*keyMinimum+83)
       : Math.max(137,4*keyMinimum+41);
-    if (n.type === "canvas" || n.type === "trackpad") return horizontal ? 220 : 96;
+    if (n.type === "canvas" || n.type === "trackpad") {
+      const preferred = (horizontal ? 144 : 96) * unit;
+      return hard ? Math.min(preferred, horizontal ? 220 : 96) : preferred;
+    }
     return 0;
   }
-  function place(n, rect, path) {
+  // A nearly square phone has height to spare: a deck's keys may stand a little taller there.
+  function roomy(n) {
+    if (n.shape === "screen" && !!n.roomy !== !!fit.square) n.roomy = !!fit.square;
+    return n;
+  }
+  /** The width a part can use in a room: keys end at their widest proportions, paper at its shape. */
+  function usable(n, w, h) {
+    if (n.type === "keys") return Math.min(w, keyTray(roomy(n), [0, 0, w, h])[2]);
+    if (n.type === "canvas") return Math.min(w, h * (n.aspect || 1.5));
+    if (n.type !== "column") return w;
+    // A lone key fits any width, so it follows the grid it stands with.
+    const { spans } = divide(n, [0, 0, w, h]), ends = n.children.map((c, i) => usable(c, w, spans[i]));
+    const grids = ends.filter((v, i) => n.children[i].type !== "keys" || n.children[i].keys.length > 1);
+    return Math.max(...(grids.length ? grids : ends));
+  }
+  /** How a row or a column shares its room between its parts. */
+  function divide(n, rect) {
+    const horizontal = horizontalGroup(n,rect[2]), length = horizontal ? rect[2] : rect[3], gap = Math.min(n.gap ?? 14, length / Math.max(1,n.children.length-1));
+    const free = Math.max(0, length - gap * (n.children.length - 1));
+    const fixed = n.children.reduce((a, c) => a + (c.size ?? 0), 0);
+    const weights = n.children.reduce((a, c) => a + (c.size != null ? 0 : c.weight ?? 1), 0) || 1;
+    const scale = fixed > free ? free / fixed : 1, rest = Math.max(0, free - fixed * scale);
+    const floors = n.children.map(c => !horizontal && c.size == null ? minimumHeight(c,rect[2]) : 0);
+    const floorTotal = floors.reduce((sum,h) => sum+h,0), floorScale = floorTotal > rest ? rest/floorTotal : 1;
+    const spareHeight = Math.max(0,rest-floorTotal*floorScale);
+    let spans = n.children.map((c,i) => c.size != null ? c.size * scale : floors[i]*floorScale + (spareHeight * (c.weight ?? 1)) / weights);
+    if (W > H) {
+      // When the preferred floors do not all fit (a short landscape phone), every part first gives
+      // up its preference evenly, down to its hard floor, before anything shrinks below that: a big
+      // lone key never squeezes a keyboard's keys under 44 px.
+      const room = [rect[2],rect[3]], soft = n.children.map(c=>floor(c,horizontal,room)), hard = n.children.map(c=>floor(c,horizontal,room,true));
+      const softTotal = soft.reduce((a,b)=>a+b,0), hardTotal = hard.reduce((a,b)=>a+b,0);
+      const give = softTotal > free && softTotal > hardTotal ? Math.min(1,(softTotal-free)/(softTotal-hardTotal)) : 0;
+      const minima = soft.map((v,i)=>v-(v-hard[i])*give), total = minima.reduce((a,b)=>a+b,0);
+      const shrink = Math.min(1,free/Math.max(1,total));
+      spans = minima.map(v=>v*shrink);
+      let extra = Math.max(0,free-total);
+      const wanted = n.children.map((c,i)=>c.size == null ? 0 : Math.max(0,c.size-spans[i]));
+      const wantedTotal = wanted.reduce((a,b)=>a+b,0), share = Math.min(1,extra/Math.max(1,wantedTotal));
+      spans = spans.map((v,i)=>v+wanted[i]*share);extra-=wantedTotal*share;
+      const flexible = n.children.reduce((sum,c)=>sum+(c.size == null ? c.weight ?? 1 : 0),0);
+      if(flexible)spans=spans.map((v,i)=>v+(n.children[i].size == null ? extra*(n.children[i].weight ?? 1)/flexible : 0));
+      else if(extra)spans=spans.map(v=>v+extra/spans.length);
+      // Paper already fills its shape. The width it leaves goes to the tools beside it.
+      const paper = horizontal ? n.children.findIndex(c=>c.type === "canvas") : -1, trays = n.children.filter(c=>c.type === "keys").length;
+      const unused = paper < 0 || !trays ? 0 : Math.max(0,spans[paper]-rect[3]*(n.children[paper].aspect || 1.5));
+      if(unused)spans=spans.map((v,i)=>i===paper?v-unused:n.children[i].type === "keys"?v+unused/trays:v);
+      // The same on a wide body: the width that keys cannot use goes to a display, a pad or a big key
+      // beside them. A key beside a display, such as a page key, stays as it is.
+      if (horizontal) {
+        const used = n.children.map((c,i)=>usable(c,spans[i],rect[3])), left = spans.reduce((sum,v,i)=>sum+v-used[i],0);
+        const takers = left < 1 ? [] : n.children.map((c,i)=>i).filter(i=>!["spacer","row"].includes(n.children[i].type) && n.children[i].shape !== "paddle"
+          && used[i] > spans[i]-1 && usable(n.children[i],spans[i]+left,rect[3]) > spans[i]+1);
+        if (takers.length) spans = spans.map((v,i)=>takers.includes(i) ? usable(n.children[i],v+left/takers.length,rect[3]) : used[i]);
+      }
+    }
+    if (!horizontal) {
+      let spare = 0;
+      n.children.forEach((c,i) => {
+        // A deck row has narrow paging keys around a wide grid. An equal-width estimate
+        // understates the grid's height and gives that space to the LCD instead.
+        const deckRow = c.type === "row" && c.children.some(n=>n.type === "keys" && n.shape === "screen");
+        // In landscape every tray fills the body. Only paper keeps its shape there.
+        const fills = deckRow || W > H && c.type !== "canvas";
+        const cap = fills ? Infinity : Math.max(preferredHeight(c,rect[2]), W > H ? floor(c,false,[rect[2],rect[3]]) : 0);
+        if (c.size == null && spans[i] > cap) { spare += spans[i]-cap; spans[i] = cap; }
+      });
+      const screens = n.children.map((c,i) => preferredHeight(c,rect[2]) === Infinity ? i : -1).filter(i => i >= 0);
+      if (screens.length) for (const i of screens) spans[i] += spare/screens.length;
+      else if (spare && rect[2] < 600) {
+        // A tray-only column stays centred, rather than putting a large empty gap below it.
+        rect = [...rect]; rect[1] += spare/2;
+      }
+    }
+    return { horizontal, gap, spans, rect };
+  }
+  function place(n, room, path) {
     if (n.type === "row" || n.type === "column") {
-      const horizontal = horizontalGroup(n,rect[2]), length = horizontal ? rect[2] : rect[3], gap = Math.min(n.gap ?? 14, length / Math.max(1,n.children.length-1));
-      const free = Math.max(0, length - gap * (n.children.length - 1));
-      const fixed = n.children.reduce((a, c) => a + (c.size ?? 0), 0);
-      const weights = n.children.reduce((a, c) => a + (c.size != null ? 0 : c.weight ?? 1), 0) || 1;
-      const scale = fixed > free ? free / fixed : 1, rest = Math.max(0, free - fixed * scale);
-      const floors = n.children.map(c => !horizontal && c.size == null ? minimumHeight(c,rect[2]) : 0);
-      const floorTotal = floors.reduce((sum,h) => sum+h,0), floorScale = floorTotal > rest ? rest/floorTotal : 1;
-      const spareHeight = Math.max(0,rest-floorTotal*floorScale);
-      let spans = n.children.map((c,i) => c.size != null ? c.size * scale : floors[i]*floorScale + (spareHeight * (c.weight ?? 1)) / weights);
-      if (W > H) {
-        // When the preferred floors do not all fit (a short landscape phone), every part first gives
-        // up its preference evenly, down to its hard floor, before anything shrinks below that: a big
-        // lone key never squeezes a keyboard's keys under 44 px.
-        const soft = n.children.map(c=>floor(c,horizontal,rect)), hard = n.children.map(c=>floor(c,horizontal,rect,true));
-        const softTotal = soft.reduce((a,b)=>a+b,0), hardTotal = hard.reduce((a,b)=>a+b,0);
-        const give = softTotal > free && softTotal > hardTotal ? Math.min(1,(softTotal-free)/(softTotal-hardTotal)) : 0;
-        const minima = soft.map((v,i)=>v-(v-hard[i])*give), total = minima.reduce((a,b)=>a+b,0);
-        const shrink = Math.min(1,free/Math.max(1,total));
-        spans = minima.map(v=>v*shrink);
-        let extra = Math.max(0,free-total);
-        const wanted = n.children.map((c,i)=>c.size == null ? 0 : Math.max(0,c.size-spans[i]));
-        const wantedTotal = wanted.reduce((a,b)=>a+b,0), share = Math.min(1,extra/Math.max(1,wantedTotal));
-        spans = spans.map((v,i)=>v+wanted[i]*share);extra-=wantedTotal*share;
-        const flexible = n.children.reduce((sum,c)=>sum+(c.size == null ? c.weight ?? 1 : 0),0);
-        if(flexible)spans=spans.map((v,i)=>v+(n.children[i].size == null ? extra*(n.children[i].weight ?? 1)/flexible : 0));
-        else if(extra)spans=spans.map(v=>v+extra/spans.length);
-      }
-      if (!horizontal) {
-        let spare = 0;
-        n.children.forEach((c,i) => {
-          // A deck row has narrow paging keys around a wide grid. An equal-width estimate
-          // understates the grid's height and gives that space to the LCD instead.
-          const deckRow = c.type === "row" && c.children.some(n=>n.type === "keys" && n.shape === "screen");
-          const cap = deckRow ? Infinity : Math.max(preferredHeight(c,rect[2]), W > H ? floor(c,false,rect) : 0);
-          if (c.size == null && spans[i] > cap) { spare += spans[i]-cap; spans[i] = cap; }
-        });
-        const screens = n.children.map((c,i) => preferredHeight(c,rect[2]) === Infinity ? i : -1).filter(i => i >= 0);
-        if (screens.length) for (const i of screens) spans[i] += spare/screens.length;
-        else if (spare && rect[2] < 600) {
-          // A tray-only column stays centred, rather than putting a large empty gap below it.
-          rect = [...rect]; rect[1] += spare/2;
-        }
-      }
-      let at = horizontal ? rect[0] : rect[1];
+      const { horizontal, gap, spans, rect } = divide(n, room);
+      // Parts that all end before the room does stand in its middle.
+      const over = horizontal && W > H ? Math.max(0, rect[2] - spans.reduce((sum, v) => sum + v, 0) - gap * (spans.length - 1)) : 0;
+      let at = horizontal ? rect[0] + over / 2 : rect[1];
       n.children.forEach((c, i) => {
         const span = spans[i];
         const r = horizontal ? [at, rect[1], span, rect[3]] : [rect[0], at, rect[2], span];
@@ -306,13 +374,15 @@ export function layoutSurface(desc, fit) {
       return;
     }
     if (n.type === "spacer") return;
-    let r = rect;
+    let r = room;
     if (n.type === "canvas") {
-      const [x, y, w, h] = rect, a = n.aspect || 1.5;
-      const cw = Math.min(w, h * a), ch = cw / a;
+      // The paper's frame ends where the key trays beside it end.
+      const [x, y, w, h] = room, a = n.aspect || 1.5;
+      const cw = Math.max(1, Math.min(w - 18, (h - 18) * a)), ch = cw / a;
       r = [x + (w - cw) / 2, y + (h - ch) / 2, cw, ch];
     }
     if (n.quick) n.quick.minimum = 44 / Math.max(fit.scale, 0.001);
+    if (n.type === "keys") roomy(n);
     parts.push({ node: n, rect: r, path: path.join(".") });
   }
   place(desc.root, content, []);
@@ -352,13 +422,12 @@ export function keyGrid(part, rect) {
   }
   const rows = Math.ceil(n / columns), round = part.shape === "round";
   let cw = (inner[2] - gap * (columns - 1)) / columns, ch = (inner[3] - gap * (rows - 1)) / rows;
-  // Round keys are circles and screen keys squares: both take the smaller side, packed.
+  // Round keys are circles. Every other key fills its cell: wide rather than square.
   if (round) cw = ch = Math.min(cw, ch, n === 1 ? 190 : 96); // a lone round key is a big buzzer
-  else if (part.shape === "screen" || part.shape === "square") cw = ch = Math.min(cw, ch, part.shape === "screen" ? 132 : 96);
-  else if (part.shape === "paddle") {
-    if (ch > cw) { cw = Math.min(cw,96); ch = Math.min(ch,cw*2.8,190); }
-    else { ch = Math.min(ch,96); cw = Math.min(cw,ch*2.8,220); }
-  } else { ch = Math.min(ch,96,cw*1.3); cw = Math.min(cw,ch*2.8); }
+  else if (part.shape === "screen") { ch = Math.min(ch, cw * (part.roomy ? 1.25 : 1.1)); cw = Math.min(cw, ch * 1.75); }
+  else if (part.shape === "paddle") { ch = Math.min(ch, 100); cw = Math.min(cw, ch * 3.5); }
+  else if (part.shape === "tile" && n === 1) ch = Math.min(ch, cw * 1.8); // the one key that matters
+  else { ch = Math.min(ch, cw, 132); cw = Math.min(cw, ch * (part.shape === "tile" ? 3.6 : list.some(key => key.icon) ? 1 : 1.9)); }
   const blockW = columns * cw + gap * (columns - 1), blockH = rows * ch + gap * (rows - 1);
   const bx = inner[0] + (inner[2] - blockW) / 2, by = inner[1] + (inner[3] - blockH) / 2;
   return list.map((key, i) => {

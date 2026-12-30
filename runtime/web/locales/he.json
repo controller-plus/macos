@@ -199,7 +199,6 @@
   "Choose the apps “{0}” shows for": "בחירת האפליקציות שבהן יוצג „{0}”",
   "Choose the body, buttons, screen and effect separately. Mixes need Pro on this phone.": "אפשר לבחור בנפרד את גוף הבקר, הכפתורים, המסך והאפקט. לשילובים נדרש Pro בטלפון הזה.",
   "Choose the colour of this deck button on your phone.": "בחירת צבע הכפתור בלוח בטלפון.",
-  "Choose the controller your game shows on screen. The phone’s buttons then carry the same letters or shapes: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are. Choose No controller when the game should get only keys and the mouse: this computer then shows it no gamepad, and a button with no key or mouse action does nothing.": "יש לבחור את הבקר שהמשחק מציג על המסך. בכפתורי הטלפון יופיעו אותן אותיות או צורות: A למטה ב־Xbox, ארבע הצורות ב־PlayStation ו־B למטה ב־Nintendo. המקשים שהוגדרו יישארו ללא שינוי. אם המשחק אמור לקבל רק מקשים ועכבר, יש לבחור ללא בקר. המחשב לא יציג למשחק בקר, וכפתור ללא פעולת מקלדת או עכבר לא יעשה דבר.",
   "Choose the deck page this button will show on your phone.": "בחירת הדף בלוח שהכפתור יציג בטלפון.",
   "Choose the four keys this stick presses, one for each direction. W A S D and the arrow keys are one click; or press your own key for each direction.": "יש לבחור ארבעה מקשים שהסטיק יפעיל, אחד לכל כיוון. אפשר לבחור W A S D או את מקשי החצים בלחיצה אחת, או להקיש מקש לבחירתך לכל כיוון.",
   "Choose the games for": "בחירת משחקים עבור",
@@ -1471,6 +1470,20 @@
   "“{0}” is full: {1} of {2} keys. Remove one, or add a page.": "אין מקום ב־„{0}”: {1} מתוך {2} מקשים. יש להסיר מקש או להוסיף דף.",
   "“{0}” is now in front.": "„{0}” נמצא כעת בחזית.",
   "”. Sounds, pictures and apps stay on the computer that exported it: choose them again here.": "”. הצלילים, התמונות והאפליקציות נשארים במחשב שממנו יוצא הלוח. יש לבחור אותם כאן מחדש.",
-  "← Move": "← הזזה"
+  "← Move": "← הזזה",
+  "Dark": "כהים",
+  "This deck has glass keys on Pro phones. This phone shows dark ones until it has Pro.": "בטלפונים עם Pro יש בלוח הזה מקשי זכוכית. בטלפון הזה יוצגו מקשים כהים עד שיהיה בו Pro.",
+  "Dark keys are rubber with a coloured picture. Glass keys are lit from behind, like a studio deck. Glass needs Pro on that phone.": "מקשים כהים עשויים מגומי ועליהם תמונה צבעונית. מקשי זכוכית מוארים מאחור, כמו בלוח בקרה באולפן. בשביל מקשי זכוכית צריך Pro באותו טלפון.",
+  "In games this phone is": "במשחקים הטלפון הזה משמש בתור",
+  "What every button does": "מה עושה כל כפתור",
+  "Use it for these games": "השתמשו בו למשחקים האלה",
+  "Profile and buttons": "פרופיל וכפתורים",
+  "Sound and feel": "צליל ותחושה",
+  "Ready-made": "עיצובים מוכנים",
+  "Build your own": "הרכיבו שלט משלכם",
+  "Add my Steam games": "הוספת משחקי Steam שלי",
+  "Your own": "בהתאמה אישית",
+  "Lock screen": "נעילת מסך",
+  "Pick what your game shows on screen: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are.": "בחרו מה שהמשחק מציג על המסך: A למטה עבור Xbox, ארבע הצורות עבור PlayStation, B למטה עבור Nintendo. מקשי המקלדת שהקציתם יישארו כפי שהם."
  }
 }

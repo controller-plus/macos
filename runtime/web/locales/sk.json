@@ -199,7 +199,6 @@
   "Choose the apps “{0}” shows for": "Vyber aplikácie, v ktorých sa zobrazí „{0}“",
   "Choose the body, buttons, screen and effect separately. Mixes need Pro on this phone.": "Vyberte samostatne telo, tlačidlá, displej a efekt. Kombinácie vyžadujú Pro v tomto telefóne.",
   "Choose the colour of this deck button on your phone.": "Vyberte farbu tohto tlačidla panela v telefóne.",
-  "Choose the controller your game shows on screen. The phone’s buttons then carry the same letters or shapes: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are. Choose No controller when the game should get only keys and the mouse: this computer then shows it no gamepad, and a button with no key or mouse action does nothing.": "Vyberte ovládač, ktorý hra zobrazuje na obrazovke. Tlačidlá v telefóne potom budú mať rovnaké písmená alebo tvary: A dole pre Xbox, štyri symboly pre PlayStation a B dole pre Nintendo. Nastavené klávesy zostanú nezmenené. Ak má hra prijímať iba klávesy a myš, vyberte Bez ovládača. Počítač jej potom nezobrazí žiadny gamepad a tlačidlo bez priradeného klávesu alebo akcie myši neurobí nič.",
   "Choose the deck page this button will show on your phone.": "Vyberte stránku panela, ktorú tlačidlo zobrazí v telefóne.",
   "Choose the four keys this stick presses, one for each direction. W A S D and the arrow keys are one click; or press your own key for each direction.": "Vyberte štyri klávesy, ktoré páčka stláča, jeden pre každý smer. W A S D alebo šípky nastavíte jedným kliknutím. Pre každý smer môžete stlačiť aj vlastný kláves.",
   "Choose the games for": "Vybrať hry pre",
@@ -1471,6 +1470,20 @@
   "“{0}” is full: {1} of {2} keys. Remove one, or add a page.": "V „{0}“ už nie je miesto: {1} z {2} klávesov. Odstráň jeden alebo pridaj stránku.",
   "“{0}” is now in front.": "{0} je teraz v popredí.",
   "”. Sounds, pictures and apps stay on the computer that exported it: choose them again here.": "“. Zvuky, obrázky a aplikácie zostávajú v počítači, z ktorého bol panel exportovaný. Tu ich vyberte znova.",
-  "← Move": "← Presunúť"
+  "← Move": "← Presunúť",
+  "Dark": "Tmavé",
+  "This deck has glass keys on Pro phones. This phone shows dark ones until it has Pro.": "Na telefónoch s Pro má tento panel sklenené klávesy. Na tomto telefóne sa zobrazujú tmavé klávesy, kým na ňom nebude Pro.",
+  "Dark keys are rubber with a coloured picture. Glass keys are lit from behind, like a studio deck. Glass needs Pro on that phone.": "Tmavé klávesy sú gumené a majú farebný obrázok. Sklenené klávesy sú podsvietené ako na štúdiovom pulte. Na sklenené klávesy treba mať v danom telefóne Pro.",
+  "In games this phone is": "V hrách tento telefón slúži ako",
+  "What every button does": "Čo robí každé tlačidlo",
+  "Use it for these games": "Použiť v týchto hrách",
+  "Profile and buttons": "Profil a tlačidlá",
+  "Sound and feel": "Zvuk a odozva",
+  "Ready-made": "Hotové vzhľady",
+  "Build your own": "Zostav si vlastný ovládač",
+  "Add my Steam games": "Pridať moje hry zo služby Steam",
+  "Your own": "Vlastné",
+  "Lock screen": "Zamknúť obrazovku",
+  "Pick what your game shows on screen: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are.": "Vyber, čo hra zobrazuje na obrazovke: A dole pre Xbox, štyri symboly pre PlayStation, B dole pre Nintendo. Priradené klávesy zostanú nezmenené."
  }
 }

@@ -47,6 +47,7 @@ const ROUTE_RANK = { local: 0, peer: 1, developer: 2, turn: 3, relay: 3 };
 export class Session {
   // One move to another relay per connection attempt (contract rule 4): never a loop.
   #moved = false;
+  #cancelHandshake = null;
   constructor({
     endpoint,
     room,
@@ -189,6 +190,12 @@ export class Session {
         socket.close();
         fail(new Error("Connection timed out."));
       }, 8000);
+      // Closing a pending socket need not produce a close event promptly.
+      // Retire its timer now, without changing how a later close is reported.
+      this.#cancelHandshake = () => {
+        clearTimeout(timer);
+        fail(new Error("Connection closed before joining."));
+      };
       // The relay says this room lives on another relay: follow it once when that relay is
       // trusted; otherwise fail exactly as a relay that does not hold the room (4003).
       const moved = async (origin) => {
@@ -274,6 +281,7 @@ export class Session {
         if (frame.type === "welcome") {
           welcomed = true;
           settled = true;
+          this.#cancelHandshake = null;
           this.ready = true;
           this.established = true;
           clearTimeout(timer);
@@ -328,7 +336,10 @@ export class Session {
       const finish = (code, reason) => {
         if (ended) return;
         ended = true;
-        if (this.socket === socket) clearInterval(this.pingTimer);
+        if (this.socket === socket) {
+          this.#cancelHandshake = null;
+          clearInterval(this.pingTimer);
+        }
         if (!welcomed) fail(new Error("Connection closed before joining."));
         if (this.socket !== socket) return;
         this.ready = false;
@@ -349,7 +360,9 @@ export class Session {
         });
         this.emit("disconnected", { code, reason });
         if (!this.closed && this.reconnect && this.established) {
-          const delay = Math.min(5000, 400 * 2 ** this.attempt++);
+          // Quick at first, so a relay update is a short pause, then slower. Half of the wait is random:
+          // everybody comes back, but not in the same instant.
+          const delay = Math.min(5000, 400 * 1.5 ** this.attempt++) * (0.5 + Math.random() / 2);
           this.emit("step", { step: "retry", attempt: this.connectionAttempt + 1, delayMs: delay });
           this.retryTimer = setTimeout(() => this.connect().catch((error) => this.emit("error", { code: error.code, message: error.message })), delay);
         }
@@ -978,6 +991,8 @@ export class Session {
   close() {
     this.neutralize();
     this.closed = true;
+    this.#cancelHandshake?.();
+    this.#cancelHandshake = null;
     this.readoutCommands.close();
     this.statusUpdates.close();
     clearTimeout(this.retryTimer);

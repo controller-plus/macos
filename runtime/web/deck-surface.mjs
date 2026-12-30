@@ -2,20 +2,22 @@
 // editor's live preview (what the owner sees), so the two are always the same picture.
 // The relative import resolves to the runtime's SDK copy both in Node and in the browser.
 import {actionNeedsPro} from "./pro-model.mjs";
-import {phoneIcon, NEW_ICONS} from "./deck-catalog.mjs";
+import {phoneIcon, NEW_ICONS, COLORS, shelfColor} from "./deck-catalog.mjs";
 import { surface, row, column, lcd, keys, trackpad, keyboard } from "../sdk/src/surface.mjs";
 
 export const DECK_ICONS = ["mic", "mic-off", "speaker", "speaker-off", "volume-up", "volume-down", "play", "pause", "skip-prev", "skip-next", "camera", "chat", "star", "heart", "gamepad", "tab", "cross", "refresh", "home", "lock", "bell", "eye", "plus", "minus", "check", "left", "right", "up", "down", "undo", "dot", "keyboard", ...NEW_ICONS];
-/** A key without a colour of its own takes its action's, so every deck is colourful from the start. */
+/** A key without a colour of its own takes its action's: the same meanings as on the shelf. */
 export const ACTION_COLORS = {
-  media: "#22b46b", volume: "#ff8a3d", mic: "#a855f7", hotkey: "#3b82f6", text: "#ec4899", open: "#14b8a6",
-  steam: "#1b8fd8", page: "#64748b", obs: "#ef4444", multi: "#f59e0b", counter: "#22c55e", timer: "#06b6d4",
-  streamerbot: "#8b5cf6", light: "#eab308", sound: "#f472b6",
+  media: COLORS.sound, volume: COLORS.volume, mic: COLORS.talk, sound: COLORS.volume, light: COLORS.volume,
+  open: COLORS.apps, steam: COLORS.steam, streamerbot: COLORS.apps,
+  hotkey: COLORS.system, text: COLORS.text, page: COLORS.page, multi: COLORS.system, counter: COLORS.count, timer: COLORS.clock,
 };
-/** Key colours in the editor: vivid keycaps, plus Steam blue, white and slate. */
-/** The colour a key shows: its own, or its action's. */
-export const keyColor = (k) => k.color || ACTION_COLORS[k.action?.type] || "#3b82f6";
-export const DECK_COLORS = ["#ef4444", "#f97316", "#f59e0b", "#eab308", "#84cc16", "#22c55e", "#14b8a6", "#06b6d4", "#3b82f6", "#6366f1", "#8b5cf6", "#d946ef", "#ec4899", "#66c0f4", "#e9edf5", "#334155"];
+const OBS_COLORS = { scene: COLORS.place, "mute-toggle": COLORS.talk, "stream-start": COLORS.close, "stream-stop": COLORS.close, "stream-toggle": COLORS.close, "record-toggle": COLORS.close };
+const actionColor = (a) => (a?.type === "obs" ? OBS_COLORS[a.op] : ACTION_COLORS[a?.type]) || COLORS.system;
+/** The colour of a key's picture: its own, or its action's. */
+export const keyColor = (k) => shelfColor(k) || actionColor(k.action);
+/** The colours to choose from: the five with a meaning first, then others that read on a dark key. */
+export const DECK_COLORS = [COLORS.sound, COLORS.volume, COLORS.apps, COLORS.close, COLORS.system, "#ff8a3d", "#f7d94c", "#a3e635", "#2dd4bf", "#38bdf8", "#8b7bff", "#d86bff", "#ff6fae", "#66c0f4"];
 
 /**
  * The surface for one deck page. `states` lights toggle keys ({ mic: true } when the microphone
@@ -32,9 +34,9 @@ export function deckSurface(deck, pageIndex = 0, { front = "", states = {}, edit
     ...(actionNeedsPro(k.action)&&k.proOwners?.action&&!pro&&!identities.includes(k.proOwners.action)?{badge:"PRO"}:{}),
     // Older phones draw the nearest icon they know (a magnifier is an eye there).
     ...(phoneIcon(k.icon, newIcons) ? { icon: phoneIcon(k.icon, newIcons) } : {}),
-    // A vivid keycap in its own colour (or its action's); glass decks light the picture instead.
-    // Glass is a Pro look of the phone that draws it: a free phone given a glass deck draws Bright
-    // keys, as its own Keys choice would, and the deck stays glass for Pro phones.
+    // A dark key whose picture has the colour (`fill`; phone apps before 1.32 fill the whole key with
+    // it). Glass is a Pro look of the phone that draws it: a free phone given a glass deck draws the
+    // Dark keys, as its own Keys choice would, and the deck stays glass for Pro phones.
     color: keyColor(k),
     ...(deck.style === "glass" && pro ? {} : { fill: true }),
     // Only an inline picture travels to the phone; stored images (asset ids) come with phase 2.
@@ -51,25 +53,22 @@ export function deckSurface(deck, pageIndex = 0, { front = "", states = {}, edit
   if (editing && room) cells.push({ id: "add", icon: "plus", label: "Add", color: "#6f6c75", event: "deck-add", payload: { index: cells.length } });
   if (!cells.length) cells.push({ id: "empty", label: "No keys yet", disabled: true });
   const paging = pages.length > 1, lockedPage=page=>page.proOwner&&!pro&&!identities.includes(page.proOwner);
+  const turn = (id, icon, delta) => keys([{ id, icon, ...(lockedPage(pages[(index + delta + pages.length) % pages.length]) ? { badge: "PRO" } : {}), event: "deck-page", payload: { delta } }], { size: 74, shape: "paddle" });
+  // The page's name large on the display, the app in front beside it, and the computer's volume as
+  // a meter, so volume keys show what they did.
+  const display = lcd({
+    text: page.name || deck.name || "Deck",
+    sub: !page.keys.length ? "Add keys on your computer" : front ? `${front} in front` : "",
+    ...(Number.isFinite(states.volume) ? { meter: { label: states.mute ? "Muted" : "Vol", value: states.mute ? 0 : states.volume, max: 1 } } : {}),
+    ...(paging ? { pages: { index, count: pages.length } } : { size: 62 }),
+  });
   return withLegacy("decks", surface({
     id: `deck/${deck.id}/${page.id}`,
     accent: "#5ee08a",
+    // The page keys stand beside the display, so the keys have the whole width of the body.
     root: column([
-      // The page in big letters (the deck's name above it only when they differ), the app in
-      // front, and the computer's volume as a meter, so volume keys show what they did.
-      lcd({
-        size: 70,
-        title: deck.name && deck.name.toLowerCase() !== (page.name || "").toLowerCase() ? deck.name : "",
-        text: page.name || deck.name || "Deck",
-        sub: !page.keys.length ? "Add keys on your computer" : front ? `${front} in front` : "",
-        ...(Number.isFinite(states.volume) ? { meter: { label: states.mute ? "Muted" : "Vol", value: states.mute ? 0 : states.volume, max: 1 } } : {}),
-        ...(paging ? { pages: { index, count: pages.length } } : {}),
-      }),
-      row([
-        ...(paging ? [keys([{ id: "page-prev", icon: "left", ...(lockedPage(pages[(index-1+pages.length)%pages.length])?{badge:"PRO"}:{}), event: "deck-page", payload: { delta: -1 } }], { size: 52, shape: "paddle" })] : []),
-        keys(cells, { shape: "screen", columns: Math.min(columns, cells.length) }),
-        ...(paging ? [keys([{ id: "page-next", icon: "right", ...(lockedPage(pages[(index+1)%pages.length])?{badge:"PRO"}:{}), event: "deck-page", payload: { delta: 1 } }], { size: 52, shape: "paddle" })] : []),
-      ]),
+      paging ? row([turn("page-prev", "left", -1), display, turn("page-next", "right", 1)], { size: 76, gap: 10 }) : display,
+      keys(cells, { shape: "screen", columns: Math.min(columns, cells.length) }),
     ]),
   }));
 }
@@ -83,7 +82,7 @@ export function trackpadSurface({ quick = false, flash = null } = {}) {
     id: "desktop/trackpad",
     accent: "#5ee08a",
     root: column([
-      lcd({ size: quick ? 120 : 60, title: "Trackpad", sub: "Tap to click · two fingers scroll · hold to drag", ...(quick ? { quick: switchKey("trackpad","keyboard") } : {}), ...(flash ? { flash } : {}) }),
+      lcd({ size: quick ? 120 : 60, text: "Trackpad", sub: "Tap to click · two fingers scroll · hold to drag", ...(quick ? { quick: switchKey("trackpad","keyboard") } : {}), ...(flash ? { flash } : {}) }),
       row([
         trackpad({ weight: 3, touchEvent: "trackpad-touch" }),
         keys([

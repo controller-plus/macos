@@ -199,7 +199,6 @@
   "Choose the apps “{0}” shows for": "Valitse sovellukset, joissa ”{0}” näkyy",
   "Choose the body, buttons, screen and effect separately. Mixes need Pro on this phone.": "Valitse kuori, painikkeet, näyttö ja tehoste erikseen. Yhdistelmät vaativat Pro-version tässä puhelimessa.",
   "Choose the colour of this deck button on your phone.": "Valitse tämän paneelipainikkeen väri puhelimessa.",
-  "Choose the controller your game shows on screen. The phone’s buttons then carry the same letters or shapes: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are. Choose No controller when the game should get only keys and the mouse: this computer then shows it no gamepad, and a button with no key or mouse action does nothing.": "Valitse ohjain, jonka peli näyttää ruudulla. Puhelimen painikkeissa näkyvät samat kirjaimet tai kuviot: Xbox-ohjaimessa A alhaalla, PlayStation-ohjaimessa neljä symbolia ja Nintendo-ohjaimessa B alhaalla. Määrittämäsi näppäimet säilyvät ennallaan. Valitse Ei peliohjainta, jos haluat pelin vastaanottavan vain näppäimistön ja hiiren syötteitä. Tietokone ei tällöin näytä pelille peliohjainta, eikä painike tee mitään, jos sille ei ole määritetty näppäintä tai hiiritoimintoa.",
   "Choose the deck page this button will show on your phone.": "Valitse paneelin sivu, jonka painike näyttää puhelimessa.",
   "Choose the four keys this stick presses, one for each direction. W A S D and the arrow keys are one click; or press your own key for each direction.": "Valitse sauvan painamat neljä näppäintä, yksi jokaiseen suuntaan. Valitse W A S D tai nuolinäppäimet yhdellä napsautuksella tai paina haluamaasi näppäintä kutakin suuntaa varten.",
   "Choose the games for": "Valitse pelit profiilille",
@@ -1471,6 +1470,20 @@
   "“{0}” is full: {1} of {2} keys. Remove one, or add a page.": "”{0}” on täynnä: {1}/{2} näppäintä. Poista yksi tai lisää sivu.",
   "“{0}” is now in front.": "”{0}” on nyt etualalla.",
   "”. Sounds, pictures and apps stay on the computer that exported it: choose them again here.": "”. Äänet, kuvat ja sovellukset jäävät tietokoneelle, josta paneeli vietiin. Valitse ne täällä uudelleen.",
-  "← Move": "← Siirrä"
+  "← Move": "← Siirrä",
+  "Dark": "Tummat",
+  "This deck has glass keys on Pro phones. This phone shows dark ones until it has Pro.": "Tässä paneelissa on lasinäppäimet puhelimissa, joissa on Pro. Tässä puhelimessa näkyvät tummat näppäimet, kunnes siihen hankitaan Pro.",
+  "Dark keys are rubber with a coloured picture. Glass keys are lit from behind, like a studio deck. Glass needs Pro on that phone.": "Tummat näppäimet ovat kumia, ja niissä on värikuva. Lasinäppäimissä on taustavalo kuin studiopöydässä. Lasinäppäimet vaativat Pron kyseiseen puhelimeen.",
+  "In games this phone is": "Peleissä tämä puhelin on",
+  "What every button does": "Mitä kukin painike tekee",
+  "Use it for these games": "Käytä näissä peleissä",
+  "Profile and buttons": "Profiili ja painikkeet",
+  "Sound and feel": "Ääni ja tuntuma",
+  "Ready-made": "Valmiit tyylit",
+  "Build your own": "Kokoa oma",
+  "Add my Steam games": "Lisää Steam-pelini",
+  "Your own": "Oma",
+  "Lock screen": "Lukitse näyttö",
+  "Pick what your game shows on screen: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are.": "Valitse pelissä näkyvät merkinnät: Xboxissa A alhaalla, PlayStationissa neljä kuviota ja Nintendossa B alhaalla. Määrittämäsi näppäimistön näppäimet pysyvät ennallaan."
  }
 }

@@ -26,17 +26,18 @@ async function fakeClipboard(page) {
     window.addEventListener('click', e => { const a = e.target.closest?.('a[href^="mailto:"]'); if (a) { window.__followed.push({href: a.getAttribute('href'), blocked: e.defaultPrevented}); e.preventDefault(); } });
   });
 }
-const layout = (page, box) => page.evaluate(box => {
+// `copies`: this place also has the Copy email key.
+const layout = (page, box, copies = true) => page.evaluate((box, copies) => {
   const r = e => e.getBoundingClientRect(), hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
   const contact = document.querySelector(box), mail = contact.querySelector('.contact-mail'), copy = contact.querySelector('.contact-copy');
   const inWindow = e => { const b = r(e); return b.width > 0 && b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight; };
   const others = ['#qr-open', '.pairing-panel', '#settings-open', '.phones-card', '#usage-notice', '.status-card'].map(s => document.querySelector(s)).filter(e => e?.checkVisibility());
   // The topmost element at the middle of each key is the key itself: nothing covers it.
   const top = e => { const b = r(e), at = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return at === e || e.contains(at); };
-  return {visible: mail.checkVisibility() && copy.checkVisibility(), text: mail.textContent, href: mail.getAttribute('href'), inWindow: inWindow(mail) && inWindow(copy),
-    clear: others.filter(o => !o.contains(contact) && !contact.contains(o)).every(o => !hit(r(o), r(contact))), uncovered: top(mail) && top(copy),
+  return {visible: mail.checkVisibility() && copy.checkVisibility() === copies, text: mail.textContent, href: mail.getAttribute('href'), inWindow: inWindow(mail) && (!copies || inWindow(copy)),
+    clear: others.filter(o => !o.contains(contact) && !contact.contains(o)).every(o => !hit(r(o), r(contact))), uncovered: top(mail) && (!copies || top(copy)),
     overflow: document.documentElement.scrollWidth > innerWidth, keyName: copy.getAttribute('aria-label') || copy.textContent};
-}, box);
+}, box, copies);
 
 test('hello@controller.plus: visible, a blank mail link, and Copy email only when pressed', {timeout: 180000}, async t => {
   if (captures) await fs.mkdir(captures, {recursive: true});
@@ -49,9 +50,9 @@ test('hello@controller.plus: visible, a blank mail link, and Copy email only whe
 
   // 1. The first screen, at the smallest window: the QR card in the middle, the address in the rail.
   await page.waitForFunction(() => document.body.classList.contains('first-open') && document.querySelector('#qr').naturalWidth > 0);
-  let l = await layout(page, '.rail-contact');
+  let l = await layout(page, '.rail-contact', false);
   assert.equal(l.text, ADDRESS); assert.equal(l.href, 'mailto:' + ADDRESS, 'a blank mail link: no subject, no body');
-  assert.ok(l.visible && l.inWindow && l.uncovered, 'address and Copy email are on screen and nothing covers them: ' + JSON.stringify(l));
+  assert.ok(l.visible && l.inWindow && l.uncovered, 'the address is on screen and nothing covers it: ' + JSON.stringify(l));
   assert.ok(l.clear, 'the contact line touches neither the QR card nor the other rail parts');
   assert.equal(l.overflow, false);
   assert.match(l.keyName, /Copy email/);
@@ -61,12 +62,15 @@ test('hello@controller.plus: visible, a blank mail link, and Copy email only whe
   assert.deepEqual(await writes(), [], 'nothing is copied before Copy email is pressed');
   await shot('1-first-screen-900x640');
 
-  // 2. Copy email from the keyboard: the bare address, once, said at once.
-  await page.focus('.rail-contact .contact-copy');
+  // 2. Settings has Copy email. From the keyboard: the bare address, once, said at once.
+  const box = '#settings-dialog .contact', said = box + ' .contact-said';
+  await page.click('#settings-open'); await page.waitForSelector('#settings-dialog[open]');
+  await page.$eval(box, e => e.scrollIntoView({block: 'center'}));
+  await page.focus(box + ' .contact-copy');
   await page.keyboard.press('Enter');
-  await page.waitForFunction(() => document.querySelector('.rail-contact .contact-said').textContent !== '');
+  await page.waitForFunction(q => document.querySelector(q).textContent !== '', {}, said);
   assert.deepEqual(await writes(), [ADDRESS]);
-  assert.equal(await page.$eval('.rail-contact .contact-said', e => e.checkVisibility() && e.textContent), 'Copied ' + ADDRESS);
+  assert.equal(await page.$eval(said, e => e.checkVisibility() && e.textContent), 'Copied ' + ADDRESS);
   await shot('2-copied');
   await page.keyboard.press('Space');
   await page.waitForFunction(n => window.__writes.length === n, {}, 2);
@@ -74,14 +78,15 @@ test('hello@controller.plus: visible, a blank mail link, and Copy email only whe
 
   // 3. No clipboard here: the address is selected and the shortcut named. A refused clipboard is the same.
   for (const refuse of [null, {writeText: () => Promise.reject(new Error('denied'))}]) {
-    await page.evaluate(refuse => { window.__clipboard = refuse ? {writeText: () => Promise.reject(new Error('denied'))} : null; getSelection().removeAllRanges(); document.querySelector('.rail-contact .contact-said').textContent = ''; }, !!refuse);
-    await page.click('.rail-contact .contact-copy');
-    await page.waitForFunction(() => /^Selected\. Press (Ctrl\+C|⌘C) to copy it\.$/.test(document.querySelector('.rail-contact .contact-said').textContent));
+    await page.evaluate(refuse => { window.__clipboard = refuse ? {writeText: () => Promise.reject(new Error('denied'))} : null; getSelection().removeAllRanges(); document.querySelector('#settings-dialog .contact-said').textContent = ''; }, !!refuse);
+    await page.click(box + ' .contact-copy');
+    await page.waitForFunction(q => /^Selected\. Press (Ctrl\+C|⌘C) to copy it\.$/.test(document.querySelector(q).textContent), {}, said);
     assert.equal(await page.evaluate(() => getSelection().toString()), ADDRESS);
   }
   assert.deepEqual(await page.evaluate(() => window.__execs), [], 'the fallback never runs a copy command');
   await shot('3-no-clipboard');
   await page.evaluate(() => { window.__clipboard = undefined; getSelection().removeAllRanges(); });
+  await page.click('#settings-close');
 
   // 4. The mail link: the studio stops it in a test browser and says so. No mail app opens.
   const before = page.url();
@@ -96,7 +101,7 @@ test('hello@controller.plus: visible, a blank mail link, and Copy email only whe
   for (const [w, h] of [[900, 640], [800, 520]]) {
     await page.setViewport({width: w, height: h});
     await new Promise(r => setTimeout(r, 250));
-    l = await layout(page, '.rail-contact');
+    l = await layout(page, '.rail-contact', false);
     assert.ok(l.visible && l.inWindow && l.uncovered && l.clear && !l.overflow, `paired at ${w}x${h}: ` + JSON.stringify(l));
     await shot(`4-paired-${w}x${h}`);
   }

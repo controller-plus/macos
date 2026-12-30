@@ -4,7 +4,7 @@ import crypto from "node:crypto";
 import { ALLOWED_KEYS } from "./web/preset-model.mjs";
 import { steamLibrary } from "./steam.mjs";
 import { MAX_REMEMBERED_PHONES } from "./limits.mjs";
-import { everydayPages, APPS, osOf } from "./web/deck-catalog.mjs";
+import { everydayPages, APPS, osOf, COLORS } from "./web/deck-catalog.mjs";
 
 const MODIFIERS = new Set(["ctrl", "alt", "shift", "cmd", "win", "ControlLeft", "ControlRight", "AltLeft", "AltRight", "ShiftLeft", "ShiftRight"]);
 const HOTKEYS = new Set([...ALLOWED_KEYS, ...MODIFIERS, ...Array.from({ length: 12 }, (_, i) => `F${i + 13}`)]);
@@ -83,7 +83,7 @@ export function validateAction(a, nested = false) {
 }
 export function validateDeck(value) {
   shape(value, ["name", "pages"], ["id", "columns", "rows", "autoFollow", "base", "creator", "style"]);
-  // Version 3: glass keys (dark glass, lit pictures). Bright, the default, is not written.
+  // Version 3: glass keys (dark glass, lit pictures). Dark, the default, is not written.
   if(value.style!==undefined)check(value.style==="glass");
   check(printable(value.name, 24), "Deck names use 1 to 24 printable characters.");
   if(value.creator!==undefined)check(typeof value.creator==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(value.creator));
@@ -160,24 +160,24 @@ export function starterDecks(platform = process.platform, games = [], installed 
   const deck = (id, name, keys) => ({ id, name, columns: 5, rows: 3, pages: [{ id: "main", name, keys }] });
   const mod = platform === "darwin" ? "cmd" : "ctrl";
   const browser = [["new", "New tab", [mod, "KeyT"], "plus"], ["close", "Close tab", [mod, "KeyW"], "cross"], ["reopen", "Reopen tab", [mod, "shift", "KeyT"], "tab"], ["back", "Back", platform === "darwin" ? [mod, "BracketLeft"] : ["alt", "ArrowLeft"], "left"], ["forward", "Forward", platform === "darwin" ? [mod, "BracketRight"] : ["alt", "ArrowRight"], "right"], ["refresh", "Refresh", [mod, "KeyR"], "refresh"]].map(([id, label, keys, icon]) => key(id, label, { type: "hotkey", keys }, { icon }));
-  // Steam keys wear Steam blue, like the editor's "Add my Steam games".
-  const steamBlue = { color: "#66c0f4" };
+  // Steam keys wear the blue of everything that opens, like the editor's "Add my Steam games".
+  const steamBlue = { color: COLORS.steam };
   const steamKeys = [key("library", "Library", { type: "steam", op: "library" }, { icon: "home", ...steamBlue }), key("bigpicture", "Big Picture", { type: "steam", op: "bigpicture" }, { icon: "eye", ...steamBlue }), ...games.slice(0, 178).map(g => key("app-" + g.appId, Array.from(g.name.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, "")).slice(0, 14).join(""), { type: "steam", op: "launch", appId: String(g.appId) }, { icon: "gamepad", ...steamBlue }))];
   const steam = deck("steam", "Steam", []);
   steam.pages = Array.from({ length: Math.ceil(steamKeys.length / 15) }, (_, i) => ({ id: "games-" + i, name: i ? "Games " + (i + 1) : "Steam", keys: steamKeys.slice(i * 15, i * 15 + 15) }));
   const media = deck("media", "Media", [key("play", "Play / pause", {type:"media",key:"play-pause"},{icon:"play"}),key("previous","Previous",{type:"media",key:"previous"},{icon:"skip-prev"}),key("next","Next",{type:"media",key:"next"},{icon:"skip-next"}),...volume]);
-  const usefulBrowser = [browser[3],browser[4],browser[0],browser[1],browser[2],key("find","Find",{type:"hotkey",keys:[mod,"KeyF"]},{icon:"eye",color:"#14b8a6"})];
-  usefulBrowser.forEach((k,i)=>k.color=['#3b82f6','#3b82f6','#22b46b','#ef4444','#f97316','#14b8a6'][i]);
+  const usefulBrowser = [browser[3],browser[4],browser[0],browser[1],browser[2],key("find","Find",{type:"hotkey",keys:[mod,"KeyF"]},{icon:"eye"})];
+  usefulBrowser.forEach(k=>k.color=k.id==="close"?COLORS.close:COLORS.nav);
   const meetings=deck("meetings","Meetings",[
-    key("mic","Mute mic",{type:"hotkey",keys:platform==='darwin'?['cmd','shift','KeyA']:['alt','KeyA']},{icon:"mic",color:"#a855f7"}),
-    key("camera","Camera",{type:"hotkey",keys:platform==='darwin'?['cmd','shift','KeyV']:['alt','KeyV']},{icon:"camera",color:"#3b82f6"})
+    key("mic","Mute mic",{type:"hotkey",keys:platform==='darwin'?['cmd','shift','KeyA']:['alt','KeyA']},{icon:"mic",color:COLORS.talk}),
+    key("camera","Camera",{type:"hotkey",keys:platform==='darwin'?['cmd','shift','KeyV']:['alt','KeyV']},{icon:"camera",color:COLORS.camera})
   ]);
   const desktop=deck("desktop","Desktop", platform==='darwin'?[
     key("mission","Mission Ctrl",{type:"hotkey",keys:['ctrl','ArrowUp']},{icon:"eye"}),
     key("show","Show desktop",{type:"hotkey",keys:['F11']},{icon:"home"}),
-    key("screen","Screenshot",{type:"hotkey",keys:['cmd','shift','Digit5']},{icon:"camera",color:"#14b8a6"}),
-    key("lock","Lock screen",{type:"hotkey",keys:['ctrl','cmd','KeyQ']},{icon:"lock",color:"#ef4444"}),
-    key("search","Spotlight",{type:"hotkey",keys:['cmd','Space']},{icon:"star",color:"#f97316"})
+    key("screen","Screenshot",{type:"hotkey",keys:['cmd','shift','Digit5']},{icon:"camera",color:COLORS.capture}),
+    key("lock","Lock screen",{type:"hotkey",keys:['ctrl','cmd','KeyQ']},{icon:"lock",color:COLORS.close}),
+    key("search","Spotlight",{type:"hotkey",keys:['cmd','Space']},{icon:"star",color:COLORS.find})
   ]:[]);
   // Everyday: Home's fifteen keys, then a page for each app it knows on this computer.
   const everyday={id:"home",name:"Everyday",columns:5,rows:4,pages:everydayPages(platform,installed)};

@@ -199,7 +199,6 @@
   "Choose the apps “{0}” shows for": "「{0}」を表示するアプリを選択",
   "Choose the body, buttons, screen and effect separately. Mixes need Pro on this phone.": "本体、ボタン、画面、エフェクトを個別に選択します。組み合わせを使うには、このスマホでProが必要です。",
   "Choose the colour of this deck button on your phone.": "スマホ上のこのデッキボタンの色を選択します。",
-  "Choose the controller your game shows on screen. The phone’s buttons then carry the same letters or shapes: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are. Choose No controller when the game should get only keys and the mouse: this computer then shows it no gamepad, and a button with no key or mouse action does nothing.": "ゲーム画面に表示されるコントローラーを選択します。スマホのボタンにも同じ文字や記号が表示されます。Xboxは下がA、PlayStationは4つの記号、Nintendoは下がBです。設定済みのキーは変わりません。ゲームにキーボードとマウスの入力だけを送るには「コントローラーなし」を選択します。ゲームはゲームパッドを認識せず、キーやマウスの動作を割り当てていないボタンは反応しません。",
   "Choose the deck page this button will show on your phone.": "このボタンでスマホに表示するデッキページを選択します。",
   "Choose the four keys this stick presses, one for each direction. W A S D and the arrow keys are one click; or press your own key for each direction.": "このスティックの各方向に割り当てる4つのキーを選択します。W A S Dや矢印キーはワンクリックで設定できます。各方向に好きなキーを押して指定することもできます。",
   "Choose the games for": "ゲームを選択：",
@@ -1471,6 +1470,20 @@
   "“{0}” is full: {1} of {2} keys. Remove one, or add a page.": "「{0}」は上限に達しました（{1}/{2}キー）。キーを1つ削除するか、ページを追加してください。",
   "“{0}” is now in front.": "「{0}」が最前面になりました。",
   "”. Sounds, pictures and apps stay on the computer that exported it: choose them again here.": "」。サウンド、画像、アプリはエクスポート元のパソコンに残ります。ここで選び直してください。",
-  "← Move": "← 移動"
+  "← Move": "← 移動",
+  "Dark": "ダーク",
+  "This deck has glass keys on Pro phones. This phone shows dark ones until it has Pro.": "このパネルはProを利用中のスマホではガラスキーになります。このスマホではProを利用するまでダークキーが表示されます。",
+  "Dark keys are rubber with a coloured picture. Glass keys are lit from behind, like a studio deck. Glass needs Pro on that phone.": "ダークキーはカラーの絵柄が入ったゴム製のキーです。ガラスキーはスタジオの操作卓のように背面から光ります。ガラスキーを使うには、そのスマホでProが必要です。",
+  "In games this phone is": "ゲームでのこのスマホの役割",
+  "What every button does": "各ボタンの機能",
+  "Use it for these games": "これらのゲームで使う",
+  "Profile and buttons": "プロフィールとボタン",
+  "Sound and feel": "サウンドと感触",
+  "Ready-made": "既成のスタイル",
+  "Build your own": "自分で組み立てる",
+  "Add my Steam games": "自分のSteamゲームを追加",
+  "Your own": "カスタム",
+  "Lock screen": "画面をロック",
+  "Pick what your game shows on screen: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are.": "ゲーム画面に表示されるものを選んでください。Xboxは下がA、PlayStationは4つの図形、Nintendoは下がBです。割り当てたキーボードのキーはそのままです。"
  }
 }

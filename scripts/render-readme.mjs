@@ -8,7 +8,7 @@ import '../tests/support/reserved-ports.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {createRequire} from 'node:module';
-import {studioBrowser,studioPage} from '../tests/support/studio-browser.mjs';
+import {studioBrowser,studioPage,reach} from '../tests/support/studio-browser.mjs';
 import {pause} from '../tests/support/desktop-review-fixture.mjs';
 import {matchedLook,mixRows,finishOf} from '../runtime/sdk/web/look-mix.mjs';
 import {FINISHES,finishName} from '../runtime/sdk/web/finish-catalogue.mjs';
@@ -50,7 +50,8 @@ try{
   for(const p of joined){p.input([0]);await pause(80);p.input([]);await pause(80);}
   await pause(2300);for(const p of joined)await c.api({action:'first-minute-dismiss',playerId:p.id});
   if(mode){await page.click('.mode-tile[data-mode='+mode+']');await page.waitForSelector('.mode-tile[data-mode='+mode+'][aria-checked=true]');}
-  if(profile){await page.click('.cartridge-load[data-profile='+profile+']');await page.waitForSelector('.cartridge.in .cartridge-load[data-profile='+profile+']');}
+  // The profiles open under their line, which closes again once one is chosen.
+  if(profile){await page.locator('[data-input=keys]').click();await page.waitForFunction(()=>document.querySelector('.input-key.on')?.dataset.input==='keys');await reach(page,'.cartridge-load[data-profile='+profile+']');await page.waitForFunction(id=>!document.querySelector('.pick[open]')&&document.querySelector('.cartridge.in .cartridge-load[data-profile='+id+']'),{timeout:6000},profile);}
   await pause(1200);
   // The page writes its own code again with every report: here it keeps the one for the downloads page.
   await page.evaluate(async svg=>{

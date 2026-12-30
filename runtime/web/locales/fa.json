@@ -199,7 +199,6 @@
   "Choose the apps “{0}” shows for": "برنامه‌هایی را انتخاب کنید که «{0}» در آن‌ها نمایش داده شود",
   "Choose the body, buttons, screen and effect separately. Mixes need Pro on this phone.": "بدنه، دکمه‌ها، نمایشگر و جلوه را جداگانه انتخاب کنید. ترکیب آن‌ها به Pro روی این گوشی نیاز دارد.",
   "Choose the colour of this deck button on your phone.": "رنگ این دکمه پنل را روی گوشی انتخاب کنید.",
-  "Choose the controller your game shows on screen. The phone’s buttons then carry the same letters or shapes: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are. Choose No controller when the game should get only keys and the mouse: this computer then shows it no gamepad, and a button with no key or mouse action does nothing.": "دسته‌ای را که بازی روی صفحه نشان می‌دهد انتخاب کنید. دکمه‌های گوشی همان حروف یا نمادها را خواهند داشت: A در پایین برای Xbox، چهار نماد برای PlayStation و B در پایین برای Nintendo. کلیدهای تنظیم‌شده تغییر نمی‌کنند. اگر بازی فقط باید ورودی صفحه‌کلید و ماوس را دریافت کند، «بدون دسته» را انتخاب کنید. در این حالت رایانه دسته‌ای به بازی معرفی نمی‌کند و دکمه‌ای که عملکرد صفحه‌کلید یا ماوس ندارد کاری نمی‌کند.",
   "Choose the deck page this button will show on your phone.": "صفحه‌ای از پنل را که این دکمه روی گوشی نشان می‌دهد انتخاب کنید.",
   "Choose the four keys this stick presses, one for each direction. W A S D and the arrow keys are one click; or press your own key for each direction.": "چهار کلید این آنالوگ را انتخاب کنید، برای هر جهت یک کلید. با یک کلیک W A S D یا کلیدهای پیکان را انتخاب کنید یا برای هر جهت کلید دلخواهتان را فشار دهید.",
   "Choose the games for": "انتخاب بازی‌ها برای",
@@ -1471,6 +1470,20 @@
   "“{0}” is full: {1} of {2} keys. Remove one, or add a page.": "ظرفیت «{0}» پر است: {1} از {2} کلید. یک کلید حذف کنید یا صفحه‌ای اضافه کنید.",
   "“{0}” is now in front.": "«{0}» اکنون در پیش‌زمینه است.",
   "”. Sounds, pictures and apps stay on the computer that exported it: choose them again here.": "». صداها، تصاویر و برنامه‌ها روی رایانه صادرکننده باقی می‌مانند. آن‌ها را اینجا دوباره انتخاب کنید.",
-  "← Move": "← جابه‌جایی"
+  "← Move": "← جابه‌جایی",
+  "Dark": "تیره",
+  "This deck has glass keys on Pro phones. This phone shows dark ones until it has Pro.": "این پنل در گوشی‌هایی که Pro دارند کلیدهای شیشه‌ای دارد. روی این گوشی تا وقتی Pro نداشته باشد کلیدهای تیره نمایش داده می‌شوند.",
+  "Dark keys are rubber with a coloured picture. Glass keys are lit from behind, like a studio deck. Glass needs Pro on that phone.": "کلیدهای تیره لاستیکی‌اند و یک تصویر رنگی دارند. کلیدهای شیشه‌ای مثل کلیدهای کنسول استودیو از پشت روشن می‌شوند. برای کلیدهای شیشه‌ای باید روی همان گوشی Pro داشته باشی.",
+  "In games this phone is": "این گوشی در بازی‌ها نقش زیر را دارد",
+  "What every button does": "کار هر دکمه",
+  "Use it for these games": "برای این بازی‌ها استفاده کن",
+  "Profile and buttons": "پروفایل و دکمه‌ها",
+  "Sound and feel": "صدا و حس",
+  "Ready-made": "طرح‌های آماده",
+  "Build your own": "دستهٔ خودت را بساز",
+  "Add my Steam games": "افزودن بازی‌های Steam من",
+  "Your own": "دلخواه",
+  "Lock screen": "قفل صفحه",
+  "Pick what your game shows on screen: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are.": "چیزی را انتخاب کن که بازی روی صفحه نشان می‌دهد: برای Xbox حرف A پایین، برای PlayStation چهار شکل و برای Nintendo حرف B پایین. کلیدهای صفحه‌کلیدی که تعیین کرده‌ای تغییر نمی‌کنند."
  }
 }

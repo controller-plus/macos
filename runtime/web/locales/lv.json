@@ -199,7 +199,6 @@
   "Choose the apps “{0}” shows for": "Izvēlies lietotnes, kurās rādīt “{0}”",
   "Choose the body, buttons, screen and effect separately. Mixes need Pro on this phone.": "Izvēlies korpusu, pogas, ekrānu un efektu atsevišķi. Kombinācijām šajā tālrunī vajadzīgs Pro.",
   "Choose the colour of this deck button on your phone.": "Izvēlies šīs paneļa pogas krāsu tālrunī.",
-  "Choose the controller your game shows on screen. The phone’s buttons then carry the same letters or shapes: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are. Choose No controller when the game should get only keys and the mouse: this computer then shows it no gamepad, and a button with no key or mouse action does nothing.": "Izvēlies kontrolleri, ko spēle rāda ekrānā. Tālruņa pogām būs tādi paši burti vai figūras: Xbox apakšā ir A, PlayStation ir četras figūras, Nintendo apakšā ir B. Tavi iestatītie taustiņi nemainīsies. Izvēlies Bez kontrollera, ja spēlei jāsaņem tikai tastatūras un peles ievade. Dators tad spēlei nerādīs pulti, un pogas bez tastatūras vai peles darbības neko nedarīs.",
   "Choose the deck page this button will show on your phone.": "Izvēlies paneļa lapu, ko šī poga rādīs tālrunī.",
   "Choose the four keys this stick presses, one for each direction. W A S D and the arrow keys are one click; or press your own key for each direction.": "Izvēlies četrus taustiņus, ko nospiež šī svira, pa vienam katram virzienam. W A S D vai bulttaustiņus vari izvēlēties ar vienu klikšķi vai katram virzienam nospiest savu taustiņu.",
   "Choose the games for": "Izvēlies spēles profilam",
@@ -1471,6 +1470,20 @@
   "“{0}” is full: {1} of {2} keys. Remove one, or add a page.": "“{0}” vairs nav vietas: {1} no {2} taustiņiem. Noņem vienu vai pievieno lapu.",
   "“{0}” is now in front.": "“{0}” tagad ir priekšplānā.",
   "”. Sounds, pictures and apps stay on the computer that exported it: choose them again here.": "”. Skaņas, attēli un lietotnes paliek datorā, no kura panelis eksportēts. Izvēlies tos šeit vēlreiz.",
-  "← Move": "← Pārvietot"
+  "← Move": "← Pārvietot",
+  "Dark": "Tumši",
+  "This deck has glass keys on Pro phones. This phone shows dark ones until it has Pro.": "Tālruņos ar Pro šim panelim ir stikla taustiņi. Šajā tālrunī būs redzami tumši taustiņi, līdz tajā būs Pro.",
+  "Dark keys are rubber with a coloured picture. Glass keys are lit from behind, like a studio deck. Glass needs Pro on that phone.": "Tumši taustiņi ir no gumijas ar krāsainu attēlu. Stikla taustiņi ir izgaismoti no aizmugures kā studijas vadības pultī. Stikla taustiņiem attiecīgajā tālrunī nepieciešams Pro.",
+  "In games this phone is": "Spēlēs šis tālrunis ir",
+  "What every button does": "Ko dara katra poga",
+  "Use it for these games": "Izmantot šīm spēlēm",
+  "Profile and buttons": "Profils un pogas",
+  "Sound and feel": "Skaņa un sajūtas",
+  "Ready-made": "Gatavi stili",
+  "Build your own": "Izveido savu pulti",
+  "Add my Steam games": "Pievienot manas Steam spēles",
+  "Your own": "Savs variants",
+  "Lock screen": "Bloķēt ekrānu",
+  "Pick what your game shows on screen: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are.": "Izvēlies, ko spēle rāda ekrānā: Xbox gadījumā A apakšā, PlayStation gadījumā četras figūras, Nintendo gadījumā B apakšā. Tevis piešķirtie tastatūras taustiņi nemainīsies."
  }
 }

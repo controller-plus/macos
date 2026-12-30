@@ -17,7 +17,7 @@ import {FINISH_SHELVES} from '../runtime/sdk/web/finish-catalogue.mjs';
 import {createPresetStore} from '../runtime/presets.mjs';
 
 const out = process.env.ONE_PAGE_QA_DIR || '';
-const SIZES = [[1024, 700], [1280, 900], [1680, 1050]];
+const SIZES = [[1024, 700], [1280, 900], [1680, 1050]].filter(([w]) => !process.env.STUDIO_WIDTH || w === Number(process.env.STUDIO_WIDTH));
 function recorder() { const wire = []; return {wire, startHelper:true, helper:'/fixture/record-only', spawnHelper() { const p = new EventEmitter(); p.stdin = new PassThrough(); p.stdout = new PassThrough(); p.stderr = new PassThrough(); p.exitCode = null; p.kill = () => { if (p.exitCode !== null) return; p.exitCode = 0; p.emit('exit', 0); }; p.stdin.on('finish', p.kill); p.stdin.on('data', raw => String(raw).trim().split('\n').forEach(s => wire.push(JSON.parse(s)))); return p; }}; }
 const downs = wire => wire.filter(f => f.type === 'system' && f.action === 'key' && f.down).map(f => f.key);
 // The rows a current phone reports: its look parts, layout, letters (with shapes), triggers, hand, sounds.
@@ -37,7 +37,7 @@ async function open(t, browser, [w, h], {gamepad = true, shapes = true, record =
   caps();
   const p = await c.phone({name:'Alex’s iPhone', features:['surface-quick', 'surface-keyboard-live']}), rows = phoneRows({shapes});
   p.frame({type:'settings', settings:rows}); p.frame({type:'status', pro:true, settingsKeys:rows.map(r => r.id)});
-  await page.waitForSelector('.page-settings .picture-choices'); await page.waitForSelector('.control-hit[data-control=b0] kbd');
+  await page.waitForSelector('.panel-choices .picture-choices'); await page.waitForSelector('.control-hit[data-control=b0] kbd');
   // As a person does: click a target where it is when it is in the window and not under the
   // picture (which stays put); otherwise scroll it to the middle first.
   const tap = selector => clickInView(page, selector);
@@ -49,34 +49,47 @@ async function open(t, browser, [w, h], {gamepad = true, shapes = true, record =
 // Counted clicks: the script never opens a menu, so every step is a click on something in view after scrolling.
 function clicker(tap) { const counts = {}; let step = ''; return {counts, start(name) { step = name; counts[name] = 0; }, async click(selector) { await tap(selector); counts[step]++; await pause(120); }}; }
 
-test('one page per phone: everything is on the page, in order, with no switch, tab, menu or disclosure', {timeout:420000}, async t => {
+test('one page per phone: a line for every choice that says what is chosen, all of it in one window', {timeout:420000}, async t => {
   const browser = await studioBrowser(t);
   for (const size of SIZES) await t.test(size.join('x'), async t => {
     const s = await open(t, browser, size), {page} = s;
     const facts = await page.evaluate(() => {
-      const stage = document.querySelector('#stage-phone'), box = e => { const r = e.getBoundingClientRect(); return {left:r.left, right:r.right, top:r.top, bottom:r.bottom}; };
-      const order = [...stage.querySelector('.page').children].map(e => e.className.split(' ').find(c => ['stage-head', 'page-what', 'page-picture', 'page-look', 'page-editor', 'page-settings', 'play-offer'].includes(c))).filter(Boolean);
-      return {order, tabs:[...stage.querySelectorAll('.mode-tab,[data-tab],[role=tab]:not(.shelf-chip)')].length, details:stage.querySelectorAll('details').length, menus:stage.querySelectorAll('select[hidden],dialog,[popover]').length,
-        kinds:[...stage.querySelectorAll('.mode-bar [role=radio]')].map(b => b.querySelector('b').textContent), chips:[...stage.querySelectorAll('.shelf-chip')].map(b => b.textContent), freeTiles:[...stage.querySelectorAll('.finish-shelf:not([hidden]) .finish-tile')].map(b => b.dataset.finish),
-        hint:stage.querySelector('.editor-hint')?.textContent, legend:stage.querySelectorAll('.legend-row').length, page:box(stage.querySelector('.page')), rail:box(stage.querySelector('#stage-phone>.profile-side')), overflow:document.documentElement.scrollWidth > innerWidth,
-        look:box(stage.querySelector('.page-look')), picture:box(stage.querySelector('.page-picture')), tags:stage.querySelectorAll('.control-hit kbd').length};
+      const stage = document.querySelector('#stage-phone'), paper = stage.querySelector('.page'), scroller = getComputedStyle(paper).overflowY !== 'visible' ? paper : stage, seen = e => e.checkVisibility();
+      return {order:[...paper.children].filter(seen).map(e => e.className.split(' ').find(c => ['stage-head', 'page-what', 'bench', 'page-look', 'page-settings', 'play-offer'].includes(c))).filter(Boolean),
+        tabs:[...stage.querySelectorAll('.mode-tab,[data-tab],[role=tab]:not(.shelf-chip)')].length, menus:stage.querySelectorAll('select[hidden],dialog,[popover]').length,
+        lines:[...stage.querySelectorAll('.pick')].filter(seen).map(e => [e.querySelector('.pick-title').textContent, e.querySelector('.pick-now').textContent]),
+        kinds:[...stage.querySelectorAll('.mode-bar [role=radio]')].map(b => b.querySelector('b').textContent), chips:[...stage.querySelectorAll('.shelf-chip')].filter(seen).map(b => b.dataset.shelf), finishes:[...stage.querySelectorAll('.finish-tile')].map(b => b.dataset.finish),
+        tags:stage.querySelectorAll('.control-hit kbd').length, scrolls:scroller.scrollHeight - scroller.clientHeight, overflow:document.documentElement.scrollWidth > innerWidth};
     });
-    assert.deepEqual(facts.order.filter(x => x !== 'play-offer'), ['stage-head', 'page-what', 'page-picture', 'page-look', 'page-editor', 'page-settings']);
-    assert.equal(facts.tabs, 0, 'no Controls / Look switch and no tabs'); assert.equal(facts.details, 0, 'no disclosure triangles'); assert.equal(facts.menus, 0);
+    assert.deepEqual(facts.order.filter(x => x !== 'play-offer'), ['stage-head', 'page-what', 'bench', 'page-look', 'page-settings'], 'the four modes, the picture with its panel, looks, sound and feel');
+    assert.equal(facts.tabs, 0, 'no Controls / Look switch and no tabs'); assert.equal(facts.menus, 0);
     assert.deepEqual(facts.kinds, ['Controller', 'Trackpad', 'Keyboard', 'Button deck']);
-    assert.deepEqual(facts.freeTiles, ['classic', 'brick', 'graphite', 'snow', 'sand', 'slate', 'olive'], 'the free seven, in one click from the picture');
-    assert.deepEqual(facts.chips, [...FINISH_SHELVES.map(shelf => shelf.name), 'My looks', 'Mix and match'], 'every shelf the phones have');
-    assert.equal(facts.hint, 'Click any button on the picture to change what it does.'); assert(facts.legend >= 18, 'the whole table as a legend'); assert.equal(facts.tags, 16, 'a tag on every control');
-    assert(facts.look.top >= facts.picture.bottom - 12 && facts.look.top - facts.picture.bottom < 40, 'Look is right under the picture');
-    // The right rail keeps Profiles and Give to; under 1100 wide it moves under the page.
-    if (size[0] < 1100) assert(facts.rail.top >= facts.page.bottom - 1 && Math.abs(facts.rail.left - facts.page.left) < 30, 'the rail is under the page'); else assert(facts.rail.left >= facts.page.right - 1 && facts.rail.top < 60, 'the rail is beside the page');
+    assert.deepEqual(facts.lines.map(([title]) => title), ['Profile', 'Button letters', 'Layout', 'Shape', 'Trigger position', 'Use it for these games', 'Trigger feel']);
+    assert(facts.lines.every(([, now]) => now), 'each line says what is chosen: ' + JSON.stringify(facts.lines));
+    assert.deepEqual(facts.finishes.slice(0, 7), ['classic', 'brick', 'graphite', 'snow', 'sand', 'slate', 'olive'], 'the free seven, in one click from the picture');
+    assert.deepEqual(facts.chips, ['free', 'mix-match']); assert.equal(facts.tags, 16, 'a tag on every control');
+    // From 1280 x 860 on nothing has to be scrolled to.
+    if (size[0] >= 1280) assert(facts.scrolls <= 0, 'the whole page is in the window: ' + facts.scrolls);
     assert.equal(facts.overflow, false);
-    // Every option of the page is in the DOM and comes into view by scrolling alone.
-    const inventory = ['mode', 'finish', 'controller-type', 'layout', 'shape', 'labels', 'triggers', 'remote-hand', 'deadzone', 'trigger-feel', 'button-sound', 'button-haptics', 'game-rumble', 'game-sounds', 'effects', 'pixel-fx', 'profiles', 'save-profile', 'profile-name', 'reset-profile', 'export-profile', 'import-profile', 'give-profile'];
-    const visible = ids => page.evaluate(async ids => { const missing = []; for (const id of ids) { const key = [...document.querySelectorAll('#stage-phone .help[data-help-id="' + id + '"]')].find(e => e.checkVisibility()); if (!key) { missing.push(id + ' (not on the page)'); continue; } key.scrollIntoView({block:'center'}); await new Promise(r => requestAnimationFrame(r)); const r = key.getBoundingClientRect(), top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth || !(top === key || key.contains(top))) missing.push(id + ' (not reachable by scrolling)'); } return missing; }, ids);
+    // Every option of the page has its ? there, which shows when the option has the pointer or the keyboard.
+    const inventory = ['mode', 'finish', 'controller-type', 'layout', 'shape', 'triggers', 'deadzone', 'trigger-feel', 'button-sound', 'button-haptics', 'game-rumble', 'game-sounds', 'effects', 'pixel-fx', 'profiles', 'save-profile', 'profile-name', 'reset-profile', 'export-profile', 'import-profile', 'give-profile'];
+    const visible = ids => page.evaluate(async ids => {
+      const missing = [], frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+      for (const id of ids) {
+        let seen = false; const keys = [...document.querySelectorAll('#stage-phone .help[data-help-id="' + id + '"]')];
+        for (const key of keys) {
+          const line = key.closest('.pick'); if (line && !line.open && !key.closest('summary')) { line.querySelector('summary').click(); await frame(); }
+          let part = key.parentElement; while (part && !part.querySelector('summary,select,input,button:not(.help):not(:disabled),[tabindex="0"]')) part = part.parentElement;
+          key.scrollIntoView({block:'center'}); part?.querySelector('summary,select,input,button:not(.help):not(:disabled),[tabindex="0"]')?.focus({preventScroll:true}); await frame();
+          const r = key.getBoundingClientRect(), top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          if (key.checkVisibility({visibilityProperty:true}) && r.width > 0 && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth && (top === key || key.contains(top))) { seen = true; break; }
+        }
+        if (!seen) missing.push(id + (keys.length ? ' (not reachable)' : ' (not on the page)'));
+      }
+      for (const line of document.querySelectorAll('.pick[open]')) line.open = false; return missing;
+    }, ids);
     assert.deepEqual(await visible(inventory), []);
-    // Shelves behind their chips, as built: one click each, never a scroll away.
-    for (const chip of ['pop', 'alive', 'mix-match']) { await page.evaluate(() => document.querySelector('.shelf-chips').scrollIntoView({block:'center'})); await s.tap('.shelf-chip[data-shelf=' + chip + ']'); assert.deepEqual(await visible([chip === 'mix-match' ? 'mix-match' : 'pro-finish']), []); }
+    await s.tap('.shelf-chip[data-shelf=mix-match]'); assert.deepEqual(await visible(['mix-match', 'look-body', 'look-effect']), []);
     if (size[0] === 1280) await s.shot('look-mix-and-match');
     await s.tap('.shelf-chip[data-shelf=free]');
     // The editor's own options: a button, then a stick, each tile in turn.
@@ -92,6 +105,27 @@ test('one page per phone: everything is on the page, in order, with no switch, t
     assert.deepEqual(uncovered, []);
     await s.tap('.editor-done'); await page.waitForSelector('.editor-hint');
     await s.scrollTo(0); await s.shot('page-top'); await s.scrollTo('middle'); await s.shot('page-middle'); await s.scrollTo('end'); await s.shot('page-bottom');
+    await page.close();
+  });
+});
+
+// The window opens at 1320 x 880, which leaves 852 for the page. A new owner has not allowed access yet,
+// and a phone may not report its looks: neither makes the page longer than the window.
+test('the page fits the window it opens in, before access is allowed and for a phone that reports no looks', {timeout:120000}, async t => {
+  const browser = await studioBrowser(t);
+  for (const looks of [true, false]) await t.test(looks ? 'a phone app' : 'a phone that reports no looks', async t => {
+    const c = await studioPage(t, browser, 1320, 852), page = c.page;
+    const capabilities = ok => { c.app.helperMessage({type:'capabilities', os:'macOS', gamepadEntitled:true, gamepadAvailable:true, gamepadBackend:'CoreHID', systemAvailable:true, systemEnabled:ok, supportedKeys:ALLOWED_KEYS}); c.app.helperMessage({type:'system-permission', enabled:ok}); };
+    capabilities(false);
+    const p = await c.phone({name:'Alex’s iPhone', features:['surface-quick', 'surface-keyboard-live']}), rows = phoneRows();
+    if (looks) { p.frame({type:'settings', settings:rows}); p.frame({type:'status', pro:true, settingsKeys:rows.map(r => r.id)}); }
+    await page.waitForSelector('.control-hit[data-control=b0] kbd'); await page.waitForFunction(() => document.querySelectorAll('.mode-fix').length === 3); await pause(400);
+    const look = () => page.evaluate(() => { const g = document.querySelector('.page'), q = document.querySelector('.panel'), bar = document.querySelector('.mode-bar').getBoundingClientRect(); return {page:g.scrollHeight - g.clientHeight, panel:q.scrollHeight - q.clientHeight, more:q.classList.contains('more'), bar:Math.round(bar.height), inside:[...document.querySelectorAll('.mode-fix')].every(b => { const r = b.getBoundingClientRect(), s = b.closest('.mode-slot').getBoundingClientRect(); return r.left >= s.left && r.right <= s.right && r.top >= bar.top && r.bottom <= bar.bottom && b.scrollWidth <= b.clientWidth; }), note:!!document.querySelector('.card-head .settings-note')?.checkVisibility()}; });
+    const waiting = await look(); if (out) { await fs.mkdir(out, {recursive:true}); await page.screenshot({path:path.join(out, 'before-access-' + (looks ? 'app' : 'no-looks') + '.png')}); }
+    // Without the phone's own list the panel names every part of the controller: it may go on, and then it shows that.
+    assert(waiting.page <= 0 && (looks ? waiting.panel <= 0 : waiting.more === waiting.panel > 4), 'nothing has to be scrolled to: ' + JSON.stringify(waiting)); assert(waiting.inside, 'Allow access stands beside the name of its mode'); assert.equal(waiting.note, !looks);
+    capabilities(true); await page.waitForFunction(() => !document.querySelector('.mode-fix')); await pause(200);
+    const allowed = await look(); assert(allowed.page <= 0 && allowed.panel === waiting.panel, JSON.stringify(allowed)); assert.equal(allowed.bar, waiting.bar, 'allowing access moves nothing');
     await page.close();
   });
 });
@@ -174,27 +208,29 @@ test('the control editor by keyboard alone', {timeout:180000}, async t => {
   await focus('.mouse-tile[tabindex="0"]'); await page.keyboard.press('Enter'); await becomes('b0', 'mouse:0');
   await focus('.kind-tile[aria-checked=true]'); await page.keyboard.press('ArrowRight'); await becomes('b0', 'nothing');
   await page.keyboard.press('Escape'); await page.waitForSelector('.editor-hint');
-  // The legend is the same door for a keyboard: Enter on a row opens that control.
-  await focus('.legend-row[data-control=b20]'); await page.keyboard.press('Enter'); await page.waitForFunction(() => document.querySelector('.editor-title h3')?.textContent === 'Left stick sends');
+  // The picture is the door for a keyboard as well: Enter on the stick opens it.
+  await focus('.control-hit[data-control=b20]'); await page.keyboard.press('Enter'); await page.waitForFunction(() => document.querySelector('.editor-title h3')?.textContent === 'Left stick sends');
   await page.close();
 });
 
-test('a first-time user: A to Space, the left stick to W A S D, a finish, what games see, and save, without opening a menu', {timeout:180000}, async t => {
+const LETTERS = '.panel-choices .pick:has(.type-tile) > summary';
+test('a first-time user: A to Space, the left stick to W A S D, a finish, the button letters, and save, in few clicks', {timeout:180000}, async t => {
   const browser = await studioBrowser(t), record = recorder(), s = await open(t, browser, [1280, 900], {record}), {page, p, sends} = s, wire = record.wire, user = clicker(s.tap);
   const becomes = (control, value) => page.waitForFunction((c, v) => document.querySelector('.control-hit[data-control=' + c + '] kbd')?.dataset.sends === v, {}, control, value);
   user.start('A to the Space key'); await user.click('.control-hit[data-control=b0]'); await user.click('.kind-tile[data-kind=key]'); await page.keyboard.press('Space'); await becomes('b0', 'key:Space');
   user.start('left stick to W A S D'); await user.click('.control-hit[data-control=b20]'); await user.click('.kind-tile[data-kind=key]'); await user.click('.key-set[data-keys=wasd]'); await becomes('b20', 'keys');
   user.start('a finish'); await user.click('.finish-tile[data-finish=brick]'); await until(() => p.frames.some(f => f.type === 'settings' && f.set?.finish === 'brick'), 'the phone is asked for Brick');
-  user.start('what games see: PlayStation'); await user.click('.type-tile[data-type=playstation]'); await page.waitForFunction(() => document.querySelector('.type-tile[data-type=playstation]').getAttribute('aria-checked') === 'true'); assert.equal(s.c.app.view(p.seat()).labels, 'playstation');
+  // The button's page is closed, and the line of what a game shows is opened: three clicks in all.
+  user.start('button letters: PlayStation'); await user.click('.panel .editor-done'); await user.click(LETTERS); await user.click('.type-tile[data-type=playstation]'); await page.waitForFunction(() => document.querySelector('.type-tile[data-type=playstation]').getAttribute('aria-checked') === 'true'); assert.equal(s.c.app.view(p.seat()).labels, 'playstation');
   assert.equal(await sends('b0'), 'key:Space', 'the key survives'); assert.equal(await page.$$eval('.control-hit[data-control=b1] kbd .shape-icon', n => n.length), 1, 'tags show shapes');
   await s.shot('playstation-shapes');
-  user.start('what games see: back to Xbox'); await user.click('.type-tile[data-type=xbox]'); await page.waitForFunction(() => document.querySelector('.type-tile[data-type=xbox]').getAttribute('aria-checked') === 'true'); assert.equal(await sends('b0'), 'key:Space'); assert.equal(await sends('b20'), 'keys');
-  user.start('save the profile'); const before = await page.$$eval('.cartridge', n => n.length); await user.click('.new-profile'); await page.waitForFunction(n => document.querySelectorAll('.cartridge').length === n + 1, {}, before);
-  assert.equal(await page.$$eval('#stage-phone details, #stage-phone [role=menu]', n => n.length), 0);
+  user.start('button letters: back to Xbox'); await user.click(LETTERS); await user.click('.type-tile[data-type=xbox]'); await page.waitForFunction(() => document.querySelector('.type-tile[data-type=xbox]').getAttribute('aria-checked') === 'true'); assert.equal(await sends('b0'), 'key:Space'); assert.equal(await sends('b20'), 'keys');
+  user.start('save the profile'); const before = await page.$$eval('.cartridge', n => n.length); await user.click('.pick[data-pick=profile] > summary'); await user.click('.new-profile'); await page.waitForFunction(n => document.querySelectorAll('.cartridge').length === n + 1, {}, before);
+  assert.equal(await page.$$eval('#stage-phone [role=menu]', n => n.length), 0);
   // The recording helper receives the keys.
   let mark = wire.length; p.input([0]); await until(() => downs(wire.slice(mark)).includes('Space'), 'Space reaches the helper'); p.input([]);
   mark = wire.length; p.input([], [0, -1, 0, 0]); await until(() => downs(wire.slice(mark)).includes('KeyW'), 'W reaches the helper'); p.input([]); await pause(40);
-  assert.deepEqual(user.counts, {'A to the Space key':2, 'left stick to W A S D':3, 'a finish':1, 'what games see: PlayStation':1, 'what games see: back to Xbox':1, 'save the profile':1});
+  assert.deepEqual(user.counts, {'A to the Space key':2, 'left stick to W A S D':3, 'a finish':1, 'button letters: PlayStation':3, 'button letters: back to Xbox':2, 'save the profile':2});
   console.log('first-time-user clicks ' + JSON.stringify(user.counts));
   if (out) await fs.writeFile(path.join(out, 'click-counts.json'), JSON.stringify(user.counts, null, 2) + '\n');
   await page.close();
@@ -221,17 +257,24 @@ test('PlayStation shapes on the picture, letters for a phone that cannot draw th
     await s.tap('.control-hit[data-control=b3]'); await page.waitForFunction(() => document.querySelector('.editor-title h3')?.textContent === 'Triangle button sends' && document.querySelectorAll('.pad-picker .pad-target').length === 16);
     const editor = await page.evaluate(() => { const e = document.querySelector('.page-editor'); return {selects:e.querySelectorAll('select,option').length, typed:/[×○□△✕◯]/u.test(e.textContent), drawn:!!e.querySelector('.now-sends kbd .shape-icon'), targets:e.querySelectorAll('.pad-picker .pad-target').length, tiles:[...e.querySelectorAll('.kind-tile')].map(b => Math.round(b.getBoundingClientRect().height))}; });
     assert.deepEqual({selects:editor.selects, typed:editor.typed, drawn:editor.drawn, targets:editor.targets}, {selects:0, typed:false, drawn:true, targets:16});
-    assert(editor.tiles.length === 4 && editor.tiles.every(h => h >= 60), 'four large tiles: ' + editor.tiles);
+    assert(editor.tiles.length === 4 && editor.tiles.every(h => h >= 44), 'four large tiles: ' + editor.tiles);
     if (shapes) await s.shot('playstation-triangle-editor');
-    // The phone's own Button letters can ask for shapes only on a phone that lists them.
-    assert.equal(await page.$$eval('[data-choice=labels] .picture-choice[data-value=playstation]', n => n.length), shapes ? 1 : 0);
+    // Letters chosen in the phone's own menu are what it shows: the line says so, and a choice here
+    // makes the phone follow the computer again.
+    await s.tap('.panel .editor-done'); const rows = phoneRows({shapes}); rows.find(r => r.id === 'labels').value = 'classic'; p.frame({type:'settings', settings:rows});
+    const line = () => page.$eval('.panel-choices .pick:has(.type-tile) .pick-now', e => e.textContent.trim());
+    await page.waitForFunction(() => document.querySelector('.type-tile[data-type=nintendo]').getAttribute('aria-checked') === 'true'); assert.match(await line(), /Nintendo/);
+    const mark = p.frames.length; await s.tap('.type-tile[data-type=playstation]');
+    await until(() => p.frames.slice(mark).some(f => f.type === 'settings' && f.set?.labels === 'auto'), 'the phone is asked to follow again');
     await page.close();
   });
   await t.test('no gamepad on this computer', async t => {
     const s = await open(t, browser, [1280, 900], {gamepad:false}), {page, p} = s;
-    // A phone nobody chose for starts with Arrows and Space; the Gamepad starter explains itself when chosen.
-    await page.waitForFunction(() => document.querySelector('.cartridge.in .cartridge-load')?.dataset.profile === 'arrows'); assert.equal(await page.$eval('.cartridge-load[data-profile=gamepad]', b => b.closest('.cartridge').querySelector('.cartridge-note')?.textContent), 'No gamepad on this Mac yet');
-    await s.tap('.cartridge-load[data-profile=gamepad]'); await page.waitForFunction(() => document.querySelector('.cartridge.in .cartridge-load')?.dataset.profile === 'gamepad');
+    // A phone nobody chose for starts with keys; Gamepad cannot be chosen here and says why.
+    await page.waitForFunction(() => document.querySelector('.cartridge.in .cartridge-load')?.dataset.profile === 'arrows');
+    assert.deepEqual(await page.$eval('[data-input=pad]', b => [b.disabled, b.title]), [true, 'This copy of Controller+ cannot create a gamepad on this Mac, so gamepad buttons do nothing. Keys and the mouse work.']);
+    // A phone that comes with a gamepad profile keeps it, and the page explains what is wrong.
+    await s.c.api({action:'studio-select', playerId:p.id, mode:'gamepad', id:'gamepad'}); await page.waitForFunction(() => document.querySelector('.cartridge.in .cartridge-load')?.dataset.profile === 'gamepad');
     await page.waitForSelector('.stage-notices .input-problem'); assert.match(await page.$eval('.stage-notices .input-problem b', e => e.textContent), /cannot create a gamepad on this Mac.*keys and the mouse work/);
     assert.equal(await page.$$eval('.control-hit kbd.tag-pad:not(.unavailable)', n => n.length), 0, 'every gamepad tag is shown as off'); assert.equal(await page.$$eval('.control-hit kbd.tag-pad.unavailable', n => n.length), 16);
     await s.tap('.control-hit[data-control=b0]'); await page.waitForSelector('.pad-picker.unavailable'); assert.equal(await page.$$eval('.pad-picker .pad-target:not(:disabled)', n => n.length), 0);
@@ -258,7 +301,7 @@ test('one edit queue: edits made while a save is still being written are applied
   await until(() => started, 'the first save is being written');
   assert.equal(await sends('b1'), 'pad:1', 'nothing is shown as saved before it is');
   await s.tap('.control-hit[data-control=b2]'); await s.tap('.kind-tile[data-kind=mouse]'); await s.tap('.mouse-tile[data-mouse="click:1"]');
-  await s.tap('.type-tile[data-type=playstation]');
+  await s.tap('.panel .editor-done'); await s.tap('.type-tile[data-type=playstation]');
   await pause(150); unblock();
   await becomes('b1', 'key:KeyK'); await becomes('b2', 'mouse:1'); await page.waitForFunction(() => document.querySelector('.type-tile[data-type=playstation]')?.getAttribute('aria-checked') === 'true');
   assert.equal(await sends('b0'), 'key:KeyJ');

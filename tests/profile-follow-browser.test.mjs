@@ -34,8 +34,9 @@ test('a Pro phone links games from the chooser; the page says when a game’s pr
   assert.deepEqual(await uncovered(page), []);
   // The chooser opens under the picture on the Steam shelf; a click ticks a game.
   await tap('.game-add'); await page.waitForSelector('.page-games .game-tile[data-game="steam:252950"]');
-  const order = await page.$$eval('#stage-phone .page > *', list => list.map(e => ['page-games', 'page-picture', 'page-look'].find(c => e.classList.contains(c)) || e.classList[0]));
-  assert(order.indexOf('page-games') === order.indexOf('page-picture') + 1, 'the chooser sits right under the picture: ' + order);
+  const order = await page.$$eval('#stage-phone .page > *', list => list.map(e => ['page-games', 'bench', 'page-look'].find(c => e.classList.contains(c)) || e.classList[0]));
+  assert(await page.$('.bench .page-picture'));
+  assert(order.indexOf('page-games') === order.indexOf('bench') + 1, 'the chooser sits right under the picture: ' + order);
   assert.equal(await page.$eval('.page-games .deck-chip.on', e => e.dataset.shelf), 'steam');
   await tap('.page-games .game-tile[data-game="steam:252950"]');
   await page.waitForSelector('.page-games .game-tile.on[data-game="steam:252950"]');

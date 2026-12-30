@@ -199,7 +199,6 @@
   "Choose the apps “{0}” shows for": "Odaberi aplikacije u kojima se prikazuje „{0}”",
   "Choose the body, buttons, screen and effect separately. Mixes need Pro on this phone.": "Zasebno odaberi kućište, gumbe, zaslon i efekt. Za kombinacije je potreban Pro na ovom telefonu.",
   "Choose the colour of this deck button on your phone.": "Odaberi boju ovog gumba ploče na telefonu.",
-  "Choose the controller your game shows on screen. The phone’s buttons then carry the same letters or shapes: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are. Choose No controller when the game should get only keys and the mouse: this computer then shows it no gamepad, and a button with no key or mouse action does nothing.": "Odaberi kontroler koji igra prikazuje na zaslonu. Gumbi na telefonu prikazivat će ista slova ili oblike: A na dnu za Xbox, četiri oblika za PlayStation i B na dnu za Nintendo. Postavljene tipke ostaju nepromijenjene. Odaberi Bez kontrolera ako igra treba primati samo naredbe tipkovnice i miša. Računalo tada igri ne prikazuje gamepad, a gumb bez dodijeljene tipke ili radnje miša ne radi ništa.",
   "Choose the deck page this button will show on your phone.": "Odaberi stranicu ploče koju će ovaj gumb prikazati na telefonu.",
   "Choose the four keys this stick presses, one for each direction. W A S D and the arrow keys are one click; or press your own key for each direction.": "Odaberi četiri tipke koje ova palica pritišće, po jednu za svaki smjer. Jednim klikom odaberi W A S D ili strelice ili pritisni vlastitu tipku za svaki smjer.",
   "Choose the games for": "Odaberi igre za",
@@ -1471,6 +1470,20 @@
   "“{0}” is full: {1} of {2} keys. Remove one, or add a page.": "„{0}” je pun: {1} od {2} tipki. Ukloni jednu ili dodaj stranicu.",
   "“{0}” is now in front.": "„{0}” je sada u prvom planu.",
   "”. Sounds, pictures and apps stay on the computer that exported it: choose them again here.": "”. Zvukovi, slike i aplikacije ostaju na računalu s kojeg je ploča izvezena. Ovdje ih ponovno odaberi.",
-  "← Move": "← Pomakni"
+  "← Move": "← Pomakni",
+  "Dark": "Tamne",
+  "This deck has glass keys on Pro phones. This phone shows dark ones until it has Pro.": "Na mobitelima s Pro ovaj panel ima staklene tipke. Na ovom mobitelu prikazuju se tamne tipke dok ne dobije Pro.",
+  "Dark keys are rubber with a coloured picture. Glass keys are lit from behind, like a studio deck. Glass needs Pro on that phone.": "Tamne tipke su gumene i imaju sliku u boji. Staklene tipke imaju pozadinsko osvjetljenje kao na studijskoj konzoli. Za staklene tipke potreban je Pro na tom mobitelu.",
+  "In games this phone is": "U igrama je ovaj mobitel",
+  "What every button does": "Čemu služi svaka tipka",
+  "Use it for these games": "Koristi za ove igre",
+  "Profile and buttons": "Profil i tipke",
+  "Sound and feel": "Zvuk i osjećaj",
+  "Ready-made": "Gotovi izgledi",
+  "Build your own": "Složi svoj kontroler",
+  "Add my Steam games": "Dodaj moje igre sa Steama",
+  "Your own": "Po želji",
+  "Lock screen": "Zaključaj zaslon",
+  "Pick what your game shows on screen: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are.": "Odaberi što igra prikazuje na zaslonu: A dolje za Xbox, četiri simbola za PlayStation, B dolje za Nintendo. Dodijeljene tipke na tipkovnici ostaju iste."
  }
 }

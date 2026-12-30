@@ -1,5 +1,5 @@
 import {paintFinish,paintEffects} from "./gamepad-paint.mjs";
-import {paintBodyGlow,bodyGlowColor,bodyGlowDensity,seeThroughBody} from "./body-glow.mjs";
+import {paintBodyGlow,bodyGlowColor,bodyGlowDensity,onPlayerGlow,seeThroughBody} from "./body-glow.mjs";
 // Every MENU key opens this LCD list, where the same key is BACK. The playing controller stays mounted underneath.
 import { createGamepad } from "./gamepad.mjs";
 import { CLASSIC_LABELS } from "../src/controls.mjs";
@@ -60,6 +60,7 @@ export function paintHintLine(ctx, t, groups, cx, cy, base, width) {
   });
   return size;
 }
+const menuHeading=(title,cursor,count)=>`${title.toUpperCase()} ${cursor+1}/${count}`;
 export const menuStep = (cursor, delta, count) => count ? ((cursor + delta) % count + count) % count : 0;
 export function consoleRows(l, rows, cursor) {
   const [x,y,w,h]=l.lcd,g={x:x+12,y:y+12,w:w-24,h:h-24};
@@ -82,11 +83,19 @@ export function consoleRows(l, rows, cursor) {
 }
 // Words as big as the apps' menu (Kaan, 18 Dec 2026: the LCD's text was too small), in rows that
 // still show four choices with two section headings among them.
-export function paintConsoleScreen(ctx,l,t,{rows=[],cursor=0}={}) {
+// The bar on top names the page and the row. The menu's first page also has the version at the end of its
+// bar, so it is seen without opening a row; every other page centres its title.
+export function paintConsoleScreen(ctx,l,t,{rows=[],cursor=0,title="Menu",version=""}={}) {
   const {g,line,scroll,items,visible}=consoleRows(l,rows,cursor),pad=Math.max(6,g.w*.025),size=Math.min(line*.52,(g.w-pad*2)/17);
   ctx.save();ctx.clip(roundRect(g.x,g.y,g.w,g.h,0));fill(ctx,roundRect(g.x,g.y,g.w,g.h,0),t.lcd);
   ctx.fillStyle=t.ink;ctx.fillRect(g.x,g.y,g.w,line);
-  text(ctx,`MENU ${cursor+1}/${rows.length}`,g.x+g.w/2,g.y+line/2,size,t.lcd,{pixel:true});
+  const heading=menuHeading(title,cursor,rows.length),middle=g.y+line/2;
+  if(version){
+    ctx.font=`400 ${size*.82}px Pixel,monospace`;
+    const room=g.w-pad*2,vw=Math.min(ctx.measureText(version).width+2,room*.4);
+    label(ctx,heading,g.x+pad,middle,size,t.lcd,{pixel:true,align:"left",maxWidth:room-vw-8});
+    label(ctx,version,g.x+g.w-pad,middle,size*.82,t.lcd,{pixel:true,align:"right",maxWidth:vw,weight:400});
+  }else text(ctx,heading,g.x+g.w/2,middle,size,t.lcd,{pixel:true,maxWidth:g.w-pad*2});
   for(const item of items) {
     const {y,h}=item;
     if(item.heading){label(ctx,item.heading,g.x+pad,y+h/2,size*.72,t.ink,{pixel:true,align:"left"});ctx.fillStyle=t.ink+"44";ctx.fillRect(g.x+pad+size*item.heading.length*.7,y+h/2,g.w-pad*2-size*item.heading.length*.7,1);continue;}
@@ -104,23 +113,24 @@ export function paintConsoleScreen(ctx,l,t,{rows=[],cursor=0}={}) {
   ctx.fillStyle=t.ink;ctx.fillRect(g.x+g.w-5,trackY+trackH*scroll/Math.max(1,rows.length),3,Math.max(4,trackH*visible/Math.max(1,rows.length)));
   const footY=g.y+g.h-line*2.1;
   ctx.fillStyle=t.ink+"55";ctx.fillRect(g.x+pad,footY,g.w-pad*2,1);
-  // A long help text gets smaller letters until it fits its two lines; it is never cut off.
-  const help=(rows[cursor]?.help||menuHelp).toUpperCase();let helpSize=size*.85,lines=[];
+  // A long help text gets smaller letters until all of it fits above the key hints; it is never cut off.
+  const help=(rows[cursor]?.help||menuHelp).toUpperCase(),area=line*1.12;let helpSize=size*.85,lines=[];
   const wrap=()=>{lines=[];let current="";ctx.font=`400 ${helpSize}px Pixel,monospace`;
     for(const word of help.split(/\s+/)){if(current&&ctx.measureText(current+" "+word).width>g.w-pad*2){lines.push(current);current=word;}else current+=(current?" ":"")+word;}if(current)lines.push(current);};
-  wrap();while(lines.length>2&&helpSize>size*.5){helpSize-=.5;wrap();}
-  lines.slice(0,2).forEach((v,i)=>text(ctx,v,g.x+g.w/2,footY+line*(.48+i*.46),helpSize,t.ink,{pixel:true,weight:400,maxWidth:g.w-pad*2}));
+  wrap();while(lines.length*helpSize*1.25>area&&helpSize>4){helpSize-=.5;wrap();}
+  const step=Math.min(line*.46,area/lines.length);
+  lines.forEach((v,i)=>text(ctx,v,g.x+g.w/2,footY+line*.71+(i-(lines.length-1)/2)*step,helpSize,t.ink,{pixel:true,weight:400,maxWidth:g.w-pad*2}));
   paintHintLine(ctx,t,MENU_HINT,g.x+g.w/2,g.y+g.h-line*.42,size*.82,g.w-pad*2);
   ctx.restore();
 }
 
 // Upright Remote uses the same rows, numbers, sections, hints and navigation on tall glass.
-function createRemoteMenu({element,rows,onClose,onPress,theme,animation,cursor:at=0}) {
+function createRemoteMenu({element,rows,page,onClose,onPress,theme,animation,cursor:at=0}) {
   let cursor=at,dead=false;const events=new AbortController();
   const make=(tag,cls,parent=element)=>{const e=document.createElement(tag);e.className=cls;parent.append(e);return e;};
   element.classList.add("remote-menu");
   const shell=make("div","remote-menu-shell"),mark=make("div","remote-menu-mark",shell);mark.textContent="CONTROLLER+";
-  const lcd=make("div","remote-menu-lcd",shell),title=make("h2","",lcd),list=make("div","remote-menu-list lcd-scroll",lcd);
+  const lcd=make("div","remote-menu-lcd",shell),bar=make("h2","",lcd),title=make("span","",bar),version=make("span","remote-menu-version",bar),list=make("div","remote-menu-list lcd-scroll",lcd);
   const help=make("p","remote-menu-help",lcd),hint=make("p","remote-menu-help remote-menu-hint",lcd);
   for(const g of MENU_HINT){const group=make("span","menu-hint-group",hint);if(g.key){const key=make("span","menu-hint-key",group);key.dataset.icon=g.key;key.innerHTML=menuIconSVG(g.key);}hintRuns(g.words).forEach((words,j,runs)=>j<runs.length-1?make("span","menu-hint-arrow",group).append(words):group.append(words));}
   const deck=make("div","remote-menu-deck",shell),art=make('canvas','remote-menu-art',shell);let effectFrame=0;
@@ -157,12 +167,13 @@ function createRemoteMenu({element,rows,onClose,onPress,theme,animation,cursor:a
     const body={width:w,height:h,outline};paintFinish(ctx,body,t,t.bodyId||'classic');if(animation()&&!reduced.matches)paintEffects(ctx,body,t,t.bodyId||'classic',now);ctx.restore();
     if(!document.hidden&&animation()&&!reduced.matches&&t.fx!=='none')effectFrame=requestAnimationFrame(paintLook);
   }
-  const resize=new ResizeObserver(()=>paintLook());resize.observe(shell);
+  const resize=new ResizeObserver(()=>paintLook());resize.observe(shell);const glowStops=onPlayerGlow(()=>paintLook());
   function refresh(){
-    if(dead)return;const all=rows();cursor=Math.min(cursor,all.length-1);title.textContent=`MENU ${cursor+1}/${all.length}`;
+    if(dead)return;const all=rows(),shown=page(),reading=list.contains(document.activeElement);cursor=Math.min(cursor,all.length-1);
+    title.textContent=menuHeading(shown.title,cursor,all.length);version.textContent=shown.version;
     const old=list.scrollTop;list.replaceChildren();let section="";
     all.forEach((row,index)=>{
-      if(row.section!==section){section=row.section;make("div","menu-section",list).textContent=section;}
+      if(row.section&&row.section!==section){section=row.section;make("div","menu-section",list).textContent=section;}
       const item=make("button","remote-menu-row",list);item.type="button";item.setAttribute("aria-pressed",String(index===cursor));
       item.setAttribute("aria-label",`${index+1}. ${row.title}, ${row.value||'Open'}`);
       make("span","",item).textContent=`${index+1} ${row.title.toUpperCase()}`;
@@ -170,7 +181,8 @@ function createRemoteMenu({element,rows,onClose,onPress,theme,animation,cursor:a
       item.onclick=e=>{onPress("small");if(cursor===index){if(row.change)row.change(e.clientX<item.getBoundingClientRect().x+item.clientWidth/2?-1:1);else row.activate?.();}else cursor=index;refresh();};
     });
     help.textContent=all[cursor]?.help||menuHelp;list.scrollTop=old;paintLook();
-    if(cursor===0)list.scrollTop=0;else list.querySelector('[aria-pressed="true"]')?.scrollIntoView({block:"nearest"});
+    const chosen=list.querySelector('[aria-pressed="true"]');if(reading)chosen?.focus({preventScroll:true});
+    if(cursor===0)list.scrollTop=0;else chosen?.scrollIntoView({block:"nearest"});
   }
   function navigate(action){const all=rows();onPress("small");if(action==="close")return onClose();if(action==="up"||action==="down")cursor=menuStep(cursor,action==="up"?-1:1,all.length);else if(action==="left"||action==="right")all[cursor]?.change?.(action==="left"?-1:1);else if(action==="activate"){if(all[cursor]?.change)cursor=menuStep(cursor,1,all.length);else all[cursor]?.activate?.();}refresh();}
   // OK and BACK are the green key with a check and the red key with a back arrow, as on the console.
@@ -178,15 +190,17 @@ function createRemoteMenu({element,rows,onClose,onPress,theme,animation,cursor:a
     if(icon){key.classList.add("menu-key");key.dataset.icon=icon;key.innerHTML=menuIconSVG(icon);make("span","",key).textContent=name;key.setAttribute("aria-label",MENU_ICONS[icon].name);}else key.textContent=name;}
   element.addEventListener("keydown",e=>{const action={ArrowUp:"up",ArrowDown:"down",ArrowLeft:"left",ArrowRight:"right",Escape:"close",Enter:"activate"}[e.key];if(action){e.preventDefault();navigate(action);}},{signal:events.signal});
   element.tabIndex=0;refresh();element.focus({preventScroll:true});
-  return {refresh,setTurn(){},destroy(){dead=true;cancelAnimationFrame(effectFrame);resize.disconnect();events.abort();element.classList.remove("remote-menu");element.replaceChildren();}};
+  return {refresh,show(row){cursor=row;refresh();},setTurn(){},destroy(){dead=true;glowStops();cancelAnimationFrame(effectFrame);resize.disconnect();events.abort();element.classList.remove("remote-menu");element.replaceChildren();}};
 }
 
-// cursor: the row the list opens on (BACK from a row's own screen comes back to that row).
-export function createConsoleMenu({element,rows,onClose,onPress=()=>{},insets,remote=false,theme=()=>null,animation=()=>false,cursor:at=0}) {
-  if(remote)return createRemoteMenu({element,rows,onClose,onPress,theme,animation,cursor:at});
+// rows and page say what is on the glass now: a page's title, and the version for the bar of the first page.
+// show(row) puts the cursor there after another page was chosen. cursor: the row the menu opens on.
+export function createConsoleMenu({element,rows,page=()=>({title:"Menu",version:""}),onClose,onPress=()=>{},insets,remote=false,theme=()=>null,animation=()=>false,cursor:at=0}) {
+  if(remote)return createRemoteMenu({element,rows,page,onClose,onPress,theme,animation,cursor:at});
   let cursor=at,last=Array(16).fill(0),turn=0,dead=false,start=null;
   const events=new AbortController(),spoken=document.createElement("div");spoken.className="menu-spoken";
-  const refresh=()=>{if(dead)return;const all=rows();cursor=Math.min(cursor,all.length-1);if(theme())pad.setTheme(theme(),animation());pad.setStatus({rows:all,cursor});spoken.replaceChildren();all.forEach((row,index)=>{const b=document.createElement("button");b.textContent=`${index+1}. ${row.title}, ${row.value||"Open"}`;b.setAttribute("aria-pressed",String(index===cursor));b.onclick=()=>{if(cursor===index&&!row.change)row.activate?.();else cursor=index;refresh();};b.onkeydown=e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.stopPropagation();cursor=index;row.change?.(e.key==="ArrowLeft"?-1:1);refresh();}};spoken.append(b);});};
+  const refresh=()=>{if(dead)return;const all=rows();cursor=Math.min(cursor,all.length-1);if(theme())pad.setTheme(theme(),animation());const shown=page(),reading=spoken.contains(document.activeElement);pad.setStatus({rows:all,cursor,...shown});
+    const heading=document.createElement("h2");heading.textContent=[shown.title,shown.version].filter(Boolean).join(" ");spoken.replaceChildren(heading);all.forEach((row,index)=>{const b=document.createElement("button");b.textContent=`${index+1}. ${row.title}, ${row.value||"Open"}`;b.setAttribute("aria-pressed",String(index===cursor));b.onclick=()=>{if(cursor===index&&!row.change)row.activate?.();else cursor=index;refresh();};b.onkeydown=e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.stopPropagation();cursor=index;row.change?.(e.key==="ArrowLeft"?-1:1);refresh();}};spoken.append(b);if(reading&&index===cursor)b.focus({preventScroll:true});});};
   function navigate(action){const all=rows();if(action==="up"||action==="down")cursor=menuStep(cursor,action==="up"?-1:1,all.length);else if(action==="close")return onClose();else if(action==="left"||action==="right")all[cursor]?.change?.(action==="left"?-1:1);else if(action==="activate"){const row=all[cursor];if(row?.change)cursor=menuStep(cursor,1,all.length);else row?.activate?.();}refresh();}
   const pad=createGamepad({element,console:true,skin:"classic",theme:theme(),animation:animation(),labels:()=>MENU_LABELS,captions:{options:"Back"},insets,paintScreen:paintConsoleScreen,onMenu:onClose,onPress,
     onChange:({buttons})=>{const previous=last;last=buttons.slice();for(const [i,action] of [[12,"up"],[13,"down"],[14,"left"],[15,"right"],[1,"activate"],[9,"activate"],[0,"close"],[8,"close"]])if(buttons[i]>.5&&previous[i]<=.5)navigate(action);}});
@@ -198,5 +212,5 @@ export function createConsoleMenu({element,rows,onClose,onPress=()=>{},insets,re
   element.addEventListener("pointercancel",()=>start=null,{signal:events.signal});
   element.addEventListener("keydown",e=>{if(e.target.matches(".pad-control"))return;const action={ArrowUp:"up",ArrowDown:"down",ArrowLeft:"left",ArrowRight:"right",Enter:"activate",Escape:"close"}[e.key];if(action){e.preventDefault();navigate(action);}},{signal:events.signal});
   element.tabIndex=0;refresh();element.focus({preventScroll:true});
-  return {refresh,get layout(){return pad.layout;},setTurn(value){turn=value;pad.setTurn(value);},destroy(){dead=true;events.abort();pad.destroy();spoken.remove();}};
+  return {refresh,show(row){cursor=row;refresh();},get layout(){return pad.layout;},setTurn(value){turn=value;pad.setTurn(value);},destroy(){dead=true;events.abort();pad.destroy();spoken.remove();}};
 }

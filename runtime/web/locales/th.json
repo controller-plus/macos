@@ -199,7 +199,6 @@
   "Choose the apps “{0}” shows for": "เลือกแอปที่จะแสดง “{0}” เมื่อใช้งาน",
   "Choose the body, buttons, screen and effect separately. Mixes need Pro on this phone.": "เลือกตัวจอย ปุ่ม หน้าจอ และเอฟเฟกต์แยกกัน การผสมรูปแบบต้องมี Pro บนโทรศัพท์เครื่องนี้",
   "Choose the colour of this deck button on your phone.": "เลือกสีของปุ่มนี้บนแผงปุ่มในโทรศัพท์",
-  "Choose the controller your game shows on screen. The phone’s buttons then carry the same letters or shapes: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are. Choose No controller when the game should get only keys and the mouse: this computer then shows it no gamepad, and a button with no key or mouse action does nothing.": "เลือกจอยที่เกมแสดงบนหน้าจอ ปุ่มบนโทรศัพท์จะแสดงตัวอักษรหรือสัญลักษณ์เดียวกัน: Xbox มี A ด้านล่าง PlayStation มีสัญลักษณ์ 4 แบบ และ Nintendo มี B ด้านล่าง แป้นที่ตั้งไว้จะไม่เปลี่ยน หากต้องการให้เกมรับเฉพาะแป้นพิมพ์และเมาส์ ให้เลือกไม่มีจอยเกม คอมพิวเตอร์จะไม่แสดงเกมแพดให้เกมเห็น และปุ่มที่ไม่ได้กำหนดแป้นหรือคำสั่งเมาส์จะไม่ทำงาน",
   "Choose the deck page this button will show on your phone.": "เลือกหน้าแผงปุ่มที่ปุ่มนี้จะแสดงบนโทรศัพท์",
   "Choose the four keys this stick presses, one for each direction. W A S D and the arrow keys are one click; or press your own key for each direction.": "เลือกแป้น 4 แป้นสำหรับก้านนี้ ทิศละหนึ่งแป้น เลือก W A S D หรือแป้นลูกศรได้ในคลิกเดียว หรือกดแป้นที่ต้องการสำหรับแต่ละทิศ",
   "Choose the games for": "เลือกเกมสำหรับ",
@@ -1471,6 +1470,20 @@
   "“{0}” is full: {1} of {2} keys. Remove one, or add a page.": "“{0}” เต็มแล้ว: {1} จาก {2} ปุ่ม ลบหนึ่งปุ่มหรือเพิ่มหน้า",
   "“{0}” is now in front.": "ตอนนี้ “{0}” อยู่เบื้องหน้า",
   "”. Sounds, pictures and apps stay on the computer that exported it: choose them again here.": "” เสียง รูปภาพ และแอปจะยังอยู่บนคอมพิวเตอร์ที่ส่งออกแผงปุ่ม ให้เลือกใหม่ที่นี่",
-  "← Move": "← ย้าย"
+  "← Move": "← ย้าย",
+  "Dark": "สีเข้ม",
+  "This deck has glass keys on Pro phones. This phone shows dark ones until it has Pro.": "แผงนี้มีปุ่มกระจกบนมือถือที่มี Pro ส่วนมือถือเครื่องนี้จะแสดงปุ่มสีเข้มจนกว่าจะมี Pro",
+  "Dark keys are rubber with a coloured picture. Glass keys are lit from behind, like a studio deck. Glass needs Pro on that phone.": "ปุ่มสีเข้มทำจากยางและมีภาพสี ปุ่มกระจกมีไฟส่องจากด้านหลังเหมือนแผงควบคุมในสตูดิโอ หากต้องการใช้ปุ่มกระจก มือถือเครื่องนั้นต้องมี Pro",
+  "In games this phone is": "ในเกม มือถือเครื่องนี้เป็น",
+  "What every button does": "หน้าที่ของแต่ละปุ่ม",
+  "Use it for these games": "ใช้กับเกมเหล่านี้",
+  "Profile and buttons": "โปรไฟล์และปุ่ม",
+  "Sound and feel": "เสียงและสัมผัส",
+  "Ready-made": "สไตล์สำเร็จรูป",
+  "Build your own": "สร้างจอยของคุณเอง",
+  "Add my Steam games": "เพิ่มเกม Steam ของฉัน",
+  "Your own": "กำหนดเอง",
+  "Lock screen": "ล็อกหน้าจอ",
+  "Pick what your game shows on screen: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are.": "เลือกให้ตรงกับที่เกมแสดงบนหน้าจอ: Xbox มี A อยู่ล่างสุด PlayStation ใช้สัญลักษณ์ทั้งสี่รูป Nintendo มี B อยู่ล่างสุด ปุ่มคีย์บอร์ดที่คุณกำหนดไว้จะไม่เปลี่ยน"
  }
 }

@@ -199,7 +199,6 @@
   "Choose the apps “{0}” shows for": "Välj vilka appar som ska visa ”{0}”",
   "Choose the body, buttons, screen and effect separately. Mixes need Pro on this phone.": "Välj skal, knappar, skärm och effekt var för sig. Kombinationer kräver Pro på den här telefonen.",
   "Choose the colour of this deck button on your phone.": "Välj färg på panelknappen på telefonen.",
-  "Choose the controller your game shows on screen. The phone’s buttons then carry the same letters or shapes: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are. Choose No controller when the game should get only keys and the mouse: this computer then shows it no gamepad, and a button with no key or mouse action does nothing.": "Välj den handkontroll som spelet visar på skärmen. Telefonens knappar får då samma bokstäver eller symboler: A längst ned för Xbox, de fyra symbolerna för PlayStation och B längst ned för Nintendo. Tangenter du har ställt in ändras inte. Välj Ingen handkontroll om spelet bara ska få inmatning från tangentbord och mus. Datorn visar då ingen handkontroll för spelet och en knapp utan tangent- eller musfunktion gör ingenting.",
   "Choose the deck page this button will show on your phone.": "Välj vilken panelsida knappen ska visa på telefonen.",
   "Choose the four keys this stick presses, one for each direction. W A S D and the arrow keys are one click; or press your own key for each direction.": "Välj de fyra tangenter som spaken trycker på, en för varje riktning. Välj W A S D eller piltangenterna med ett klick eller tryck på en egen tangent för varje riktning.",
   "Choose the games for": "Välj spel för",
@@ -1471,6 +1470,20 @@
   "“{0}” is full: {1} of {2} keys. Remove one, or add a page.": "”{0}” är full: {1} av {2} tangenter. Ta bort en eller lägg till en sida.",
   "“{0}” is now in front.": "”{0}” är nu i förgrunden.",
   "”. Sounds, pictures and apps stay on the computer that exported it: choose them again here.": "”. Ljud, bilder och appar finns kvar på datorn som exporterade panelen. Välj dem igen här.",
-  "← Move": "← Flytta"
+  "← Move": "← Flytta",
+  "Dark": "Mörka",
+  "This deck has glass keys on Pro phones. This phone shows dark ones until it has Pro.": "På mobiler med Pro har den här panelen glasknappar. Den här mobilen visar mörka knappar tills den har Pro.",
+  "Dark keys are rubber with a coloured picture. Glass keys are lit from behind, like a studio deck. Glass needs Pro on that phone.": "Mörka knappar är gjorda av gummi och har en bild i färg. Glasknappar är belysta bakifrån som på ett studiobord. Glasknappar kräver Pro på den aktuella mobilen.",
+  "In games this phone is": "I spel är den här mobilen",
+  "What every button does": "Vad varje knapp gör",
+  "Use it for these games": "Använd för de här spelen",
+  "Profile and buttons": "Profil och knappar",
+  "Sound and feel": "Ljud och känsla",
+  "Ready-made": "Färdiga stilar",
+  "Build your own": "Bygg din egen",
+  "Add my Steam games": "Lägg till mina Steam-spel",
+  "Your own": "Egen",
+  "Lock screen": "Lås skärmen",
+  "Pick what your game shows on screen: A at the bottom for Xbox, the four shapes for PlayStation, B at the bottom for Nintendo. Keys you have set stay as they are.": "Välj det som spelet visar på skärmen: A längst ner för Xbox, de fyra symbolerna för PlayStation, B längst ner för Nintendo. Tangenterna du har tilldelat ändras inte."
  }
 }

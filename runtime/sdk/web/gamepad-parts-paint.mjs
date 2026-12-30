@@ -5,8 +5,9 @@
 // built from the same recess the built-in dish and grooves use.
 import { BUTTONS } from "../src/controls.mjs";
 import { FACE_IDS, PILL_ANGLE, innerTrigger, shoulderPath } from "./gamepad-layout.mjs";
-import { centreOf, controlName } from "./gamepad-parts.mjs";
-import { paintShellDetails, paintControls, circle, roundRect, pill, recess, shade } from "./gamepad-paint.mjs";
+import { centreOf, controlName, RUBBER } from "./gamepad-parts.mjs";
+import { readableInk } from "./look-mix.mjs";
+import { paintShellDetails, paintControls, circle, roundRect, pill, recess, shade, isLight } from "./gamepad-paint.mjs";
 
 /** A layout with nothing on it, for one element at a time. */
 const BLANK = Object.freeze({ partOnly: true, kind: "compact", hasDpad: false, dpad: [0, 0], arm: 0, recess: 0, face: [0, 0], dish: 0, radius: 0, faceRadius: 0,
@@ -17,6 +18,14 @@ const facesOf = e => e.shape === "two" ? [null, e.caps[1].center, e.caps[0].cent
 function themeOf(t, side) {
   const tint = t.sideTint?.[side];
   return tint ? { ...t, dpad: tint, stick: tint, buttons: [tint, tint, tint, tint], labels: ["#ffffff", "#ffffff", "#ffffff", "#ffffff"], buttonRims: null, mixed: false, fx: "none", buttonFX: "none" } : t;
+}
+/** The finish with its D-pad's rubber on the buttons, for those without a colour of their own. The
+ *  letter is light, or dark where a finish has a light D-pad (Arcade, the golds). In Neon the D-pad
+ *  has a line in the accent colour round it, and so do these: its rubber is as dark as its body. */
+export function rubberButtons(t) {
+  const cap = shade(t.dpad, .12), ink = t.mixed ? readableInk(cap) : isLight(cap) ? "#26232c" : "#f3efe6";
+  const rims = t.mixed ? t.buttonRims : (t.buttonFX ?? t.fx) === "neon" ? Array(4).fill(t.accent) : null;
+  return { ...t, buttons: Array(4).fill(cap), labels: Array(4).fill(ink), buttonRims: rims };
 }
 /** A band along an arc with round ends: the groove one of the six's rows sits in. */
 function arcBand(pivot, radius, from, to, half) {
@@ -77,10 +86,11 @@ export function paintPartsControls(ctx, l, t, input, labels, menuDown = false, o
   }
   // Buttons from the top row down, so a cap always covers the shadow of the one above it.
   const buttons = l.controls.filter(c => c.kind === "button").sort((a, b) => a.center[1] - b.center[1] || a.center[0] - b.center[0]);
+  const dark = buttons.some(c => c.color === RUBBER) ? rubberButtons(t) : t;
   for (const c of buttons) {
-    const slot = FACE_IDS[c.color], state = Array(16).fill(0), faces = [null, null, null, null];
-    faces[c.color] = c.center; state[BUTTONS.indexOf(slot)] = held(input, c.target) ? 1 : 0;
-    paintControls(ctx, { ...BLANK, kind: "classic", faces, faceRadius: c.cap }, themeOf(t, c.side), { axes: NEUTRAL_AXES, buttons: state }, { [slot]: controlName(c, labels) });
+    const at = c.color === RUBBER ? 0 : c.color, slot = FACE_IDS[at], state = Array(16).fill(0), faces = [null, null, null, null];
+    faces[at] = c.center; state[BUTTONS.indexOf(slot)] = held(input, c.target) ? 1 : 0;
+    paintControls(ctx, { ...BLANK, kind: "classic", faces, faceRadius: c.cap }, themeOf(c.color === RUBBER ? dark : t, c.side), { axes: NEUTRAL_AXES, buttons: state }, { [slot]: controlName(c, labels) });
   }
   paintControls(ctx, centreOf(l), t, input, labels, menuDown, options);
 }
