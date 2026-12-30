@@ -15,6 +15,7 @@ import {mixSettings} from './support/mix-match-fixture.mjs';
 import {ALLOWED_KEYS} from '../runtime/web/preset-model.mjs';
 import {FINISH_SHELVES} from '../runtime/sdk/web/finish-catalogue.mjs';
 import {createPresetStore} from '../runtime/presets.mjs';
+import {createDeckStore} from '../runtime/decks.mjs';
 
 const out = process.env.ONE_PAGE_QA_DIR || '';
 const SIZES = [[1024, 700], [1280, 900], [1680, 1050]].filter(([w]) => !process.env.STUDIO_WIDTH || w === Number(process.env.STUDIO_WIDTH));
@@ -111,21 +112,29 @@ test('one page per phone: a line for every choice that says what is chosen, all 
 
 // The window opens at 1320 x 880, which leaves 852 for the page. A new owner has not allowed access yet,
 // and a phone may not report its looks: neither makes the page longer than the window.
+const PLATFORM = 'darwin', PAGES = 6;
 test('the page fits the window it opens in, before access is allowed and for a phone that reports no looks', {timeout:120000}, async t => {
   const browser = await studioBrowser(t);
   for (const looks of [true, false]) await t.test(looks ? 'a phone app' : 'a phone that reports no looks', async t => {
-    const c = await studioPage(t, browser, 1320, 852), page = c.page;
+    const c = await studioPage(t, browser, 1320, 852, {helperOptions:{decks:createDeckStore({platform:PLATFORM, installed:new Set(['com.google.Chrome', 'us.zoom.xos', 'com.apple.iWork.Keynote', 'com.microsoft.VSCode'])})}}), page = c.page;
     const capabilities = ok => { c.app.helperMessage({type:'capabilities', os:'macOS', gamepadEntitled:true, gamepadAvailable:true, gamepadBackend:'CoreHID', systemAvailable:true, systemEnabled:ok, supportedKeys:ALLOWED_KEYS}); c.app.helperMessage({type:'system-permission', enabled:ok}); };
     capabilities(false);
     const p = await c.phone({name:'Alex’s iPhone', features:['surface-quick', 'surface-keyboard-live']}), rows = phoneRows();
     if (looks) { p.frame({type:'settings', settings:rows}); p.frame({type:'status', pro:true, settingsKeys:rows.map(r => r.id)}); }
     await page.waitForSelector('.control-hit[data-control=b0] kbd'); await page.waitForFunction(() => document.querySelectorAll('.mode-fix').length === 3); await pause(400);
-    const look = () => page.evaluate(() => { const g = document.querySelector('.page'), q = document.querySelector('.panel'), bar = document.querySelector('.mode-bar').getBoundingClientRect(); return {page:g.scrollHeight - g.clientHeight, panel:q.scrollHeight - q.clientHeight, more:q.classList.contains('more'), bar:Math.round(bar.height), inside:[...document.querySelectorAll('.mode-fix')].every(b => { const r = b.getBoundingClientRect(), s = b.closest('.mode-slot').getBoundingClientRect(); return r.left >= s.left && r.right <= s.right && r.top >= bar.top && r.bottom <= bar.bottom && b.scrollWidth <= b.clientWidth; }), note:!!document.querySelector('.card-head .settings-note')?.checkVisibility()}; });
+    const look = () => page.evaluate(() => { const g = document.querySelector('.page'), q = document.querySelector('.panel'), bar = document.querySelector('.mode-bar').getBoundingClientRect(); return {page:g.scrollHeight - g.clientHeight, panel:q.scrollHeight - q.clientHeight, more:q.classList.contains('more'), bar:Math.round(bar.height), inside:[...document.querySelectorAll('.mode-fix')].every(b => { const r = b.getBoundingClientRect(), s = b.closest('.mode-slot').getBoundingClientRect(); return r.left >= s.left && r.right <= s.right && r.top >= bar.top && r.bottom <= bar.bottom && b.scrollWidth <= b.clientWidth; }), note:document.querySelector('.card-head .settings-note')?.textContent || '', empty:[...document.querySelectorAll('.page>*')].filter(e => e.checkVisibility() && !e.innerText.trim() && !e.querySelector('canvas,input')).length}; });
     const waiting = await look(); if (out) { await fs.mkdir(out, {recursive:true}); await page.screenshot({path:path.join(out, 'before-access-' + (looks ? 'app' : 'no-looks') + '.png')}); }
-    // Without the phone's own list the panel names every part of the controller: it may go on, and then it shows that.
-    assert(waiting.page <= 0 && (looks ? waiting.panel <= 0 : waiting.more === waiting.panel > 4), 'nothing has to be scrolled to: ' + JSON.stringify(waiting)); assert(waiting.inside, 'Allow access stands beside the name of its mode'); assert.equal(waiting.note, !looks);
+    // Without the phone's own list the panel names every part of the controller, and still fits.
+    assert(waiting.page <= 0 && waiting.panel <= 0, 'nothing has to be scrolled to: ' + JSON.stringify(waiting)); assert(waiting.inside, 'Allow access stands beside the name of its mode'); assert.equal(waiting.note, looks ? '' : 'Waiting for permission');
     capabilities(true); await page.waitForFunction(() => !document.querySelector('.mode-fix')); await pause(200);
     const allowed = await look(); assert(allowed.page <= 0 && allowed.panel === waiting.panel, JSON.stringify(allowed)); assert.equal(allowed.bar, waiting.bar, 'allowing access moves nothing');
+    // Every mode: the picture is whole, also with the six pages a deck has on a computer with these apps, and no card is empty.
+    for (const mode of ['trackpad', 'keyboard', 'deck']) {
+      await page.click('.mode-tile[data-mode=' + mode + ']'); await page.waitForFunction(mode => document.querySelector('#stage-phone').dataset.mode === mode && document.querySelector('.deck-art,.surface-hero canvas'), {}, mode); await pause(300);
+      const now = await look(), whole = await page.evaluate(() => { const art = document.querySelector('.deck-art,.surface-hero').getBoundingClientRect(), box = document.querySelector('.page-picture .hero').getBoundingClientRect(), line = document.querySelector('.hero-strip').getBoundingClientRect(); return art.bottom <= box.bottom - 1 && art.top >= line.bottom - 1 && art.left >= box.left && art.right <= box.right; });
+      assert(whole, mode + ': the picture is whole'); assert(now.page <= 0 && now.panel <= 0 && !now.empty, mode + ' ' + JSON.stringify(now));
+      if (mode === 'deck') assert.equal(await page.$$eval('.deck-page:not(.add)', l => l.length), PAGES);
+    }
     await page.close();
   });
 });

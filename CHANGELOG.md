@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.22.2 (2026-12-30)
+
+- The deck's picture is always whole, however many pages you add. The page keys go on a second line when they need one.
+- Right after a phone joins, everything about its controller stands beside the picture without scrolling. Until you allow the settings on the phone, the page says that it is waiting for that.
+- In every language, a choice shows its full name. A long name takes a second line.
+
 ## 1.22.1 (2026-12-30)
 
 - **Allow access** works for a phone that is a gamepad. macOS lists Controller+, the page shows the two steps, and Trackpad, Keyboard and Button deck open as soon as you switch it on. Until now they could stay locked on a Mac that already allowed it.

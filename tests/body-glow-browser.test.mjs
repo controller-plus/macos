@@ -52,14 +52,15 @@ test('every preview shape has the contract\'s glow on the studio\'s dark backgro
   const configs = [['gamepad two sticks', {mode: 'gamepad', layout: 'full'}], ['gamepad classic', {mode: 'gamepad', layout: 'classic'}], ['gamepad stacked triggers', {mode: 'gamepad', layout: 'full', triggers: 'stacked'}],
     ['wheel', {mode: 'wheel'}], ['flight', {mode: 'flight'}], ['remote', {mode: 'remote', hand: 'right', remoteButtons: '2', remoteStick: true}]];
   // The deck page paints its own glow (runtime/web/deck-studio.mjs) under the studio's starter
-  // Browser deck. Its picture is a 1000-pixel canvas that the page stretches to the deck's width.
+  // Browser deck. Its picture is a 1000-pixel canvas, shown here at that size with the whole ring
+  // round it on the screen, so the window is wider for it.
   const {starterDecks} = await import('../runtime/decks.mjs'), deck = starterDecks('darwin').find(d => d.id === 'browser');
   await page.evaluate(() => {
     window.showDeck = async (deck, finish) => {
       const stage = [...document.body.children].find(e => e.style.zIndex === '99999');
       window.stop?.(); stage.replaceChildren();
       const [{createDeckStudio}, surface, painter, glow] = await Promise.all(['/web/deck-studio.mjs', '/sdk/src/surface.mjs', '/sdk/web/surface-paint.mjs', '/sdk/web/body-glow.mjs'].map(m => import(m)));
-      const host = document.createElement('div'), inspector = document.createElement('div'); host.style.cssText = 'position:absolute;left:120px;top:90px;width:720px'; inspector.hidden = true; stage.append(host, inspector);
+      const host = document.createElement('div'), inspector = document.createElement('div'); host.style.cssText = 'position:absolute;left:120px;top:90px;width:1000px;height:560px'; inspector.hidden = true; stage.append(host, inspector);
       const studio = createDeckStudio({host, inspector, phone: {id: 'glow-test', pro: true, proIdentities: []}, deck, save: async () => ({}), turnPage: async () => {}, request: async () => ({}), upload: async () => ({}), offer() {}, beforeEdit: async () => true, look: true, finish, animation: false});
       window.stop = () => studio.destroy();
       // The deck's page tabs sit just above its picture, inside the glow's reach, by design; the ring
@@ -79,6 +80,7 @@ test('every preview shape has the contract\'s glow on the studio\'s dark backgro
   const pictures = [...configs.flatMap(([name, config]) => ['arcade', 'carbon', 'graphite', 'neon', 'classic', 'snow', 'slate', 'crystal', 'smoke'].map(finish => [name, config, finish])),
     ...['arcade', 'graphite', 'neon', 'classic', 'crystal'].map(finish => ['deck', null, finish])];
   for (const [name, config, finish] of pictures) {
+    await page.setViewport({width: config ? 1000 : 1240, height: 900, deviceScaleFactor: 2});
     if (config) await page.evaluate((c, f) => show(c, f), config, finish); else await page.evaluate((d, f) => showDeck(d, f), deck, finish);
     const shot = await page.screenshot({encoding: 'base64'});
     const m = await page.evaluate(async (s, screen) => T.measureGlow(geometry, await T.decodeScreenshot(s), contract, screen), shot, SCREEN), where = `${finish} ${name}`;
@@ -100,6 +102,8 @@ test('every preview shape has the contract\'s glow on the studio\'s dark backgro
     if (m.step.largest > stepLimit + .01) failed.push(`${where}: a step of ${m.step.largest.toFixed(2)} levels, over ${stepLimit.toFixed(2)}`);
   }
   // Made once per picture: an animated finish repaints the picture every frame and the glow never.
+  await page.evaluate(() => { window.stop?.(); window.stop = null; });
+  await page.setViewport({width: 1000, height: 900, deviceScaleFactor: 2}); await page.evaluate('frames(10)');
   await page.evaluate(() => { window.made = 0; });
   await page.evaluate(c => show({...c, effects: true}, 'neon'), configs[0][1]);
   const first = await page.evaluate('made'); await page.evaluate('frames(90)');

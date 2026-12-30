@@ -52,14 +52,16 @@ export function pageSettings({host,phone,look,profile=null,save=null,backend={},
   // A phone that reports no layouts of its own has only the parts.
   if(!profile.parts&&layoutField){const own=el('button',{type:'button',className:'picture-choice build-own',onclick:()=>{if(built.knows&&!built.follows)setPhone?.('layout','auto');commit(c=>{c.parts={...built.current};});}},el('span',{className:'choice-art build-art',textContent:'+'}),el('span',{textContent:tr('Build your own')}));layoutField.querySelector('[role=radiogroup]')?.append(own);}
   if(building)for(const [key,title,tiles]of partPickers({current:built.current,stops,change:next=>{preview?.({parts:next});if(built.knows&&!built.follows)setPhone?.('layout','auto');return commit(c=>{c.parts={...next,...(c.parts?.names?{names:c.parts.names}:{}),...(c.parts?.colors?{colors:c.parts.colors}:{})};});}})){
-   const f=field(title,tiles,'part-'+key);f.classList.add('parts-field');structure.append(f);tiles.sync?.();
+   const f=field(title,tiles,'part-'+key);f.classList.add('parts-field');if(/^(left|right)/.test(key))f.dataset.side=key.replace('-2','');structure.append(f);tiles.sync?.();
   }
   // Said at the choice: a phone whose app is from before two parts on a side shows a standard layout for them.
   if(line&&building&&!cannot){const said=partNote(line);if(line.includes('cannot draw two parts')){said.classList.add('warn');said.setAttribute('role','status');}structure.append(said);}
  }
  if(profile){
   const shape=pictureChoices({id:'shape',title:tr('Shape'),options:SHAPES,value:profile.shape||phoneValue('mode')||'gamepad',change:v=>commit(c=>{c.shape=v;})});
-  stops.push(shape.dispose);structure.append(field(tr('Shape'),shape,'shape'));
+  stops.push(shape.dispose);const shapeField=field(tr('Shape'),shape,'shape'),letters=structure.querySelector('[data-help-option=controller-type]');
+  // Without a ready-made layout the shape stands beside the letters, and the two sides below them.
+  if(letters&&!look.has('layout'))letters.after(shapeField);else structure.append(shapeField);
  }
  for(const id of STRUCTURE.slice(1))if(look.has(id))structure.append(look.get(id));
  if(profile){
@@ -73,5 +75,6 @@ export function pageSettings({host,phone,look,profile=null,save=null,backend={},
  }
  for(const id of FEEL)if(look.has(id))feel.append(look.get(id));
  host.append(structure,feel);
- if(!phone.settings?.length)host.append(el('p',{className:'settings-note',textContent:phone.connected?tr('This phone has not sent its own settings. Open the Controller+ app on it to change its layout, letters and sounds from here.'):tr('Its layout, letters and sounds can be changed when this phone is here.')}));
+ // What a phone that is here still has to do is said once, beside its looks.
+ if(!phone.settings?.length&&!phone.connected)host.append(el('p',{className:'settings-note',textContent:tr('Its layout, letters and sounds can be changed when this phone is here.')}));
 }

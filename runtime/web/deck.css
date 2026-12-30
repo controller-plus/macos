@@ -9,9 +9,11 @@
 @media(max-height:760px){.studio-body #stage-phone[data-mode=deck]{--picture-h:clamp(250px,51vh,390px)}}
 .hero-controller:has(.deck-studio){padding:4px 12px 10px}
 .deck-studio{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;height:100%;min-height:0}
-.deck-studio .deck-art{width:min(100cqw,calc((100cqh - 46px) * 1000 / 470));aspect-ratio:1000/470;flex:none}
-.deck-pages{display:flex;gap:7px;align-items:center;justify-content:center;max-width:100%;overflow-x:auto;scrollbar-width:none;padding:6px 6px 5px;flex:none}
-.deck-pages::-webkit-scrollbar{display:none}
+/* The picture takes the height its page keys leave, on one line or two, and is never cut. */
+.deck-stage{flex:1;min-height:0;width:100%;container-type:size;display:grid;place-items:start center}
+/* In the middle, on whole pixels: between two pixels the glow round the body gets steps. */
+.deck-studio .deck-art{width:min(100cqw,calc(100cqh * 1000 / 470));aspect-ratio:1000/470;margin-top:round(down,calc((100cqh - min(100cqh,47cqw)) / 2),1px)}
+.deck-pages{display:flex;flex-wrap:wrap;gap:7px;align-items:center;justify-content:center;max-width:100%;padding:6px 6px 5px;flex:none}
 .deck-page{position:relative;display:flex;align-items:center;gap:7px;height:32px;padding:0 12px 0 7px;border-radius:10px;border:1px solid #ffffff1f;background:linear-gradient(#2d2a40,#1d1b2b);box-shadow:inset 0 1px 0 #ffffff1c,0 3px 0 #08070d,0 5px 12px #0007;color:var(--dim);font:700 12px/1 Body;white-space:nowrap;flex:none}
 .deck-page:hover{color:var(--text);border-color:#ffffff33}
 .deck-page.on{color:#fff;border-color:var(--mode);background:linear-gradient(color-mix(in srgb,var(--mode) 34%,#2d2a40),color-mix(in srgb,var(--mode) 14%,#1d1b2b));box-shadow:inset 0 1px 0 #ffffff30,0 3px 0 #08070d,0 0 20px -6px var(--mode)}
@@ -19,7 +21,8 @@
 .deck-page.add{border-style:dashed;background:#ffffff06;box-shadow:none}
 .deck-page.locked{opacity:.75}
 .deck-page .pro-tag{position:absolute;top:-6px;right:-5px}
-.deck-pages>.help{flex:none}
+.deck-add{position:relative;flex:none}
+.page .deck-add>.help{position:absolute;right:-9px;bottom:-9px;width:18px;height:18px;min-width:18px;font-size:11px;z-index:2}
 .page-art{display:flex;align-items:center}
 .page-art .app-icon+.app-icon{margin-left:-6px;box-shadow:0 0 0 2px #1d1b2b}
 .page-glyph{display:grid;place-items:center;width:20px;height:20px;border-radius:6px;background:#ffffff16;font:800 13px/1 Display;color:inherit}

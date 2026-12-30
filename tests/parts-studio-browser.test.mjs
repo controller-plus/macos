@@ -49,7 +49,7 @@ test('build your own controller from the page', {timeout:300000}, async t => {
       return [id, {title:field.querySelector('.pick-title').textContent, help:field.dataset.helpOption, values:[...group.querySelectorAll('[role=radio]')].map(b => b.dataset.value), names:[...group.querySelectorAll('[role=radio]')].map(b => b.textContent)}];
     })), PICKERS);
     assert.deepEqual(facts['part-left'].values, FIRST_IDS); assert.deepEqual(facts['part-right'].values, FIRST_IDS); assert.deepEqual(facts['part-shoulders'].values, SHOULDER_IDS);
-    assert.deepEqual(PICKERS.map(id => facts[id].title), ['Left side', 'Left side, second part', 'Right side', 'Right side, second part', 'Shoulders']);
+    assert.deepEqual(PICKERS.map(id => facts[id].title), ['Left side', 'Left side 2', 'Right side', 'Right side 2', 'Shoulders']);
     assert.deepEqual(facts['part-left'].names, ['D-pad', 'Stick', 'Two buttons', 'Four buttons', 'Six buttons', 'Nine buttons', 'Nothing']);
     // Under a stick: a D-pad. Under four buttons: a stick or a D-pad.
     assert.deepEqual([facts['part-left-2'].names, facts['part-right-2'].names], [['Nothing', 'D-pad'], ['Nothing', 'Stick', 'D-pad']]);

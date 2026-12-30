@@ -80,18 +80,20 @@ export function partPickers({current,change,stops=[]}){
    drawn?.dispose();holder.replaceChildren();drawn=null;
    holder.closest('.inspector-field')?.toggleAttribute('hidden',!below.length);
    if(!below.length)return;
-   drawn=pictureChoices({id:`part-${side}-2`,title:title+', second part',options:[['none',PART_NAMES.none],...below.map(id=>[id,PART_NAMES[id]])],value:now.second,preview:{first:now.first},
+   drawn=pictureChoices({id:`part-${side}-2`,title:title+' 2',options:[['none',PART_NAMES.none],...below.map(id=>[id,PART_NAMES[id]])],value:now.second,preview:{first:now.first},
     change:value=>pick(withSide(latest,side,sideChoice(latest,side).first,value))});
    holder.append(drawn);
   };
   stops.push(()=>drawn?.dispose());
   const first=pictureChoices({id:'part-'+side,title,options:FIRST_IDS.map(id=>[id,PART_NAMES[id]]),value:sideChoice(current,side).first,
    change:value=>{const done=pick(withSide(latest,side,value,sideChoice(latest,side).second));holder.sync();return done;}});
-  stops.push(first.dispose);out.push([side,title,first],[side+'-2',title+', second part',holder]);
+  stops.push(first.dispose);out.push([side,title,first],[side+'-2',title+' 2',holder]);
  }
  const shoulders=pictureChoices({id:'part-shoulders',title:tr('Shoulders'),options:SHOULDER_IDS.map(id=>[id,SHOULDER_NAMES[id]]),value:current.shoulders,change:value=>pick(normalizeParts({...latest,shoulders:value}))});
  stops.push(shoulders.dispose);out.push(['shoulders',tr('Shoulders'),shoulders]);
- return out;
+ // The left side stands left and the right side right: the first parts, then what is under them.
+ const order=['left','right','left-2','right-2','shoulders'];
+ return out.sort((a,b)=>order.indexOf(a[0])-order.indexOf(b[0]));
 }
 /** One line under the pickers when a combination needs saying something; or null. */
 export function partsNote(phone,parts,knows){

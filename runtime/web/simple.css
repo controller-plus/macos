@@ -60,8 +60,8 @@
 /* What a button sends is written beside it only when it is not what is printed on it. */
 .control-hit.as-printed:not(.selected) kbd,.control-hit.as-printed:not(.selected) .control-leader{opacity:0}
 .control-hit.as-printed:hover kbd,.control-hit.as-printed:focus-visible kbd{opacity:1}
-.panel{height:var(--picture-h);overflow-y:auto;scrollbar-width:thin;border:1px solid var(--card-line);border-radius:18px;background:var(--card);padding:14px}
-.panel-home{display:flex;flex-direction:column;gap:11px}
+.panel{height:var(--picture-h);overflow-y:auto;scrollbar-width:thin;border:1px solid var(--card-line);border-radius:18px;background:var(--card);padding:12px 14px}
+.panel-home{display:flex;flex-direction:column;gap:9px}
 .panel-choices{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px}
 .panel-choices:empty{display:none}
 .panel-choices>small,.panel-choices>p{grid-column:1/-1}
@@ -81,7 +81,7 @@
 .panel .play-offer-actions{gap:10px}
 .panel .play-offer p{display:none}
 .panel-page.inspector{margin:0;padding:0;border:0;background:none;display:block;overflow:visible}
-.panel-page .deck-page-bar,.deck-editor.panel-page .deck-page-bar{flex-direction:column;align-items:stretch;padding:0;gap:11px;border:0;background:none;box-shadow:none}
+.panel-page .deck-page-bar,.deck-editor.panel-page .deck-page-bar{flex-direction:column;align-items:stretch;padding:0;gap:9px;border:0;background:none;box-shadow:none}
 .panel-page .page-name-field.inspector-field{flex-direction:column;align-items:stretch;gap:5px}
 .panel-page .page-name-field>span,.panel-page .page-name-field .option-label{font:500 11px/1.2 Body!important;letter-spacing:0;text-transform:none;color:var(--dim)}
 .inspector.panel-page.deck-editor input.lcd-input:not([type=checkbox]){width:100%}
@@ -101,12 +101,13 @@
 .panel .target-body{gap:9px}
 /* A choice as one line. */
 .pick{position:relative;min-width:0;width:100%}
-.pick>summary{list-style:none;display:flex!important;flex-direction:column;gap:3px;border:1px solid #ffffff1f;border-radius:11px;background:var(--field);padding:7px 28px 7px 11px;position:relative;min-height:48px;justify-content:center;cursor:default}
+.pick>summary{list-style:none;display:flex!important;flex-direction:column;gap:3px;border:1px solid #ffffff1f;border-radius:11px;background:var(--field);padding:6px 28px 6px 11px;position:relative;min-height:46px;justify-content:center;cursor:default}
 .pick>summary::-webkit-details-marker{display:none}
 .pick>summary::after{content:'';position:absolute;right:13px;top:50%;width:6px;height:6px;margin-top:2px;border:solid var(--dim);border-width:0 2px 2px 0;transform:rotate(45deg)}
 .pick>summary:hover{border-color:#ffffff40}
 .pick[open]>summary{border-color:var(--mode)}
-.pick-title{font:500 11px/1.2 Body;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* A name is never cut: it has the whole width, and a second line in a language that needs one. */
+.pick-title{font:500 11px/1.2 Body;color:var(--dim);margin-inline-end:-14px;overflow-wrap:anywhere}
 .pick-value{min-width:0}
 .pick-now{font:700 13px/1.2 Body;color:var(--text);display:block;overflow-wrap:anywhere}
 .panel-choices .pick>summary{padding-right:24px}
@@ -133,7 +134,7 @@
 .look-row{gap:0}
 .card-head{display:flex;align-items:center;gap:12px;min-width:0;margin-inline-end:120px}
 .card-head .settings-note{flex:1;min-width:0}
-.panel.more::after{content:'';position:sticky;bottom:-14px;display:block;height:44px;margin-top:-44px;background:linear-gradient(#0000,var(--card) 85%);pointer-events:none}
+.panel.more::after{content:'';position:sticky;bottom:-12px;display:block;height:44px;margin-top:-44px;background:linear-gradient(#0000,var(--card) 85%);pointer-events:none}
 .look-row .shelf-chips{position:absolute;right:14px;top:9px;z-index:2;gap:4px}
 .look-row .shelf-chip{display:none}
 .look-row .shelf-chip[data-shelf=mix-match],.look-row .shelf-chip[data-shelf=free]{display:inline-flex}
@@ -149,7 +150,7 @@
 .studio-body .settings-feel{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
 .settings-feel .card-head{grid-column:1/-1;margin-inline-end:0}
 .page-settings .inspector-field,.panel-choices .inspector-field{gap:3px;position:relative;align-items:stretch}
-:is(.page-settings,.panel-choices) .inspector-field:not(.compact){border:1px solid #ffffff1f;border-radius:11px;background:var(--field);padding:7px 11px;min-height:48px;justify-content:center}
+:is(.page-settings,.panel-choices) .inspector-field:not(.compact){border:1px solid #ffffff1f;border-radius:11px;background:var(--field);padding:6px 11px;min-height:46px;justify-content:center}
 :is(.page-settings,.panel-choices) .inspector-field:not(.compact) .option-label,:is(.page-settings,.panel-choices) .inspector-field:not(.compact)>span{font:500 11px/1.2 Body;color:var(--dim)}
 :is(.page-settings,.panel-choices) .inspector-field:not(.compact) select{border:0;background:none;padding:0;min-height:0;font:700 13px/1.25 Body;color:var(--text);width:100%}
 .page-settings .range-line{gap:6px}
@@ -162,7 +163,6 @@
 :is(.page-settings,.panel-choices) :is(.option-with-help,.option-label){position:static}
 :is(.page-settings,.panel-choices) .inspector-field .help{position:absolute;right:6px;top:5px;margin:0}
 .compact>.help{width:20px;height:20px;min-width:20px;border-radius:50%;padding:0;display:inline-flex;align-items:center;justify-content:center;font:700 12px Body;line-height:1;z-index:2}
-.compact .pick-title{padding-right:12px}
 :is(.page-settings,.panel-choices) .option-label>span,:is(.page-settings,.panel-choices) .inspector-field>span{white-space:nowrap}
 .settings-feel>.option-with-help,.settings-feel .compact,.panel-choices>.option-with-help{width:100%;min-width:0}
 /* Settings: plain rows with a switch. */
@@ -176,6 +176,11 @@
 /* The games this profile switches on for by itself: one more line under the choices. */
 .games-pick .game-follow{background:none;border:0;padding:4px 2px;gap:9px}
 .games-pick .pick-now{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+/* A controller built from parts has the most choices: all of them fit beside the picture. */
+.panel-home:has(.parts-field) .profile-pick .pick-value small{display:none}
+.panel-choices .parts-field[data-side=left]{grid-column:1}
+.panel-choices .parts-field[data-side=right]{grid-column:2}
+.panel-choices>.games-pick .pick-now{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal}
 /* While the first game is on offer, the panel holds only that and what games get. */
 .panel:has(.play-offer) :is(.panel-choices,.games-pick){display:none}
 /* Every box of the row is as wide as its cell. */
@@ -191,7 +196,7 @@
 .settings-feel .pick>summary{min-height:52px}
 
 /* The deck on one page: the keys to pick from take the height that is left, with a scroll of their own. */
-.page-deck{display:flex;flex-direction:column;overflow:hidden;--picture-h:clamp(290px,46vh,600px)}
+.page-deck{display:flex;flex-direction:column;overflow:hidden;--picture-h:clamp(290px,47vh,600px)}
 .page-deck>*{flex:none}
 .studio-body .page-deck>.page-editor.inspector{flex:1;min-height:0;display:flex;padding:12px 14px;border:1px solid var(--card-line);border-radius:18px;background:var(--card);overflow:hidden}
 .page-deck>.page-editor>*{flex:1;min-width:0;min-height:0}
@@ -203,6 +208,9 @@
 .page-deck .deck-shelf .shelf-head h3{font:700 14px/1.2 Body;white-space:nowrap}
 .page-deck .deck-shelf .shelf-head p{margin:0;font:12px/1.3 Body;color:var(--dim);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .page-deck .deck-shelf.full .shelf-head p{color:var(--text)}
+/* The hint is there as a whole sentence or not at all. */
+.page-deck .deck-shelf:not(.full) .shelf-head{flex-wrap:wrap;gap:14px 12px;height:19px;overflow:hidden}
+.page-deck .deck-shelf:not(.full) .shelf-head p{flex:none;overflow:visible}
 .page-deck .deck-editor input.shelf-search:not([type=checkbox]){flex:0 0 250px;min-width:0}
 .page-deck .deck-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:4px;padding:1px}
 .page-deck .deck-chip{height:28px;border-radius:9px;border-color:transparent;background:none;box-shadow:none;font:600 12px/1 Body;flex:none}

@@ -128,7 +128,7 @@ export function createDeckStudio({host, inspector, pageHost = null, keyHost = nu
   const wrap = el('div', {className: 'deck-studio'}), pages = el('div', {className: 'deck-pages', role: 'group'}), art = el('div', {className: 'deck-art'});
   pages.setAttribute('aria-label', tr('Pages'));
   const canvas = el('canvas', {width: 1000, height: 470}), targets = el('div', {className: 'deck-targets'}), ctx = canvas.getContext('2d');
-  art.append(canvas, targets); wrap.append(pages, art); host.append(wrap);
+  art.append(canvas, targets); wrap.append(pages, el('div', {className: 'deck-stage'}, art)); host.append(wrap);
   // The glow behind the deck, as on the phone: its own layer under the picture, painted only when
   // the picture's size changes. It reaches past the picture's box so it fades out on the studio.
   const glow = el('canvas', {className: 'deck-glow'}); glow.setAttribute('aria-hidden', 'true'); art.style.isolation = 'isolate'; art.append(glow); // after the picture's canvas: it stays under it by z-index
@@ -258,7 +258,7 @@ export function createDeckStudio({host, inspector, pageHost = null, keyHost = nu
       if (!pro) return needPro(tr('Pages you add come with Pro: a page for any app or game that shows by itself, or a page you flip to.'));
       state.panel = {kind: 'new-page'}; state.key = null; renderEditor(); reveal();
     });
-    pages.append(add, helpButton('deck-pages'));
+    pages.append(el('span', {className: 'option-with-help deck-add'}, add, helpButton('deck-pages')));
   }
   function showPage(i) {
     const target = d.pages[i];
