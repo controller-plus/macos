@@ -267,3 +267,5 @@
 .panel-control .icon-cap{width:36px;height:36px}
 .panel-control .icon-cap canvas{width:32px;height:32px}
 .panel-control .keycard-looks .pick-pop{width:294px;padding:9px}
+/* The steps that allow access: a display with its keys beside it, on a body of their own. */
+.page>.stage-notices .permission-card{padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--panel);box-shadow:none}

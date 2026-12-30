@@ -315,6 +315,25 @@ test('saved keys remain valid on a helper that lacks them, and resume when suppo
  assert.equal(p.seat().profile.presetId,saved);
 });
 
+test('Allow access for a phone that is a gamepad asks macOS, waits for its yes, and the other modes open',{timeout:20000},async t=>{
+ const c=await setup(t),p=await c.phone(),asks=()=>c.events.filter(e=>e.type==='system-permission');await ownerLet(c,p);
+ await c.api({action:'studio-select',playerId:p.id,mode:'gamepad',id:'gamepad'});
+ // Nothing uses keys. What macOS allows is told apart from that, so an allowed Mac keeps every mode open.
+ c.app.helperMessage({type:'system-permission',enabled:false,granted:true});assert.equal(c.app.getBackend().systemEnabled,false);assert.equal(c.app.getBackend().systemAvailable,true);
+ c.app.helperMessage({type:'system-permission',enabled:false,granted:false});assert.equal(c.app.getBackend().systemAvailable,false);
+ // The first press has macOS put Controller+ in its list, then opens that list.
+ let mark=c.events.length;assert.equal((await c.api({action:'accessibility-open'})).status,200);
+ assert.deepEqual(c.events.slice(mark).filter(e=>/^(system-permission|accessibility-open)$/.test(e.type)).map(e=>[e.type,e.enabled,e.prompt]),[['system-permission',true,undefined],['accessibility-open',undefined,undefined],['system-permission',true,false]]);
+ c.app.helperMessage({type:'system-permission',enabled:false,granted:false,permissionRequired:true});
+ // It keeps looking, without asking again.
+ mark=asks().length;await until(()=>asks().length>mark,'a second look');await pause(20);assert.deepEqual([asks().at(-1).enabled,asks().at(-1).prompt],[true,false]);
+ c.app.helperMessage({type:'system-permission',enabled:true,granted:true});assert.equal(c.app.getBackend().systemAvailable,true);
+ // Allowed: with the phone still a gamepad nothing is asked any more, and Trackpad opens at once.
+ mark=c.events.length;await pause(1200);assert(!c.events.slice(mark).some(e=>e.type==='system-permission'&&e.enabled));
+ c.app.helperMessage({type:'system-permission',enabled:false,granted:true});
+ assert.equal((await c.api({action:'studio-select',playerId:p.id,mode:'trackpad',id:'pointer'})).status,200);assert.equal(asks().at(-1).enabled,true);
+});
+
 test('Fix it reports working/done/failed and rejects duplicate requests while running',async t=>{
  const c=await setup(t);
  assert.equal((await c.api({action:'accessibility-fix'})).status,200);assert.equal(c.app.getBackend().accessibilityFix.state,'working');

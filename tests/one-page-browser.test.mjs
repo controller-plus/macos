@@ -130,6 +130,29 @@ test('the page fits the window it opens in, before access is allowed and for a p
   });
 });
 
+test('a gamepad phone reaches every mode: Allow access shows the steps, an allowed Mac locks nothing, and a phone that leaves moves nothing', {timeout:120000}, async t => {
+  const browser = await studioBrowser(t), c = await studioPage(t, browser, 1320, 852), page = c.page;
+  const access = (granted, enabled = false) => { c.app.helperMessage({type:'capabilities', os:'macOS', gamepadEntitled:true, gamepadAvailable:true, gamepadBackend:'CoreHID', systemAvailable:granted, systemEnabled:enabled, supportedKeys:ALLOWED_KEYS}); c.app.helperMessage({type:'system-permission', enabled, granted}); };
+  access(false); const p = await c.phone({name:'Alex’s iPhone', features:['surface-quick', 'surface-keyboard-live']}), rows = phoneRows();
+  p.frame({type:'settings', settings:rows}); p.frame({type:'status', pro:true, settingsKeys:rows.map(r => r.id)});
+  await page.waitForFunction(() => document.querySelectorAll('.mode-fix').length === 3); assert.equal(await page.$('.permission-card'), null);
+  const shot = async name => { if (out) { await fs.mkdir(out, {recursive:true}); await pause(250); await page.screenshot({path:path.join(out, name + '.png')}); } };
+  const height = () => page.$eval('.page', g => g.scrollHeight - g.clientHeight);
+  // Allow access: the two steps, with a way back to the page as it was.
+  await page.click('.mode-fix'); await page.waitForSelector('.permission-card'); await shot('access-steps');
+  assert.equal(await page.$eval('.permission-card ol', e => e.children.length), 2); assert(!/undefined/.test(await page.$eval('.permission-card', e => e.innerText)));
+  await page.evaluate(() => [...document.querySelectorAll('.permission-actions button')].at(-1).click()); await page.waitForFunction(() => !document.querySelector('.permission-card')); assert(await height() <= 0);
+  await page.click('.mode-fix'); await page.waitForSelector('.permission-card');
+  // macOS says yes: the steps go, every mode opens, and it stays so while the phone is a gamepad.
+  access(true); await page.waitForFunction(() => !document.querySelector('.permission-card') && !document.querySelector('.mode-fix')); assert(await height() <= 0);
+  await page.click('.mode-tile[data-mode=trackpad]'); await page.waitForFunction(() => document.querySelector('#stage-phone').dataset.mode === 'trackpad');
+  access(true, true); await page.click('.mode-tile[data-mode=gamepad]'); await page.waitForFunction(() => document.querySelector('#stage-phone').dataset.mode === 'gamepad');
+  access(true); await pause(200); assert.equal(await page.$('.mode-fix'), null);
+  // The phone leaves: the line over the picture says so, and the page keeps its size.
+  p.ws.terminate(); await page.waitForFunction(() => /Reconnect this phone/.test(document.querySelector('.hero-hint')?.textContent || '')); await pause(200); await shot('phone-left');
+  assert(await height() <= 0, 'nothing has to be scrolled to after a phone has left'); assert.equal(await page.$eval('.stage-notices', e => e.childElementCount), 0);
+});
+
 test('the control editor by pointer: gamepad button, key with modifiers, mouse, nothing, a stick, and Escape', {timeout:240000}, async t => {
   const browser = await studioBrowser(t), record = recorder(), s = await open(t, browser, [1280, 900], {record}), {page, p, sends} = s, wire = record.wire;
   const choose = async (control, kind) => { await s.tap('.control-hit[data-control=' + control + ']'); await page.waitForFunction(c => document.querySelector('.inspector-content').dataset.selected === c.slice(1), {}, control); if (kind) await s.tap('.kind-tile[data-kind=' + kind + ']'); };

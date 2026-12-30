@@ -1046,8 +1046,12 @@ export function createCompanion({
       window: owner?.remote ? 1200 : 1000 };
   }
   let permissionRequested;
+  // Allow access was pressed for a phone that is still a gamepad: macOS is asked, then checked
+  // until it says yes, so the phone's other modes open.
+  let accessWanted = false;
+  const wantsAccess = () => accessWanted && [...seats.values()].some(p => p.approved && p.ws);
   function permission(newCause = false) {
-    const enabled = [...seats.values()].some(
+    const enabled = wantsAccess() || [...seats.values()].some(
       (p) => p.approved && (p.systemAllowed || p.presetMouseAllowed || usesSystem(outputPreset(p)) || localController(p)) && p.ws,
     );
     if (!newCause && permissionRequested === enabled) return;
@@ -2164,7 +2168,10 @@ export function createCompanion({
     }
     if (frame.type === "system-permission") {
       backend.systemEnabled = frame.enabled;
-      backend.systemAvailable = frame.enabled;
+      // What macOS allows, apart from what is in use: a phone that is a gamepad turns unused key
+      // output off, which must not lock its other modes.
+      backend.systemAvailable = frame.granted ?? frame.enabled;
+      if (frame.enabled) accessWanted = false;
       if (frame.permissionRequired) backend.accessibilityAsked = true;
       if (!frame.enabled)
         for (const p of seats.values()) {
@@ -2568,6 +2575,9 @@ export function createCompanion({
               if (backend.accessibilityFix?.state === "working") return json(res, 409, { error: "fix_in_progress", message: "Fix it is already running." });
               backend.accessibilityFix = { state: "working", message: "Clearing this app's old permission…" };
             }
+            accessWanted = !backend.systemEnabled;
+            // macOS lists Controller+ only after it was asked once.
+            if (body.action === "accessibility-open" && !backend.accessibilityAsked) permission(true);
             backend.accessibilityAsked = true;
             const accepted = native({ type: body.action });
             if (!accepted && body.action === "accessibility-fix") finishAccessibilityFix("failed", "The input helper is unavailable. Follow the steps below to allow access.");
@@ -3283,7 +3293,7 @@ export function createCompanion({
   }, 125);
   rumbleTimer.unref();
   const permissionTimer = setInterval(() => {
-    if (backend.os === "macOS" && !backend.systemEnabled && [...seats.values()].some(p => p.approved && p.ws && (usesSystem(outputPreset(p)) || deckGranted(p)))) {
+    if (backend.os === "macOS" && !backend.systemEnabled && (wantsAccess() || [...seats.values()].some(p => p.approved && p.ws && (usesSystem(outputPreset(p)) || localController(p))))) {
       native({ type: "system-permission", enabled: true, prompt: false });
       probeAccessibility();
     }

@@ -6,7 +6,7 @@ export function permissionGuide(p,backendState,{el,action,request,fix=null,help=
     const open = el("button", { type: "button", className: "btn small", textContent: tr("Open Accessibility settings") });
     open.addEventListener("click", () => action({ action: "accessibility-open" }));
     const screen = el("div", { className: "lcd", role: "status" }, el("b", { textContent: tr("Allow this Mac to use your phone") }),
-      el("p", { textContent: problem.text }),
+      problem.text ? el("p", { textContent: problem.text }) : "",
       el("ol", {}, el("li", { textContent: tr("Open Accessibility settings.") }), el("li", { textContent: tr("Switch Controller+ on. Use your Mac password if asked.") })),
       el("small", { textContent: tr("Checks every second. Your phone works as soon as access is allowed.") }));
     const actions = el("div", { className: "permission-actions" }, open);

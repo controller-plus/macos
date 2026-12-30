@@ -664,7 +664,7 @@ actor Backend {
             let wasEnabled = systemEnabled; systemEnabled = enabled
             if wasEnabled && !enabled { resetSystem("permission") }
             systemLast = enabled ? ContinuousClock().now:nil
-            reply(["type":"system-permission","enabled":systemEnabled,"permissionRequired":systemWanted && !accessGranted()])
+            reply(["type":"system-permission","enabled":systemEnabled,"granted":accessGranted(),"permissionRequired":systemWanted && !accessGranted()])
         case "system-heartbeat": if systemEnabled { systemLast = ContinuousClock().now }
         case "system":
             defer { if let id = r.typingId { reply(["type":"typing-ack","typingId":id]) } }

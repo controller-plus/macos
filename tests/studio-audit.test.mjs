@@ -26,6 +26,12 @@ test('restored status table: every input problem agrees with the rail and has it
   if(code==='system-approval'){p.event('desktop-mode',{enabled:true});await until(()=>p.seat().systemRequested);}
   const expected=code.startsWith('helper-')?'helper':code;
   let problem;await until(async()=>{const s=await(await fetch(c.base+'/api/status',{headers:{Authorization:'Bearer '+c.app.ownerToken}})).json();problem=s.room.players.find(q=>q.id===p.id).inputProblem;return problem?.code===expected;});
+  // A phone that has left says so once: in the rail and over its picture, not in a line of its own.
+  if(code==='disconnected'){
+   await c.page.waitForFunction(()=>document.querySelector('#backend-name').textContent==='Reconnect this phone, then try again.');
+   assert.equal(await c.page.$eval('#backend-status',e=>e.textContent),'');assert.equal(await c.page.$eval('.hero-hint',e=>e.textContent),'Reconnect this phone, then try again.');
+   assert.equal(await c.page.$eval('.stage-notices',e=>e.childElementCount),0);assert.equal(await c.page.$eval('#lamp',e=>e.classList.contains('ready')),false);return;
+  }
   await c.page.waitForFunction(text=>document.querySelector('#backend-name').textContent===text,{},problem.text);
   assert.equal(await c.page.$eval('#lamp',e=>e.classList.contains('ready')),false);
   assert.equal(await c.page.$eval('#backend-status',e=>e.textContent),problem.hint);

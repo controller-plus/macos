@@ -130,7 +130,7 @@ function status(){$('storage-warning').textContent=(studio.warnings||[]).join(' 
  // The phone's hint for a gamepad this computer cannot make points at the computer ("Choose keys there"); here it says where.
  $('backend-code').hidden=!code;$('backend-code').textContent=code?.code||'';$('backend-code').className='code-chip '+(code?.level||'');$('status-details').hidden=!problem&&!stopped;
  const check=!problem&&document.body.classList.contains('first-open')?computerCheck(backend):null,needs=check&&['access','driver'].includes(check.code);
- const text=problem?.text || (stopped?tr('Computer input stopped. Reopen Controller+.'):starting?tr('Starting computer input…'):needs?(check.code==='access'?tr('Needs Accessibility access'):tr('Needs the gamepad driver')):tr('Ready'));$('backend-name').textContent=text;$('backend-status').textContent=problem?.code==='gamepad'?tr('Use Arrows and Space, or choose keys for its buttons on its page.'):problem?.hint || '';$('lamp').classList.toggle('ready',!problem&&!stopped&&!starting&&!needs);$('backend-help').dataset.help=OPTION_HELP.status;
+ const gone=problem?.code==='disconnected',text=gone?tr('Reconnect this phone, then try again.'):problem?.text || (stopped?tr('Computer input stopped. Reopen Controller+.'):starting?tr('Starting computer input…'):needs?(check.code==='access'?tr('Needs Accessibility access'):tr('Needs the gamepad driver')):tr('Ready'));$('backend-name').textContent=text;$('backend-status').textContent=problem?.code==='gamepad'?tr('Use Arrows and Space, or choose keys for its buttons on its page.'):gone?'':problem?.hint || '';$('lamp').classList.toggle('ready',!problem&&!stopped&&!starting&&!needs);$('backend-help').dataset.help=OPTION_HELP.status;
  $('install-driver').hidden=backend.os!=='Windows'||backend.vigemBus!=='missing';$('install-driver').disabled=['installing','restart-required'].includes(backend.driverInstall);
  renderFront();
 }
@@ -145,6 +145,8 @@ function renderFront(){const first=document.body.classList.contains('first-open'
  host.replaceChildren(...(check?[el('i',{ariaHidden:'true'}),el('p',{textContent:check.text}),fix,check.help?helpButton(check.help):null]:[]).filter(Boolean));
 }
 const showQR=()=>largeCode.open();
+// The gamepad phone whose Allow access was pressed: the steps stay in view until macOS says yes.
+let accessFor='';
 function availability(p,mode){
  // Show QR opens the join code large: the rail's code is small while a phone's page is open.
  if(p.remembered)return ['trackpad','keyboard','deck'].includes(mode)&&modeOf(p)!==mode?{text:tr('Needs this phone here'),help:'mode-reconnect',label:tr('Show QR'),action:showQR}:null;
@@ -153,7 +155,7 @@ function availability(p,mode){
  if(!p.inApp)return{text:tr('Needs the app'),help:'mode-app',label:tr('Show QR'),action:showQR};
  if(!p.secure||p.remote)return{text:tr('Needs the same Wi-Fi'),help:'mode-wifi',label:tr('Show QR'),action:showQR};
  if(p.drawsScreens===false)return{text:tr('Update the phone app'),help:'mode-update',label:tr('Show QR'),action:showQR};
- if(!backend.systemEnabled)return{text:backend.os==='macOS'?tr('Needs macOS access'):tr('Needs input access'),help:'mode-access',label:backend.os==='macOS'?tr('Allow access'):tr('Use Controller'),action:backend.os==='macOS'?()=>action({action:'accessibility-open'}):null};
+ if(!backend.systemEnabled&&!backend.systemAvailable)return{text:backend.os==='macOS'?tr('Needs macOS access'):tr('Needs input access'),help:'mode-access',label:backend.os==='macOS'?tr('Allow access'):tr('Use Controller'),action:backend.os==='macOS'?()=>{accessFor=p.id;stageKey='';return action({action:'accessibility-open'});}:null};
  return null;
 }
 // What games get from a Controller, at the top of its page: a gamepad or keys and the mouse. Each key
@@ -287,8 +289,9 @@ function renderStage(){
  header.append(remove);
  // 2. Phone controls.
  const what=el('section',{className:'page-section page-what'},el('h2',{className:'page-label',textContent:tr('Phone controls')}),modeBar(p));
- // 3. The live picture, with a tag on every control.
- const hero=el('section',{className:'hero'}),strip=el('div',{className:'hero-strip'},el('span',{className:'lcdbar',textContent:lcdText()}),el('span',{className:'hero-hint',textContent:mode==='deck'?tr('Click a key to change it. Drag keys to move them.'):mode==='gamepad'?tr('Press buttons on your phone to test them. Click one here to change what it does.'):tr('Use your phone to try the controls.')}));
+ // 3. The live picture, with a tag on every control. A phone that has left says so in the same line.
+ const gone=p.inputProblem?.code==='disconnected',steps=accessFor===p.id&&mode==='gamepad'&&!backend.systemEnabled&&!backend.systemAvailable;
+ const hero=el('section',{className:'hero'}),strip=el('div',{className:'hero-strip'},el('span',{className:'lcdbar',textContent:lcdText()}),el('span',{className:'hero-hint',textContent:gone?tr('Reconnect this phone, then try again.'):mode==='deck'?tr('Click a key to change it. Drag keys to move them.'):mode==='gamepad'?tr('Press buttons on your phone to test them. Click one here to change what it does.'):tr('Use your phone to try the controls.')}));
  const art=el('div',{className:'hero-controller'});hero.append(strip,art);
  // The picture stays in view while the rest of the page scrolls under it.
  const picture=el('div',{className:'page-picture'},hero);
@@ -311,7 +314,8 @@ function renderStage(){
  const gameTools=mode==='gamepad'?{card:()=>gameCard({p,profile,games,request,link:linkGame,unlink:unlinkGame,openPro:p.canOpenPro?()=>action({action:'open-pro',playerId:p.id}):null,profileName:padName,redraw}),icons:q=>{const own=games.links.filter(l=>l.profile===q.id);if(!own.length)return null;const row=el('span',{className:'cartridge-games'});row.setAttribute('aria-label',tr('Used for ')+own.map(l=>l.name).join(', '));for(const l of own.slice(0,4))row.append(gameIcon(request,l,16));if(own.length>4)row.append(el('small',{textContent:'+'+(own.length-4)}));return row;}}:null;
  const side=profileSide({p,mode,profile,profiles:profilesFor(mode).filter(q=>mode!=='gamepad'||!profile||q.id===profile.id||usesPad(q)===usesPad(profile)),phones:allPhones().map(q=>({...q,profileId:profileOf(q)?.id})),action,identity:identity(p),modeName:modeName(mode),tag,os:backend.os,padOff:off,currentProfile:current,offer:text=>offer(p,text),selectProfile:id=>selectProfile(p,mode,id),games:gameTools});
  if(p.approved===false)notices.append(el('div',{className:'row-note waiting'},el('b',{textContent:tr('{0} wants to join',p.name)}),button(tr('Review phone'),()=>joinPrompt.open(p.id))));
- if(p.remembered)notices.append(el('span',{textContent:tr('These choices will be here when {0} returns.',p.name)}));else notices.append(...permissionGuide(p,backend,{el,action:body=>action(body).catch(()=>{}),request,fix:off?.fix,help:off?helpButton(off.help):null}));
+ if(p.remembered)notices.append(el('span',{textContent:tr('These choices will be here when {0} returns.',p.name)}));else if(!gone)notices.append(...permissionGuide(steps?{...p,inputProblem:{code:'accessibility'}}:p,backend,{el,action:body=>action(body).catch(()=>{}),request,fix:off?.fix,help:off?helpButton(off.help):null}));
+ if(steps)notices.querySelector('.permission-actions')?.append(button(tr('Later'),()=>{accessFor='';stageKey='';renderStage();},'btn light small'));
  if(mode==='gamepad'&&!p.remembered){const now=gameNow({p,games,request,profileName:padName,useOwn:()=>selectProfile(p,'gamepad',p.ownProfileId)});if(now)notices.append(now);}
  const chooser=mode==='gamepad'&&p.pro===true&&chooserOpen(p.id)?gameChooser({p,profile,games,request,link:linkGame,unlink:unlinkGame,profileName:padName,redraw}):null;
  // A deck's keys come first under its picture; its finish follows.

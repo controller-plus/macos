@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.22.1 (2026-12-30)
+
+- **Allow access** works for a phone that is a gamepad. macOS lists Controller+, the page shows the two steps, and Trackpad, Keyboard and Button deck open as soon as you switch it on. Until now they could stay locked on a Mac that already allowed it.
+- When a phone leaves, the page keeps its size and says so above the picture.
+
 ## 1.22.0 (2026-12-30)
 
 - **One page per phone.** The picture, what the buttons do, the look, the sound and the feel are on one page. Every choice is a line that says what is chosen. Click it and its pictures open there.
