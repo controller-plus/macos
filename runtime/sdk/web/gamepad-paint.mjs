@@ -205,7 +205,7 @@ export function paintShellDetails(ctx, l, t) {
   text(ctx,"+",brandLeft + brandWidth + gap + plusWidth / 2,l.brand[1]-l.brandSize*.05,l.brandSize*1.05,t.accent,{deboss:true});
   // SELECT is painted with the controls: it can become DISCONNECT without moving the key.
   if (l.start) printName(ctx,"START",...labelCenter(l,l.start,keyNameGap(l)),centreNameSize(l),t.print,{angle:PILL_ANGLE});
-  printName(ctx,l.kind==="console"?"BACK":"MENU",l.menu[0],l.menu[1]+l.menuRadius+menuNameGap(l),centreNameSize(l),t.print);
+  printName(ctx,l.kind==="console"&&!l.gameMenu?"BACK":"MENU",l.menu[0],l.menu[1]+l.menuRadius+menuNameGap(l),centreNameSize(l),t.print);
 }
 
 /** `backing` is the colour of the screen behind the pad when a glow lies under the flaps (the
@@ -325,7 +325,7 @@ export function paintControls(ctx,l,t,input,labels,menuDown=false,{hostMissing=f
     else printName(ctx,"SELECT",...labelCenter(l,l.select,keyNameGap(l)),centreNameSize(l),t.print,{angle:PILL_ANGLE});
   }
   const r=l.menuRadius,c=l.menu;ctx.save();ctx.translate(0,menuDown?2:0);rubber(ctx,circle(...c,r),t,c[1]-r,r*2,menuDown,true);
-  if(l.kind==="console"){
+  if(l.kind==="console"&&!l.gameMenu){
     // In the menu the key is BACK (Kaan, 18 Dec 2026): a hooked arrow, as on a TV remote and in the apps.
     const arrow=backArrow(c,r*.5);
     ctx.strokeStyle=ctx.fillStyle=shade(t.print,.25);ctx.lineWidth=r*.17;ctx.lineCap="round";ctx.lineJoin="round";ctx.stroke(arrow.shaft);ctx.fill(arrow.head);

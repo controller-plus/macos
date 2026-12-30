@@ -62,9 +62,10 @@ export function paintHintLine(ctx, t, groups, cx, cy, base, width) {
 }
 const menuHeading=(title,cursor,count)=>`${title.toUpperCase()} ${cursor+1}/${count}`;
 export const menuStep = (cursor, delta, count) => count ? ((cursor + delta) % count + count) % count : 0;
-export function consoleRows(l, rows, cursor) {
+/** `fill`: a short list gets taller rows, so it fills the glass (a game's own menu). */
+export function consoleRows(l, rows, cursor, fill = false) {
   const [x,y,w,h]=l.lcd,g={x:x+12,y:y+12,w:w-24,h:h-24};
-  const line=Math.min(44/(l.screen.scale||1),g.h/8.2),bottom=g.y+g.h-line*2.1;
+  const line=fill?Math.min(Math.max(62/(l.screen.scale||1),g.h/9),g.h/Math.max(5.4,Math.min(8.2,rows.length+3.15))):Math.min(44/(l.screen.scale||1),g.h/8.2),bottom=g.y+g.h-line*2.1;
   function place(start) {
     let y=g.y+line,section="";const items=[];
     for(let index=start;index<rows.length;index++) {
@@ -85,11 +86,11 @@ export function consoleRows(l, rows, cursor) {
 // still show four choices with two section headings among them.
 // The bar on top names the page and the row. The menu's first page also has the version at the end of its
 // bar, so it is seen without opening a row; every other page centres its title.
-export function paintConsoleScreen(ctx,l,t,{rows=[],cursor=0,title="Menu",version=""}={}) {
-  const {g,line,scroll,items,visible}=consoleRows(l,rows,cursor),pad=Math.max(6,g.w*.025),size=Math.min(line*.52,(g.w-pad*2)/17);
+export function paintConsoleScreen(ctx,l,t,{rows=[],cursor=0,title="Menu",version="",foot=MENU_HINT,fill:tall=false}={}) {
+  const {g,line,scroll,items,visible}=consoleRows(l,rows,cursor,tall),pad=Math.max(6,g.w*.025),size=Math.min(line*.52,(g.w-pad*2)/17);
   ctx.save();ctx.clip(roundRect(g.x,g.y,g.w,g.h,0));fill(ctx,roundRect(g.x,g.y,g.w,g.h,0),t.lcd);
   ctx.fillStyle=t.ink;ctx.fillRect(g.x,g.y,g.w,line);
-  const heading=menuHeading(title,cursor,rows.length),middle=g.y+line/2;
+  const heading=tall&&visible===rows.length?title.toUpperCase():menuHeading(title,cursor,rows.length),middle=g.y+line/2;
   if(version){
     ctx.font=`400 ${size*.82}px Pixel,monospace`;
     const room=g.w-pad*2,vw=Math.min(ctx.measureText(version).width+2,room*.4);
@@ -101,7 +102,7 @@ export function paintConsoleScreen(ctx,l,t,{rows=[],cursor=0,title="Menu",versio
     if(item.heading){label(ctx,item.heading,g.x+pad,y+h/2,size*.72,t.ink,{pixel:true,align:"left"});ctx.fillStyle=t.ink+"44";ctx.fillRect(g.x+pad+size*item.heading.length*.7,y+h/2,g.w-pad*2-size*item.heading.length*.7,1);continue;}
     const {row,index}=item,selected=index===cursor,ink=selected?t.lcd:t.ink;
     if(selected){ctx.fillStyle=t.ink;ctx.fillRect(g.x+2,y+1,g.w-12,h-2);}
-    const value=row.change?(selected?`‹ ${row.value} ›`:row.value):row.value||"OPEN";
+    const value=row.change?(selected?`‹ ${row.value} ›`:row.value):row.value===""?"":row.value||"OPEN";
     const left=g.x+pad,right=g.x+g.w-pad-10,room=right-left,gap=8;
     ctx.font=`400 ${size*.92}px Pixel,monospace`;
     const vw=Math.min(ctx.measureText(String(value).toUpperCase()).width+2,(room-gap)*.44);
@@ -109,18 +110,18 @@ export function paintConsoleScreen(ctx,l,t,{rows=[],cursor=0,title="Menu",versio
     label(ctx,String(value).toUpperCase(),right,y+h/2,size*.92,ink,{pixel:true,align:"right",maxWidth:vw,weight:400});
   }
   const trackY=g.y+line,trackH=g.h-line*3.1;
-  ctx.fillStyle=t.ink+"33";ctx.fillRect(g.x+g.w-5,trackY,3,trackH);
-  ctx.fillStyle=t.ink;ctx.fillRect(g.x+g.w-5,trackY+trackH*scroll/Math.max(1,rows.length),3,Math.max(4,trackH*visible/Math.max(1,rows.length)));
+  if(visible<rows.length||!tall){ctx.fillStyle=t.ink+"33";ctx.fillRect(g.x+g.w-5,trackY,3,trackH);}
+  ctx.fillStyle=t.ink;if(visible<rows.length||!tall)ctx.fillRect(g.x+g.w-5,trackY+trackH*scroll/Math.max(1,rows.length),3,Math.max(4,trackH*visible/Math.max(1,rows.length)));
   const footY=g.y+g.h-line*2.1;
   ctx.fillStyle=t.ink+"55";ctx.fillRect(g.x+pad,footY,g.w-pad*2,1);
   // A long help text gets smaller letters until all of it fits above the key hints; it is never cut off.
-  const help=(rows[cursor]?.help||menuHelp).toUpperCase(),area=line*1.12;let helpSize=size*.85,lines=[];
+  const help=(rows[cursor]?.help||(tall?"":menuHelp)).toUpperCase(),area=line*1.12;let helpSize=size*.85,lines=[];
   const wrap=()=>{lines=[];let current="";ctx.font=`400 ${helpSize}px Pixel,monospace`;
     for(const word of help.split(/\s+/)){if(current&&ctx.measureText(current+" "+word).width>g.w-pad*2){lines.push(current);current=word;}else current+=(current?" ":"")+word;}if(current)lines.push(current);};
   wrap();while(lines.length*helpSize*1.25>area&&helpSize>4){helpSize-=.5;wrap();}
   const step=Math.min(line*.46,area/lines.length);
   lines.forEach((v,i)=>text(ctx,v,g.x+g.w/2,footY+line*.71+(i-(lines.length-1)/2)*step,helpSize,t.ink,{pixel:true,weight:400,maxWidth:g.w-pad*2}));
-  paintHintLine(ctx,t,MENU_HINT,g.x+g.w/2,g.y+g.h-line*.42,size*.82,g.w-pad*2);
+  paintHintLine(ctx,t,foot,g.x+g.w/2,g.y+g.h-line*.42,size*.82,g.w-pad*2);
   ctx.restore();
 }
 
@@ -213,4 +214,36 @@ export function createConsoleMenu({element,rows,page=()=>({title:"Menu",version:
   element.addEventListener("keydown",e=>{if(e.target.matches(".pad-control"))return;const action={ArrowUp:"up",ArrowDown:"down",ArrowLeft:"left",ArrowRight:"right",Enter:"activate",Escape:"close"}[e.key];if(action){e.preventDefault();navigate(action);}},{signal:events.signal});
   element.tabIndex=0;refresh();element.focus({preventScroll:true});
   return {refresh,show(row){cursor=row;refresh();},get layout(){return pad.layout;},setTurn(value){turn=value;pad.setTurn(value);},destroy(){dead=true;events.abort();pad.destroy();spoken.remove();}};
+}
+
+/** The foot of a game's own menu: its rows are chosen, there is nothing to change sideways. */
+export const GAME_MENU_HINT = Object.freeze(MENU_HINT.filter(group => group.words !== "◀▶ CHANGE"));
+/** A game's own menu (a view's `menu`) on the same console as the phone's MENU, so the arrows, the check
+ *  key and the back key are where the player knows them. The game owns the list and the chosen row: the
+ *  keys go to it as ordinary buttons (check 0, back 1, arrows 12 to 15, START 9), and a tap on a row
+ *  names that row. */
+export function createGameMenu({element,menu,onChange,onRow,onMenu=()=>{},onPress=()=>{},onDraw=()=>{},insets,theme=()=>null,animation=()=>false}) {
+  let shown=menu,turn=0,touch=null;const events=new AbortController(),spoken=document.createElement("div");spoken.className="menu-spoken";
+  const rows=()=>shown.rows.map(row=>({title:row.label,value:row.value||"",help:row.help||""}));
+  const pad=createGamepad({element,console:"game",skin:"classic",theme:theme(),animation:animation(),labels:()=>MENU_LABELS,insets,paintScreen:paintConsoleScreen,onMenu,onPress,onDraw,
+    onChange:({buttons},timing)=>{const out=Array(16).fill(0);for(const i of [9,12,13,14,15])out[i]=buttons[i];out[0]=buttons[1];out[1]=buttons[0];onChange(out,timing);}});
+  function refresh() {
+    const all=rows();pad.setStatus({rows:all,cursor:shown.at,title:shown.title,foot:GAME_MENU_HINT,fill:true});
+    const heading=document.createElement("h2"),reading=spoken.contains(document.activeElement);heading.textContent=shown.title;spoken.replaceChildren(heading);
+    all.forEach((row,index)=>{const b=document.createElement("button");b.type="button";b.textContent=[index+1+". "+row.title,row.value].filter(Boolean).join(", ");b.setAttribute("aria-pressed",String(index===shown.at));b.onclick=()=>choose(index);spoken.append(b);if(reading&&index===shown.at)b.focus();});
+  }
+  function choose(index){shown={...shown,at:index};refresh();onPress("small");onRow(index);}
+  element.append(spoken);
+  const rowAt=e=>{
+    const b=element.getBoundingClientRect(),l=pad.layout;let x=e.clientX-b.left,y=e.clientY-b.top;if(turn===90)[x,y]=[y,b.width-x];else if(turn===-90)[x,y]=[b.height-y,x];x/=l.screen.scale;y/=l.screen.scale;
+    const {g,items}=consoleRows(l,rows(),shown.at,true),item=x>=g.x&&x<=g.x+g.w?items.find(i=>i.row&&y>=i.y&&y<i.y+i.h):null;return item?item.index:-1;
+  };
+  element.addEventListener("pointerdown",e=>{if(e.target.closest(".pad-control,.menu-spoken"))return;touch=rowAt(e);if(touch>=0)e.preventDefault();},{signal:events.signal});
+  element.addEventListener("pointerup",e=>{const index=touch;touch=null;if(index!==null&&index>=0&&rowAt(e)===index)choose(index);},{signal:events.signal});
+  element.addEventListener("pointercancel",()=>{touch=null;},{signal:events.signal});
+  refresh();
+  return {set(next){if(JSON.stringify(next)===JSON.stringify(shown))return;shown=next;refresh();},setTheme(value,effects){pad.setTheme(value,effects);},setPaused(value){pad.setPaused(value);},
+    // The ids name what each key sends, not where it stands.
+    targets:()=>pad.targets().map(t=>({...t,id:{"face.east":"face.south","face.south":"face.east"}[t.id]||t.id})),
+    get layout(){return pad.layout;},setTurn(value){turn=value;pad.setTurn(value);},destroy(){events.abort();pad.destroy();spoken.remove();}};
 }

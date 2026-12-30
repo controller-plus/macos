@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.22.3 (2026-12-30)
+
+- **Larger buttons.** On a phone that plays in the browser, the four buttons of the wheel and the three of the flight stick are a third larger. The picture in the app shows them the same way.
+- The name of the chosen mode keeps its distance from the edge while the app waits for something.
+
 ## 1.22.2 (2026-12-30)
 
 - The deck's picture is always whole, however many pages you add. The page keys go on a second line when they need one.

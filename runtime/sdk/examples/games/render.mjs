@@ -365,6 +365,8 @@ export function renderGame(ctx, state, options = {}) {
   const fx = options.fx || null;
   const f = {
     ctx,
+    // The game without its boards and words, for a picture behind a title.
+    bare: !!options.gameplayOnly,
     s: state,
     px,
     fx,
@@ -646,120 +648,248 @@ const LOBBY = {
 };
 
 function drawLobby(f, info) {
-  const { ctx, time } = f;
-  const theme = LOBBY[info?.gameId] || { accent: "#efb867", backdrop: null };
+  const { ctx } = f;
+  const theme = LOBBY[info?.gameId] || LOBBY_PLAIN;
   ctx.fillStyle = "#0b0e16";
   ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
   if (theme.backdrop) theme.backdrop(f);
-  // Darken the left two thirds for the title card.
-  const g = ctx.createLinearGradient(0, 0, SCREEN_W, 0);
-  g.addColorStop(0, "rgba(8,10,16,0.94)");
-  g.addColorStop(0.5, "rgba(8,10,16,0.84)");
-  g.addColorStop(0.75, "rgba(8,10,16,0.35)");
-  g.addColorStop(1, "rgba(8,10,16,0.15)");
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+  else if (info && softPicture(f, info.poster)) {
+    // The colours of the game's own picture, until its 3D scene is ready or where there is no 3D.
+  } else if (info) {
+    const g = ctx.createLinearGradient(0, 0, 0, SCREEN_H);
+    g.addColorStop(0, "#1b2336");
+    g.addColorStop(1, "#090c14");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+  }
   if (!info) {
     bigText(ctx, "Controller+", 640, 320, 76, "#f0c27a");
     drawText(ctx, "Choose a game to play.", 640, 404, { size: 28, weight: 700, color: "#e9e1cf", align: "center" });
     return;
   }
-  const x = 84;
-  caps(ctx, "TRY YOUR CONTROLLER", x, 112, theme.accent, 16);
-  bigText(ctx, info.title || "Game room", x, 182, 80, "#fff3dc", { align: "left" });
-  if (info.genre) drawText(ctx, info.genre, x, 246, { size: 24, weight: 800, color: theme.accent });
-  if (info.description) {
-    ctx.save();
-    ctx.font = `500 20px ${FONTS.ui}`;
-    const words = String(info.description).split(/\s+/);
-    let line = "", y = 290;
-    for (const word of words) {
-      const next = line ? `${line} ${word}` : word;
-      if (ctx.measureText(next).width > 600 && line) {
-        drawText(ctx, line, x, y, { size: 20, weight: 500, color: "#ddd6c8" });
-        line = word;
-        y += 30;
-      } else line = next;
-    }
-    if (line) drawText(ctx, line, x, y, { size: 20, weight: 500, color: "#ddd6c8" });
-    ctx.restore();
-  }
-  // Join call to action with a pulsing phone.
-  const pulse = 0.5 + 0.5 * Math.sin(time * 3);
-  glassPanel(ctx, x, 384, 520, 96, { fill: "rgba(14,17,26,0.92)", accent: theme.accent });
-  ctx.save();
-  ctx.translate(x + 48, 432);
-  ctx.strokeStyle = theme.accent;
-  ctx.lineWidth = 3.5;
-  roundRect(ctx, -16, -27, 32, 54, 7);
-  ctx.stroke();
-  ctx.fillStyle = rgba(theme.accent, 0.25 + 0.4 * pulse);
-  roundRect(ctx, -10, -19, 20, 34, 3);
-  ctx.fill();
-  ctx.restore();
-  drawText(ctx, "SCAN THE QR TO JOIN", x + 92, 418, { size: 26, weight: 900, color: "#ffffff", spacing: 1.2 });
-  drawText(ctx, info.room ? `Room ${info.room} · phone camera or the app` : "Phone camera or the Controller+ app", x + 92, 452, { size: 18, weight: 600, color: "#c3bdcc" });
-  // Seats.
-  const players = (info.players || []).slice(0, 8);
-  const min = info.minPlayers || 1;
-  const seats = Math.max(players.length, Math.min(8, min), players.length ? 0 : 1);
-  const ready = players.length >= min;
-  const status = ready ? (info.startHint ? "READY · PRESS START" : "WAITING FOR THE GAME TO START") : `NEEDS ${min}+ PLAYERS`;
-  caps(ctx, players.length ? `${players.length} IN THE ROOM · ${status}` : status, x, 518, "#d8d0de", 16);
-  if (ready && info.startHint) drawStartBadge(f, theme.accent, info.startHint);
-  for (let i = 0; i < seats; i++) {
-    const p = players[i];
-    const cx = x + (i % 4) * 158, cy = 546 + Math.floor(i / 4) * 58;
-    if (p) {
-      ctx.fillStyle = "rgba(14,17,26,0.9)";
-      roundRect(ctx, cx, cy, 148, 46, 23);
-      ctx.fill();
-      ctx.strokeStyle = p.color || "#ccc";
-      ctx.lineWidth = 2.5;
-      roundRect(ctx, cx + 1.25, cy + 1.25, 145.5, 43.5, 22);
-      ctx.stroke();
-      ctx.fillStyle = p.color || "#ccc";
-      ctx.beginPath();
-      ctx.arc(cx + 23, cy + 23, 13, 0, TAU);
-      ctx.fill();
-      drawText(ctx, (p.name || "?").slice(0, 1).toUpperCase(), cx + 23, cy + 24, { size: 15, weight: 900, color: "#10131c", align: "center" });
-      drawText(ctx, p.name, cx + 44, cy + 23, { size: 17, weight: 700, color: p.connected === false ? "#8e8798" : "#f2ecdf", maxWidth: 94 });
-    } else {
-      ctx.setLineDash([7, 6]);
-      ctx.strokeStyle = "rgba(255,255,255,0.3)";
-      ctx.lineWidth = 2;
-      roundRect(ctx, cx + 1, cy + 1, 146, 44, 22);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      drawText(ctx, "open seat", cx + 74, cy + 23, { size: 16, weight: 600, color: "rgba(255,255,255,0.45)", align: "center" });
-    }
-  }
+  lobbyCard(f, info);
 }
 
-/** "Press START" call to action for the lobby's right half: a drawn START key, pulsing. */
-function drawStartBadge(f, accent, hint) {
-  const { ctx, time } = f;
-  const cx = 1006, cy = 560, k = 0.5 + 0.5 * Math.sin(time * 4);
+// A picture made very small and drawn large again: only its colours and big shapes stay.
+const soft = { poster: null, small: null };
+function softPicture({ ctx, time }, poster) {
+  const w = poster?.naturalWidth || poster?.width, h = poster?.naturalHeight || poster?.height;
+  if (!w || !h) return false;
+  if (soft.poster !== poster) {
+    const sized = (width, height, from) => {
+      const canvas = typeof OffscreenCanvas === "function" ? new OffscreenCanvas(width, height) : Object.assign(document.createElement("canvas"), { width, height });
+      const c = canvas.getContext("2d");
+      c.imageSmoothingQuality = "high";
+      c.drawImage(from, 0, 0, width, height);
+      return canvas;
+    };
+    // Up again in steps, so no edge of the small picture's dots is seen.
+    Object.assign(soft, { poster, small: [[96, 54], [40, 23], [80, 45], [160, 90], [320, 180]].reduce((from, [width, height]) => sized(width, height, from), poster) });
+  }
+  const k = 1.12 + 0.05 * Math.sin(time * 0.35), dw = SCREEN_W * k, dh = SCREEN_H * k;
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(soft.small, (SCREEN_W - dw) / 2 + 24 * Math.sin(time * 0.23), (SCREEN_H - dh) / 2, dw, dh);
+  ctx.restore();
+  return true;
+}
+
+/** The lobby's title over a picture that is already drawn, such as the game playing itself (attract.mjs). */
+export function renderLobbyCard(ctx, info, options = {}) {
+  if (!info) return;
+  const width = options.width ?? ctx.canvas.width, height = options.height ?? ctx.canvas.height;
+  const px = Math.min(width / SCREEN_W, height / SCREEN_H);
+  ctx.save();
+  ctx.translate((width - SCREEN_W * px) / 2, (height - SCREEN_H * px) / 2);
+  ctx.scale(px, px);
+  lobbyCard({ ctx, px, time: options.time ?? 0 }, info, options.floor ?? 1);
+  ctx.restore();
+}
+
+// Japanese, Chinese, Thai and their like write no space between words.
+const UNSPACED = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Thai}\p{sc=Lao}\p{sc=Khmer}\p{sc=Myanmar}]/u;
+const segments = (text, granularity) => typeof Intl === "object" && Intl.Segmenter ? [...new Intl.Segmenter(undefined, { granularity }).segment(text)] : null;
+/** The parts a line may end after, each with the space in front of it: the words. A comma or full stop
+ *  never starts a line. */
+function lineParts(text) {
+  return String(text || "").split(/\s+/).filter(Boolean).flatMap((word, i) => {
+    const space = i ? " " : "";
+    if (!UNSPACED.test(word)) return [space + word];
+    const parts = [];
+    for (const part of segments(word, "word")?.map((s) => s.segment) || word) {
+      if (parts.length && (!/[\p{L}\p{N}]/u.test(part) || /[\p{Ps}\p{Pi}]$/u.test(parts.at(-1)))) parts[parts.length - 1] += part;
+      else parts.push(part);
+    }
+    return [space + parts[0], ...parts.slice(1)];
+  });
+}
+/** Lines of at most `max` pixels, and all about as long as each other: no last line of one word. */
+function balancedLines(ctx, text, max) {
+  const parts = lineParts(text);
+  const wrap = (width) => parts.reduce((lines, part) => {
+    const next = lines.length ? lines.at(-1) + part : part;
+    if (lines.length && ctx.measureText(next).width <= width) lines[lines.length - 1] = next;
+    else lines.push(part.trimStart());
+    return lines;
+  }, []);
+  let lines = wrap(max);
+  for (let width = max - 12, n = lines.length; n > 1 && width > max / 2; width -= 12) {
+    const next = wrap(width);
+    if (next.length > n) break;
+    lines = next;
+  }
+  return lines;
+}
+/** A game's description in at most three lines: slightly smaller type if that is enough, otherwise without
+ *  its last sentences. It never stops inside a sentence. */
+let fitted = { key: "" };
+function describe(ctx, text, max) {
+  const font = (size) => { ctx.font = `600 ${size}px ${FONTS.ui}`; };
+  font(21);
+  const key = `${max} ${ctx.measureText(text).width} ${text}`; // the width changes once the page's font is there
+  if (fitted.key === key) return fitted;
+  const sentences = segments(text, "sentence")?.map((s) => s.segment) || text.match(/[^.!?]+[.!?]*\s*/g) || [text];
+  for (let n = sentences.length; n > 0; n--) for (const size of [21, 20, 19]) {
+    font(size);
+    const lines = balancedLines(ctx, sentences.slice(0, n).join(""), max);
+    if (lines.length <= 3 || (n === 1 && size === 19)) return (fitted = { key, size, lines });
+  }
+  return { key, size: 21, lines: [] };
+}
+/** The largest type up to `size` that keeps a line inside `max`, and not below two thirds of it. */
+function sizeFor(ctx, text, size, max, weight, family) {
+  const width = textWidth(ctx, text, size, weight, family);
+  return width <= max ? size : Math.max(size * 0.66, (size * max) / width * 0.98);
+}
+
+// The title sits in the lower third, so the game above it is seen whole: its name and one sentence on the
+// left, what to do next on the right. `info.qr` (a canvas or picture) puts the code itself on the screen,
+// and `info.words` has the few words of the card in another language, `info.language` its tag: it decides the
+// capitals, and Arabic, Hebrew, Persian and Urdu get the card mirrored. Below `floor` (a part of the height)
+// there is no picture, so the shade is complete there.
+const LOBBY_PLAIN = { accent: "#ffc861", backdrop: null };
+const LOBBY_WORDS = { scan: "Scan to play", how: "with your phone's camera", code: "Code {0}", one: "One more player", more: "{0} more players", ready: "Get ready" };
+function lobbyCard(f, info, floor = 1) {
+  const { ctx, time } = f, theme = LOBBY[info.gameId] || LOBBY_PLAIN, x = 64, right = SCREEN_W - 64;
+  const words = { ...LOBBY_WORDS, ...info.words }, say = (key, value) => String(words[key]).replace("{0}", value);
+  const upper = (text) => info.language ? String(text).toLocaleUpperCase(info.language) : String(text).toUpperCase();
+  const rtl = /^(ar|fa|he|ur)\b/.test(info.language || ""), align = rtl ? "right" : "left";
+  ctx.save();
+  ctx.direction = rtl ? "rtl" : "ltr";
+  const bottom = Math.max(560, SCREEN_H * floor), g = ctx.createLinearGradient(0, 330, 0, bottom);
+  g.addColorStop(0, "rgba(7,9,15,0)");
+  g.addColorStop(150 / (bottom - 330), "rgba(7,9,15,0.76)");
+  g.addColorStop(1, floor < 1 ? "rgba(7,9,15,1)" : "rgba(7,9,15,0.95)");
+  ctx.fillStyle = g;
+  ctx.fillRect(-2000, 330, 5280, 4000);
+  // What to do next.
+  const players = (info.players || []).slice(0, 8), min = info.minPlayers || 1, ready = players.length >= min;
+  const panelW = 404, panelX = rtl ? x : right - panelW, inPanel = (d, w = 0) => rtl ? panelX + panelW - d - w : panelX + d; // d from the edge where reading starts
+  if (ready && info.startHint) drawStartBadge(f, theme.accent, info.startHint, panelX + panelW / 2, 592);
+  else {
+    const qr = info.qr && !players.length ? info.qr : null, h = qr ? 176 : 104, y = 656 - h, pulse = 0.5 + 0.5 * Math.sin(time * 3);
+    glassPanel(ctx, panelX, y, panelW, h, { fill: "rgba(14,17,26,0.9)", accent: theme.accent, r: 20 });
+    let from = 92;
+    if (qr) {
+      ctx.fillStyle = "#ffffff";
+      roundRect(ctx, inPanel(14, 148), y + 14, 148, 148, 12);
+      ctx.fill();
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(qr, inPanel(22, 132), y + 22, 132, 132);
+      ctx.imageSmoothingEnabled = true;
+      from = 182;
+    } else {
+      ctx.save();
+      ctx.translate(inPanel(48), y + h / 2);
+      ctx.strokeStyle = theme.accent;
+      ctx.lineWidth = 3.5;
+      roundRect(ctx, -16, -27, 32, 54, 7);
+      ctx.stroke();
+      ctx.fillStyle = rgba(theme.accent, 0.25 + 0.4 * pulse);
+      roundRect(ctx, -10, -19, 20, 34, 3);
+      ctx.fill();
+      ctx.restore();
+    }
+    const more = players.length ? min - players.length : 0, mid = y + h / 2;
+    const head = upper(more > 0 ? (more === 1 ? say("one") : say("more", more)) : players.length ? say("ready") : say("scan")), room = panelW - from - 18, tx = inPanel(from);
+    const how = players.length && more <= 0 ? "" : say("how"); // how to join, for a player who is still missing
+    drawText(ctx, head, tx, how ? mid - 15 : mid + 1, { size: sizeFor(ctx, head, 28, room, 900, FONTS.ui), weight: 900, color: "#ffffff", maxWidth: room, align });
+    if (how) drawText(ctx, how, tx, mid + 18, { size: sizeFor(ctx, how, 18, room, 600, FONTS.ui), weight: 600, color: "#c9c3d2", maxWidth: room, align });
+    if (qr && info.room) drawText(ctx, say("code", info.room), tx, mid + 48, { size: 17, weight: 800, color: theme.accent, maxWidth: room, align });
+  }
+  // The game: its kind, its name and one sentence.
+  const width = right - x - panelW - 56, start = rtl ? right : x;
+  const { lines, size } = describe(ctx, String(info.description || ""), width), top = 652 - Math.max(0, lines.length - 1) * 29;
+  lines.forEach((line, i) => drawText(ctx, line, start, top + i * 29, { size, weight: 600, color: "#e6e0d3", align }));
+  const title = info.title || "Game room";
+  bigText(ctx, title, start, top - 58, sizeFor(ctx, title, 68, width, 900, FONTS.display), "#fff6e3", { align });
+  if (info.genre) drawText(ctx, upper(info.genre), start + (rtl ? -2 : 2), top - 114, { size: 17, weight: 800, color: theme.accent, spacing: rtl ? 0 : 2, align });
+  // Who is in.
+  players.forEach((p, i) => {
+    const row = Math.floor(i / 4), n = Math.min(4, players.length - row * 4), w = 150, cx = rtl ? x + (i % 4) * (w + 10) : right - (n - (i % 4)) * (w + 10) + 10, cy = 420 - (ready && info.startHint ? 0 : -52) - row * 54 + (ready && info.startHint ? 34 : 0);
+    ctx.fillStyle = "rgba(14,17,26,0.9)";
+    roundRect(ctx, cx, cy, w, 44, 22);
+    ctx.fill();
+    ctx.strokeStyle = p.color || "#ccc";
+    ctx.lineWidth = 2.5;
+    roundRect(ctx, cx + 1.25, cy + 1.25, w - 2.5, 41.5, 21);
+    ctx.stroke();
+    ctx.fillStyle = p.color || "#ccc";
+    ctx.beginPath();
+    ctx.arc(cx + 22, cy + 22, 12, 0, TAU);
+    ctx.fill();
+    drawText(ctx, (p.name || "?").slice(0, 1).toUpperCase(), cx + 22, cy + 23, { size: 14, weight: 900, color: "#10131c", align: "center" });
+    drawText(ctx, p.name, cx + 42, cy + 22, { size: 17, weight: 700, color: p.connected === false ? "#8e8798" : "#f2ecdf", maxWidth: w - 54 });
+  });
+  ctx.restore();
+}
+
+/** What starts the round, once and large ("Press START to play"), beside a pulsing key. */
+function drawStartBadge(f, accent, hint, cx = 1006, cy = 560) {
+  const { ctx, time } = f, words = String(hint), key = /START/.test(words);
+  const k = 0.5 + 0.5 * Math.sin(time * 4);
   drawGlow(ctx, cx, cy, 230, accent, 0.18 + 0.12 * k);
   glassPanel(ctx, cx - 190, cy - 64, 380, 128, { fill: "rgba(10,12,20,0.9)", accent, r: 22 });
-  // The START key itself, as on the controller: a slanted pill.
+  // The START key itself, as on the controller: a slanted pill. Any other way to start gets a play sign.
   ctx.save();
-  ctx.translate(cx - 112, cy);
-  ctx.rotate(-0.42);
+  ctx.translate(cx - 118, cy);
   const press = k > 0.55 ? 2 : 0;
-  ctx.fillStyle = "rgba(0,0,0,0.5)";
-  roundRect(ctx, -46, -14 + 5, 92, 28, 14);
-  ctx.fill();
-  const g = ctx.createLinearGradient(0, -14, 0, 14);
-  g.addColorStop(0, "#5a5966");
-  g.addColorStop(1, "#2d2c35");
-  ctx.fillStyle = g;
-  roundRect(ctx, -46, -14 + press, 92, 28, 14);
-  ctx.fill();
+  if (!key) {
+    ctx.fillStyle = accent;
+    ctx.beginPath();
+    ctx.arc(0, press, 32, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = "#14121c";
+    ctx.beginPath();
+    ctx.moveTo(-10, press - 16);
+    ctx.lineTo(17, press);
+    ctx.lineTo(-10, press + 16);
+    ctx.closePath();
+    ctx.fill();
+  } else {
+    ctx.rotate(-0.42);
+    ctx.fillStyle = "rgba(0,0,0,0.5)";
+    roundRect(ctx, -46, -14 + 5, 92, 28, 14);
+    ctx.fill();
+    const g = ctx.createLinearGradient(0, -14, 0, 14);
+    g.addColorStop(0, "#5a5966");
+    g.addColorStop(1, "#2d2c35");
+    ctx.fillStyle = g;
+    roundRect(ctx, -46, -14 + press, 92, 28, 14);
+    ctx.fill();
+  }
   ctx.restore();
-  drawText(ctx, "START", cx - 112, cy + 38, { size: 13, weight: 900, color: "#b9b4c6", align: "center", spacing: 2 });
-  drawText(ctx, "PRESS START", cx + 54, cy - 14, { size: 32, weight: 900, color: "#ffffff", align: "center", family: FONTS.display, spacing: 1 });
-  drawText(ctx, hint, cx + 54, cy + 24, { size: 17, weight: 700, color: accent, align: "center", maxWidth: 236 });
+  if (key) drawText(ctx, "START", cx - 118, cy + 38, { size: 13, weight: 900, color: "#b9b4c6", align: "center", spacing: 2 });
+  let size = 31, lines;
+  ctx.save();
+  do {
+    ctx.font = `900 ${--size}px ${FONTS.display}`;
+    lines = balancedLines(ctx, words, 238);
+  } while (size > 16 && (lines.length > (size > 21 ? 2 : 3) || lines.some((line) => ctx.measureText(line).width > 238)));
+  ctx.restore();
+  const step = size * 1.16, top = cy - (lines.length - 1) * step / 2;
+  lines.forEach((line, i) => drawText(ctx, line, cx - 56, top + i * step, { size, weight: 900, color: "#ffffff", family: FONTS.display }));
 }
 
 // Sky Slalom's lobby: the race's red-rock canyon at high noon, painted once and cached (the race
@@ -1822,7 +1952,7 @@ function drawRacerBoard(f, s, order) {
   const leaderLap = Math.max(0, ...s.cars.map((c) => c.lap || 0)), lap = Math.min(leaderLap + 1, s.laps);
   const finalLap = s.phase === "play" && lap === s.laps && !s.cars.some((c) => c.finished !== null && c.finished !== undefined);
   caps(ctx, `LAP ${lap}/${s.laps}`, x + 22, y + 54, FAIR.gold, 14);
-  const status = s.phase === "countdown" ? "GET READY" : s.phase === "end" ? "RACE OVER" : finishing ? `FINISH IN ${Math.max(0, Math.ceil(s.finishDeadline - s.time))}s` : finalLap ? "FINAL LAP" : "RACING";
+  const status = s.paused && s.phase === "play" ? "PAUSED" : s.phase === "countdown" ? "GET READY" : s.phase === "end" ? "RACE OVER" : finishing ? `FINISH IN ${Math.max(0, Math.ceil(s.finishDeadline - s.time))}s` : finalLap ? "FINAL LAP" : "RACING";
   drawText(ctx, status, 640, y + 55, { size: 14, weight: 900, color: finalLap || finishing ? FAIR.gold : "#9ff0c4", align: "center", spacing: 2, alpha: finalLap ? 0.65 + 0.35 * Math.sin(f.time * 6) : 1 });
   drawText(ctx, formatClock(s.time, true), x + w - 22, y + 55, { size: 17, weight: 800, color: "#ffffff", align: "right", family: FONTS.mono });
   if (finishing) drawText(ctx, `${s.firstFinisher?.name || "Leader"} finished first · Reach the flag!`, 640, y + 78, { size: 13, weight: 750, color: "#ffe5a0", align: "center", maxWidth: w - 36 });
@@ -1906,6 +2036,7 @@ function drawRacer(f, s) {
   drawApexBursts(ctx, s);
   drawCarTags(ctx, s, pos);
   ctx.restore();
+  if (f.bare) return;
   // The results replace the board once the race is over.
   if (s.phase !== "end") drawRacerBoard(f, s, order);
   drawRacerHint(f, s, order);
@@ -3174,6 +3305,7 @@ function drawArena(f, s) {
   }
   ctx.restore();
   ctx.restore();
+  if (f.bare) return;
   drawArenaHud(f, s);
   drawOrbitHint(f, s);
   f.layer("hud");
@@ -4398,6 +4530,7 @@ function drawVampire(f, s) {
   }
   f.layer("air");
   ctx.restore();
+  if (f.bare) return;
 
   // Table centre: what to do now, in one line, under the phase.
   if (s.phase !== "end") {
@@ -5009,6 +5142,7 @@ function drawDrawing(f, s) {
   }
   f.layer("air");
   ctx.restore();
+  if (f.bare) return;
 
   // Top band: the round, the word's tiles, the stopwatch.
   cachedPanel(f, 18, 16, 186, 70, { fill: "rgba(28,20,12,0.86)", stroke: "rgba(242,193,78,0.4)", accent: "#f2c14e" });
@@ -5709,7 +5843,7 @@ function drawVault(f, s) {
         ctx.restore();
       }
     }
-    if (s.phase === "play") {
+    if (s.phase === "play" && !f.bare) {
       // What a SCAN costs, or which dial it read, on a plate under the dials.
       const used = s.scan?.lock === s.locks, last = (s.alarms || 0) + 1 >= (s.maxAlarms || 5);
       const label = used ? `${s.scan.name} scanned dial ${s.scan.index + 1}` : last ? "No SCAN: one more alarm seals the vault" : "SCAN a dial: its digit, for 1 alarm and 10 s";
@@ -5798,6 +5932,7 @@ function drawVault(f, s) {
   ctx.fillRect(637, 40, 6, 6);
   ctx.fillRect(637, 56, 6, 6);
   if (!blink) drawGlow(ctx, 640, 50, 120, "#ff3b30", 0.1);
+  if (f.bare) return;
 
   // Left: the alarm lamps. Right: the crew and the kind of clue each person holds.
   const alarms = s.alarms || 0, maxAlarms = s.maxAlarms || 5;

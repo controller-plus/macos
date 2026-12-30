@@ -10,7 +10,20 @@ export type VolumeButton = 'face.south'|'face.east'|'face.west'|'face.north'|'sh
  * Browsers and iPhones ignore it. On a surface the names are the ids of its keys. */
 export interface VolumeKeys<Button extends string = VolumeButton> { up?:Button;down?:Button; }
 export interface RemoteView { kind:'remote';id?:string;hand?:'left'|'right';buttons:[{id:'face.south';label:string}]|[{id:'face.south';label:string},{id:'face.east';label:string}];stick:boolean;centre?:{prompt:string};autoCentre?:boolean;hold?:'upright'|'point';stickHand?:'same'|'other';aimAt?:[number,number];notice?:Notice;feedback?:GameFeedback[];volumeKeys?:VolumeKeys|null;[key:string]:unknown; }
-export interface GamepadView {kind:'gamepad';id?:string;modes?:Array<'gamepad'|'wheel'|'flight'|'remote'>;motion?:'steering'|'flight'|'remote';notice?:Notice;feedback?:GameFeedback[];volumeKeys?:VolumeKeys|null;[key:string]:unknown;}
+/** One big button beside a pedal: `boost` is a turbine with a charge ring, `tire` a racing slick, `fire` a red key in a striped ring, `plain` the player's own finish. */
+export interface CockpitButton {
+  button:'face.south'|'face.east'|'face.west'|'face.north'|'shoulder.left'|'shoulder.right'|'menu.select';
+  /** Up to 10 characters, printed large on the button. */
+  label:string;look?:'boost'|'tire'|'fire'|'plain';
+  /** The charge (0 to 1) from which the button works: its ring is grey below it and lit from there on. */
+  needs?:number;
+}
+/** What your game uses in Wheel and Flight besides the pedals: one or two buttons a side, the main one first. Older controllers ignore it and show `faceLabels`. */
+export interface Cockpit {left?:CockpitButton|CockpitButton[];right?:CockpitButton|CockpitButton[];}
+export interface PhoneMenuRow {label:string;value?:string;help?:string;}
+/** Your game's open menu on the phone: arrows, a green check, a red back arrow and this list with row `at` chosen. */
+export interface PhoneMenu {title?:string;rows:Array<string|PhoneMenuRow>;at?:number;}
+export interface GamepadView {kind:'gamepad';id?:string;modes?:Array<'gamepad'|'wheel'|'flight'|'remote'>;motion?:'steering'|'flight'|'remote';cockpit?:Cockpit|null;menu?:PhoneMenu|null;notice?:Notice;feedback?:GameFeedback[];volumeKeys?:VolumeKeys|null;[key:string]:unknown;}
 export interface Swing {power:number;speed:number;dir:'forehand'|'backhand'|'overhead'|'underhand';hand:'left'|'right';t:number;}
 export interface Flick {power:number;dir:'forward'|'up'|'down';t:number;}
 export type RemoteEvent = {event:'swing';payload:Swing}|{event:'flick';payload:Flick}|{event:'remote-center';payload:{t:number}};
@@ -83,7 +96,7 @@ declare global {interface Window {controllerPlusOptions?:BrowserControllerOption
 export interface ControlState { axes: number[]; buttons: number[]; motion?: Motion; centre?:RemoteCentre; custom?: Record<string,number>; }
 export interface PhysicalGamepad { index:number;id:string;connected?:boolean;axes:readonly number[];buttons:ReadonlyArray<{value:number}>; }
 export const VERSION:1;
-export const SDK_VERSION:'0.43.0';
+export const SDK_VERSION:'0.44.1';
 export type AppPlatform = 'ios' | 'android' | 'web' | 'desktop';
 export type Network = 'wifi' | 'cellular' | 'ethernet' | 'other' | 'unknown';
 export interface AppInfo {platform:AppPlatform;version:string;}
@@ -121,8 +134,8 @@ export function parseVersion(value:unknown):[number,number,number]|null;
 export function compareVersions(a:unknown,b:unknown):-1|0|1;
 export function updateNeeded(app?:{platform?:string;version?:string}|null,requires?:ControllerRequirements|null):string|null;
 export function validateRequires(requires:unknown):ControllerRequirements|null;
-/** LCD: up to three printable ASCII lines, each at most 20 characters. Attitude is degrees. */
-export interface GamepadInstruments {rpm?:number|null;shift?:boolean|null;stall?:boolean|null;lcd?:string[]|null;attitude?:{roll:number;pitch:number}|null;}
+/** LCD: up to three printable ASCII lines, each at most 20 characters. Attitude is degrees. Charge fills the ring round a cockpit button, 0 to 1. */
+export interface GamepadInstruments {charge?:Partial<Record<CockpitButton['button'],number>>|null;rpm?:number|null;shift?:boolean|null;stall?:boolean|null;lcd?:string[]|null;attitude?:{roll:number;pitch:number}|null;}
 /** A patch replaces supplied fields; null deletes a field. */
 export type InstrumentPatch = GamepadInstruments;
 export function validateInstruments(value:unknown):GamepadInstruments;

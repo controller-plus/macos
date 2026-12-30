@@ -294,7 +294,7 @@ export function createGamepad({ element, feel = {}, onTick = () => {}, complete 
   function accessible(id, label, stick = false, press = stick && !compact ? id + ".press" : null) {
     const button = document.createElement("button"); button.type = "button";
     button.className = "pad-control"; button.dataset.control = id;
-    button.setAttribute("aria-label", label); button.setAttribute("aria-description", stick ? "Use arrow keys to move. Release to center." : id === "options" ? (consoleMode ? "Go back" : "Controller options") : "Hold to press. Release to let go.");
+    button.setAttribute("aria-label", label); button.setAttribute("aria-description", stick ? "Use arrow keys to move. Release to center." : id === "options" ? (consoleMode && consoleMode !== "game" ? "Go back" : "Controller options") : "Hold to press. Release to let go.");
     access.push([button, id]); element.append(button);
     listen(button, "keydown", e => {
       if (paused) return;

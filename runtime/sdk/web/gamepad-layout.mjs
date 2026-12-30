@@ -68,11 +68,12 @@ export function padLayout({ complete = false, twoButtons = false, analog = false
   } else if (consoleMode) {
     const cy = h * .5 + 10, dpad = [edge + 104, cy], face = [w - edge - 116, cy];
     l = {
-      kind: "console", dpad, arm: 76, recess: 100, face, spread: 62, radius: 42, dish: 112, twoButtons: true,
+      kind: "console", gameMenu: consoleMode === "game", dpad, arm: 76, recess: 100, face, spread: 62, radius: 42, dish: 112, twoButtons: true,
       leftStick: null, rightStick: null, well: 0, cap: 0,
       lcd: [dpad[0] + 118, 20, face[0] - 130 - dpad[0] - 118, floor - 36],
       brand: [dpad[0], cy - 144], brandSize: 20,
-      select: [dpad[0], Math.min(floor - 34, cy + 140)], start: [face[0], Math.min(floor - 34, cy + 142)],
+      // A game's own menu (console: "game") has no use for SELECT, and its small round key is the phone's MENU.
+      select: consoleMode === "game" ? null : [dpad[0], Math.min(floor - 34, cy + 140)], start: [face[0], Math.min(floor - 34, cy + 142)],
       menu: [face[0], cy - 152], menuRadius: 20, triggers: false, lobe: 0,
       pillLength: 74, pillThickness: 26,
     };

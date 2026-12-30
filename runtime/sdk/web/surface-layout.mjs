@@ -83,6 +83,11 @@ const endEdge = (L, i) => i ? (L.center.x + L.center.w + L.ends[1].x) / 2 : (L.e
 
 /** Dash slop stops at the midpoint to the next key. Artwork and LCD geometry stay unchanged. */
 export function dashTargets(L) {
+  // A game's own dash has three keys. Each has the whole of its wing, up to the corner of the screen.
+  if (L.cockpit) {
+    const cut = (L.menu.center[0] + L.center.center[0]) / 2, zone = (a, b) => ({ x: a, y: 0, w: b - a, h: 130 });
+    return { menu: zone(0, cut), center: zone(cut, L.hood.x), start: zone(L.hood.x + L.hood.w, L.W) };
+  }
   const names = ["menu", "select", "start", "center"], half = 22 / L.scale;
   return Object.fromEntries(names.map((name, i) => {
     const r = L[name], [x,y] = r.center;
@@ -102,48 +107,95 @@ export function endTargets(L) {
   });
 }
 
+/** One or two big keys in a field that reaches `a` to each side of its middle and `b` up and down. Beside a
+ *  pedal two are equally large and stand on the arc the thumb draws from the corner of the phone. With a
+ *  whole console the main one fills the thumb's place and the second is smaller, above it and further in. */
+function bigKeys(list, [x, y], a, b, side) {
+  const out = side === "left" ? -1 : 1;
+  if (list.length < 2) return list.map(key => ({ ...key, x, y, r: Math.min(a, b, 112) }));
+  if (a > 120) {
+    const r = Math.min(a * .7, b * .68), q = Math.min(a * .4, b * .4);
+    return [{ ...list[0], x: x + out * (a - r), y: y + (b - r) * .8, r }, { ...list[1], x: x - out * (a - q), y: y - (b - q) * .94, r: q }];
+  }
+  const r = Math.min(a * .7, b * .48), dx = a - r, dy = Math.min(b - r, r + 14);
+  return list.map((key, i) => ({ ...key, x: x + out * (i ? dx : -dx), y: y + (i ? -dy : dy), r }));
+}
+
 /** `gasStays` (wheel): the gas keeps its level and the four buttons lie under the right thumb.
- * Otherwise it springs back like a pedal, and the buttons and the D-pad change sides. */
-export function surfaceLayout(width, height, insets = {}, mode = "wheel", { gasStays = true } = {}) {
+ * Otherwise it springs back like a pedal, and the buttons and the D-pad change sides.
+ * `cockpit` ({ left, right }, src/cockpit.mjs): the game says what it uses. Then its own big keys take the
+ * places of the arrows and the four buttons, and L, R and SELECT are not there. */
+export function surfaceLayout(width, height, insets = {}, mode = "wheel", { gasStays = true, cockpit = null } = {}) {
   const fit = screenFit(width, height, insets, 460), [W, H] = fit.size;
   const cx = W / 2, edge = fit.side + 10, dy = Math.max(0, (H - 460) / 2);
   const rect = (x, y, w, h) => ({ x, y, w, h });
   const bounds = hardwareBounds(fit), floor = bounds.bottom;
-  const L = { W, H, fit, bounds, scale: fit.scale, side: fit.side, bottom: fit.bottom, mode, podRadius: 30, dashRadius: 20 };
+  const L = { W, H, fit, bounds, scale: fit.scale, side: fit.side, bottom: fit.bottom, mode, podRadius: 30, dashRadius: 20, cockpit: !!cockpit };
   const wheel = mode === "wheel", row = 70, wide = bounds.right - bounds.left;
-  for (const [name, dx, w, h] of [["menu",-260,40,40],["select",-192,60,24],["start",192,60,24],["center",260,40,40]])
-    L[name] = { ...rect(cx + dx - w / 2, row - h / 2, w, h), center: [cx + dx, row] };
+  const dashKey = (name, x, y, w, h) => { L[name] = { ...rect(x - w / 2, y - h / 2, w, h), center: [x, y] }; };
+  if (cockpit) {
+    // Three keys share the wings, so the display between them gets half as wide again. START is an engine key.
+    const hood = Math.min(430, wide - 344), wing = (wide - hood) / 2;
+    L.hood = rect(cx-hood/2,8,hood,120);
+    dashKey("menu", bounds.left + wing * .31, row, 40, 40);
+    dashKey("center", bounds.left + wing * .72, row, 40, 40);
+    dashKey("start", bounds.right - wing * .5, 80, 72, 72);
+    L.bezel = wheel ? rect(L.hood.x+20,33,hood-40,86) : rect(L.hood.x+20,37,hood-40,82);
+    L.ends = [];
+  } else {
+    for (const [name, dx, w, h] of [["menu",-260,40,40],["select",-192,60,24],["start",192,60,24],["center",260,40,40]]) dashKey(name, cx + dx, row, w, h);
+    L.hood = wheel ? rect(cx-154,8,308,120) : rect(cx-170,8,340,120);
+    L.bezel = wheel ? rect(cx-134,33,268,86) : rect(cx-138,37,276,82);
+    // L and R are set into the ends of the dash. A deep notch on a short wide screen leaves less
+    // room before MENU: the keys get narrower there and never touch its well.
+    const endW = Math.min(122, L.menu.x-13-bounds.left-11);
+    L.ends = [rect(bounds.left+11,45,endW,70),rect(bounds.right-11-endW,45,endW,70)];
+  }
   L.center.label = wheel ? "CENTER" : "LEVEL";
-  L.hood = wheel ? rect(cx-154,8,308,120) : rect(cx-170,8,340,120);
   L.wings = rect(bounds.left,32,wide,96);
-  L.bezel = wheel ? rect(cx-134,33,268,86) : rect(cx-138,37,276,82);
   L.glass = rect(L.bezel.x+10,L.bezel.y+8,L.bezel.w-20,L.bezel.h-16);
-  // L and R are set into the ends of the dash. A deep notch on a short wide screen leaves less
-  // room before MENU: the keys get narrower there and never touch its well.
-  const endW = Math.min(122, L.menu.x-13-bounds.left-11);
-  L.ends = [rect(bounds.left+11,45,endW,70),rect(bounds.right-11-endW,45,endW,70)];
   // The thumbs get the room beside the wheel or the instrument: a pedal or the throttle at the
   // edge and a round field next to it. Its printed name still fits below the pedal's well.
-  const podW = Math.min(294,cx-bounds.left-130), fieldR = (podW-114)/2, fieldY = (136+floor)/2;
+  const podW = Math.min(cockpit?310:294,cx-bounds.left-130), fieldR = (podW-114)/2, fieldY = (136+floor)/2;
   const left = [bounds.left+podW-8-fieldR,fieldY], right = [W-left[0],fieldY], pedalBottom = Math.min(432+dy,floor-38);
   const edgeRect = i => rect(i ? bounds.right-90 : bounds.left+14,pedalBottom-243,76,243);
   // As wide as a name can get before the console's rounded corner cuts it.
   const name = r => ({ x: r.x+r.w/2, y: r.y+r.h+22, size: 14, maxWidth: r.w+6 });
-  const cross = c => ({ center: c, r: fieldR, arm: fieldR*.83 });
+  const cross = c => ({ center: c, r: fieldR, arm: fieldR*.83 }), fieldB = (floor-136)/2-8;
+  L.keys = []; L.big = [];
   if (wheel) {
     L.gasStays = gasStays;
     L.brake = edgeRect(0); L.gas = edgeRect(1);
     L.gasPlate = 84; L.gasTravel = L.gas.h-L.gasPlate;
-    L.cross = cross(gasStays ? left : right);
-    const [x,y] = gasStays ? right : left, d = fieldR*.55, keyR = fieldR*.335;
-    L.dish = { ...rect(x-fieldR,y-fieldR,fieldR*2,fieldR*2), radius: fieldR };
-    L.keys = [[BUTTONS[0],x,y+d,keyR],[BUTTONS[1],x+d,y,keyR],[BUTTONS[2],x-d,y,keyR],[BUTTONS[3],x,y-d,keyR]];
+    // Without a button beside it, a pedal's console is as wide as the pedal needs.
+    const pods = [0,1].map(i => !cockpit || cockpit[i?"right":"left"].length ? podW : 104);
+    if (cockpit) L.big = [...bigKeys(cockpit.left,left,fieldR,fieldB,"left"),...bigKeys(cockpit.right,right,fieldR,fieldB,"right")];
+    else {
+      // Four keys in a tall diamond: each is wider than a thumb, and the whole console is theirs.
+      const [x,y] = gasStays ? right : left, rim = 6, keyR = Math.min(fieldR*.45,(fieldR-rim)/2-1), dx = fieldR-keyR-rim, dy = Math.min(fieldR*1.08,fieldB-keyR-rim), h = (dy+keyR+rim)*2;
+      L.cross = cross(gasStays ? left : right);
+      L.dish = { ...rect(x-fieldR,y-h/2,fieldR*2,h), radius: fieldR };
+      L.keys = [[BUTTONS[0],x,y+dy,keyR],[BUTTONS[1],x+dx,y,keyR],[BUTTONS[2],x-dx,y,keyR],[BUTTONS[3],x,y-dy,keyR]];
+    }
     L.cx = cx; L.cy = 298+dy;
     L.R = Math.min(182, Math.max(112, cx-(bounds.left+podW)-12));
     Object.assign(L, wheelFit(L.R,L.cy,L.bezel.y+L.bezel.h,floor));
     L.thick = Math.max(32,L.R*.22); L.innerR = L.R-L.thick; L.hubR = Math.max(36,L.R*.25);
-    L.pods = [rect(bounds.left,136,podW,floor-136),rect(bounds.right-podW,136,podW,floor-136)];
+    L.pods = [rect(bounds.left,136,pods[0],floor-136),rect(bounds.right-pods[1],136,pods[1],floor-136)];
     L.pedalLabels = [L.brake,L.gas].map(r => ({ ...name(r), spacing: 1.4 }));
+  } else if (cockpit) {
+    // Flight's right thumb has the whole console: no pedal stands there.
+    const lefts = cockpit.left.length ? podW : 104, rights = cockpit.right.length ? podW-20 : 0;
+    L.well = edgeRect(0); L.brakeRoom = 46;
+    L.lever = rect(L.well.x,L.well.y+28,L.well.w,L.well.h-28-28-L.brakeRoom);
+    L.throttleLabel = { ...name(L.well), spacing: .8 };
+    L.pods = [rect(bounds.left,136,lefts,floor-136),...(rights ? [rect(bounds.right-rights,136,rights,floor-136)] : [])];
+    L.big = [...bigKeys(cockpit.left,left,fieldR,fieldB,"left"),...bigKeys(cockpit.right,[bounds.right-rights/2,fieldY],rights/2-10,fieldB,"right")];
+    const min = bounds.left+lefts+10, max = bounds.right-rights-10;
+    L.plateSize = Math.min(300,Math.max(160,max-min)); L.dial = Math.min(1,L.plateSize/226);
+    L.cx = (min+max)/2; L.cy = 292+dy; L.R = L.plateSize*.44;
+    L.plate = rect(L.cx-L.plateSize/2,L.cy-L.plateSize/2,L.plateSize,L.plateSize);
+    L.screwOffset = L.plateSize/2-26*L.dial;
   } else {
     // The lever runs from zero up to full. Below zero lies the brake it springs back from.
     L.well = edgeRect(0); L.brakeRoom = 46;
@@ -151,8 +203,8 @@ export function surfaceLayout(width, height, insets = {}, mode = "wheel", { gasS
     L.throttleLabel = { ...name(L.well), spacing: .8 };
     L.cross = cross(left);
     const keyShift = Math.min(0,floor-24-(438+dy)), console = W-edge-116;
-    L.keys = [[BUTTONS[3],console-112,Math.max(192,200+dy+keyShift),30],[BUTTONS[2],console-138,304+dy+keyShift,30],[BUTTONS[1],console-112,408+dy+keyShift,30]];
-    L.dish = { ...rect(L.keys[1][1]-48,L.keys[0][2]-44,122,L.keys[2][2]-L.keys[0][2]+88), radius: 46 };
+    L.keys = [[BUTTONS[3],console-112,Math.max(192,200+dy+keyShift),42],[BUTTONS[2],console-138,304+dy+keyShift,42],[BUTTONS[1],console-112,408+dy+keyShift,42]];
+    L.dish = { ...rect(L.keys[1][1]-48,L.keys[0][2]-48,122,L.keys[2][2]-L.keys[0][2]+96), radius: 50 };
     L.pods = [rect(bounds.left,136,podW,floor-136),rect(console-196,136,bounds.right-console+196,floor-136)];
     // FIRE stands in the middle of the room beside the dish, as far from it as from the edge.
     L.fire = { x: (L.dish.x+L.dish.w+bounds.right)/2, y: 304+dy+keyShift, r: 58 };
@@ -207,8 +259,8 @@ import { validateInstruments } from "../src/protocol.mjs";
 /** Accept each valid field independently; invalid readouts fall back to local input. */
 export function gamepadInstruments(view) {
   const v = view?.kind === "gamepad" ? view.instruments : null;
-  const extra = { lcd: null, attitude: null };
-  for (const key of ["lcd", "attitude"]) {
+  const extra = { lcd: null, attitude: null, charge: null };
+  for (const key of ["lcd", "attitude", "charge"]) {
     try { if (v?.[key] != null) extra[key] = validateInstruments({ [key]: v[key] })[key]; } catch {}
   }
   return { rpm: typeof v?.rpm === "number" && Number.isFinite(v.rpm) && v.rpm >= 0 && v.rpm <= 1 ? v.rpm : null,

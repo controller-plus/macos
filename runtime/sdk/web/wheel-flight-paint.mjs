@@ -1,13 +1,14 @@
 import { paintLCDNotice } from "./lcd-text.mjs";
 // Canvas ports of WheelSurface.swift, FlightSurface.swift and SurfaceKit.swift.
 // All coordinates are the native 460-unit design; gamepad-paint supplies the materials.
-import { shade, circle, roundRect, pill, fill, linear, radial, shadow, inner, drop, text, recess, rubber, keyWell, printName, paintHeld, paintDpad, paintGroove, paintReadout, paintFinish, paintEffects, LINK_COLORS, linkOf, paintSignalDots } from "./gamepad-paint.mjs";
+import { shade, circle, roundRect, pill, fill, linear, radial, shadow, inner, drop, text, recess, rubber, keyWell, printName, paintHeld, paintDpad, paintReadout, paintFinish, paintEffects, LINK_COLORS, linkOf, paintSignalDots } from "./gamepad-paint.mjs";
 import { mix } from "./finish-catalogue.mjs";
 import { BUTTONS } from "../src/controls.mjs";
 import { label as lcdLabel, fitSize } from "./surface-paint.mjs";
 import { FACE_IDS } from "./gamepad-layout.mjs";
 import { isShape, paintFaceShape } from "./face-shapes.mjs";
 import { wheelLights, traceDash, tracePod } from "./surface-layout.mjs";
+import { paintBigWell, paintBigKey, paintEngineWell, paintEngineKey, paintDashReadout } from "./cockpit-paint.mjs";
 const TAU = Math.PI*2, rad = d => d*Math.PI/180;
 const box = r => [r.x,r.y,r.w,r.h];
 const rectPath = r => roundRect(...box(r),0);
@@ -100,9 +101,11 @@ function dashStatic(ctx,L,t,decorate) {
   inner(ctx,roundRect(...box(b),16),4,0,3,"#0009");fill(ctx,roundRect(...box(g),6),t.lcd);inner(ctx,roundRect(...box(g),6),4,0,2,"#0009");
   // The dash's small keys sit in shallow wells with their names printed flat below, as the
   // gamepad's SELECT, START and MENU do: the pills' wells 66 x 30, the round keys' 3 units larger.
-  for(const name of ["select","start"]){const c=L[name].center;keyWell(ctx,pill(c,66,30),t,c[1]-15,30);}
+  // A game's own dash has no SELECT, and START is an engine key with its name on it.
+  if(L.cockpit)paintEngineWell(ctx,L,t);
+  else for(const name of ["select","start"]){const c=L[name].center;keyWell(ctx,pill(c,66,30),t,c[1]-15,30);}
   for(const name of ["menu","center"]){const c=L[name].center;keyWell(ctx,circle(...c,23),t,c[1]-23,46);}
-  for(const name of ["menu","start","center"]){const c=L[name].center; printName(ctx,name==="center"?L.center.label:name.toUpperCase(),c[0],c[1]+(["menu","center"].includes(name)?32:30),11,t.print);}
+  for(const name of L.cockpit?["menu","center"]:["menu","start","center"]){const c=L[name].center; printName(ctx,name==="center"?L.center.label:name.toUpperCase(),c[0],c[1]+(["menu","center"].includes(name)?32:30),11,t.print);}
   if(L.mode==="wheel")recess(ctx,roundRect(L.hood.x+30,L.hood.y+4,L.hood.w-60,20,10),"#191919",8,20,.5);
   for(const end of L.ends){const r=inset(end,-4);recess(ctx,roundRect(...box(r),19),shade(t.recess,-.1),r.y,r.h,.8);}
 }
@@ -111,8 +114,15 @@ function edgeWell(ctx,r,name,color,t,word) {
   const well=inset(r,-8);recess(ctx,roundRect(...box(well),26),color,well.y,well.h,1.3);
   text(ctx,word,name.x,name.y,name.size,shade(t.print,-.3),{deboss:true,spacing:name.spacing,maxWidth:name.maxWidth});
 }
+/** The yellow and black ring round a FIRE key whose own radius is `r`; `out` is the ring's outer edge. */
+function stripedRing(ctx,x,y,r,out,t) {
+  const collar=circle(x,y,out);recess(ctx,collar,shade(t.dish,-.1),y-out,out*2,1.4);
+  const ring=new Path2D(collar);ring.addPath(circle(x,y,r+(out-r)*.38));ctx.save();ctx.clip(ring,"evenodd");
+  for(let k=0;k<24;k++){const p=new Path2D();p.moveTo(x,y);p.arc(x,y,out+4,k*Math.PI/12,(k+1)*Math.PI/12);p.closePath();fill(ctx,p,k%2?"#141418d9":"#f2c230d9");}ctx.restore();
+}
 /** The recess of the D-pad and the dish under the face keys, where the thumbs rest. */
 function thumbFields(ctx,L,t) {
+  if(L.cockpit){for(const key of L.big)key.look==="fire"?stripedRing(ctx,key.x,key.y,key.r*.84,key.r,t):paintBigWell(ctx,key,t);return;}
   const {center:[x,y],r}=L.cross,d=L.dish;
   recess(ctx,circle(x,y,r),t.recess,y-r,r*2);
   recess(ctx,roundRect(...box(d),d.radius),t.dish,d.y,d.h,L.mode==="wheel"?1:.8);
@@ -122,16 +132,12 @@ function wheelPods(ctx,L,t,decorate) {
   // The gas that stays rides in a dark well of its own; a pedal that springs back stands in the shell's.
   for(const [i,pedal] of [L.brake,L.gas].entries())edgeWell(ctx,pedal,L.pedalLabels[i],i&&L.gasStays?"#1b1b20":shade(t.recess,-.08),t,i?"GAS":"BRAKE");
   thumbFields(ctx,L,t);
-  const [south,east,west,north]=L.keys.map(([,x,y])=>[x,y]);
-  for(const [a,b] of [[west,north],[south,east]])paintGroove(ctx,a,b,L.keys[0][3],t);
 }
 function flightPods(ctx,L,t,decorate) {
   for(const [i,pod] of L.pods.entries())moduleBody(ctx,tracePod(L,i,new Path2D()),pod,t,decorate);
   edgeWell(ctx,L.well,L.throttleLabel,"#1b1b20",t,"THROTTLE");
-  const f=L.fire,collar=circle(f.x,f.y,f.r+16);recess(ctx,collar,shade(t.dish,-.1),f.y-f.r-16,(f.r+16)*2,1.4);
   thumbFields(ctx,L,t);
-  const ring=new Path2D(collar);ring.addPath(circle(f.x,f.y,f.r+6));ctx.save();ctx.clip(ring,"evenodd");
-  for(let k=0;k<24;k++){const p=new Path2D();p.moveTo(f.x,f.y);p.arc(f.x,f.y,f.r+20,k*Math.PI/12,(k+1)*Math.PI/12);p.closePath();fill(ctx,p,k%2?"#141418d9":"#f2c230d9");}ctx.restore();
+  if(L.fire)stripedRing(ctx,L.fire.x,L.fire.y,L.fire.r,L.fire.r+16,t);
 }
 function plate(ctx,L) {
   const b=L.plate,p=platePath(L),pods=new Path2D();for(let i=0;i<L.pods.length;i++)tracePod(L,i,pods);
@@ -238,8 +244,9 @@ function lever(ctx,L,t,s,held) {
 }
 function dashKeys(ctx,L,t,s,hostMissing) {
   // Seated in their wells: a short contact shadow, not a float.
-  for(const name of ["select","start"]){const r=L[name];rubber(ctx,pill(r.center,60,24),name==="select"&&hostMissing?{...t,rubber:"#a6364c"}:t,r.y,r.h,s[name],true);}
-  printName(ctx,hostMissing?"DISCONNECT":"SELECT",L.select.center[0],L.select.center[1]+30,hostMissing?9:11,t.print,{maxWidth:86}); // DISCONNECT too: its key is red, and red print could not be read on dark and mid-tone finishes
+  if(L.cockpit)paintEngineKey(ctx,L,{down:s.start,missing:hostMissing});
+  else for(const name of ["select","start"]){const r=L[name];rubber(ctx,pill(r.center,60,24),name==="select"&&hostMissing?{...t,rubber:"#a6364c"}:t,r.y,r.h,s[name],true);}
+  if(!L.cockpit)printName(ctx,hostMissing?"DISCONNECT":"SELECT",L.select.center[0],L.select.center[1]+30,hostMissing?9:11,t.print,{maxWidth:86}); // DISCONNECT too: its key is red, and red print could not be read on dark and mid-tone finishes
   for(const name of ["menu","center"]){const r=L[name],c=r.center;rubber(ctx,circle(...c,20),t,r.y,r.h,!!s[name],true);
     if(name==="menu")gear(ctx,c,20,shade(t.print,.25));
     else if(L.mode==="wheel")crosshair(ctx,c,7,shade(t.print,.25),2.4);
@@ -282,7 +289,7 @@ function statusGlass(ctx,L,t,s,status) {
 function lcd(ctx,L,t,s,status) {
   const g=L.glass;ctx.save();ctx.clip(rectPath(g));fill(ctx,rectPath(g),t.lcd);
   if(status.notice&&status.hint)paintLCDNotice(ctx,g,t.ink,status,Math.min(14,g.h*.17));
-  else if(status.instruments.lcd!==null)paintReadout(ctx,g,t.ink,status.instruments.lcd);
+  else if(status.instruments.lcd!==null)(L.cockpit?paintDashReadout:paintReadout)(ctx,g,t.ink,status.instruments.lcd);
   else statusGlass(ctx,L,t,s,status);
   ctx.fillStyle="#0000000b";for(let yy=g.y;yy<g.y+g.h;yy+=2)ctx.fillRect(g.x,yy,g.w,.65);ctx.restore();
 }
@@ -298,15 +305,20 @@ export function paintHardwareDynamic(ctx,L,t,s,status,now,drawRim,labels,cache=(
     cache("lever",`${s.throttle}/${s.brake}/${held}`,inset(L.well,-28,-20),off=>lever(off,L,t,s,held));
     attitude(ctx,L,s,status.instruments.attitude);
     const action = labels["face.south"] || "FIRE";
-    cache("fire",`${s.fire}/${action}`,{x:L.fire.x-L.fire.r-28,y:L.fire.y-L.fire.r-28,w:(L.fire.r+28)*2,h:(L.fire.r+28)*2},off=>faceKey(off,[L.fire.x,L.fire.y],L.fire.r,t.mixed?t.buttons[2]:"#d93a3f",action,t.mixed?t.labels[2]:"#fff",s.fire,false,t.mixed,t.buttonRims?.[2]));
+    if(L.fire)cache("fire",`${s.fire}/${action}`,{x:L.fire.x-L.fire.r-28,y:L.fire.y-L.fire.r-28,w:(L.fire.r+28)*2,h:(L.fire.r+28)*2},off=>faceKey(off,[L.fire.x,L.fire.y],L.fire.r,t.mixed?t.buttons[2]:"#d93a3f",action,t.mixed?t.labels[2]:"#fff",s.fire,false,t.mixed,t.buttonRims?.[2]));
   }
-  const {center:[x,y],arm}=L.cross,down=i=>s.keys.has(BUTTONS[i]);
-  cache("dpad",[12,13,14,15].map(down).join(),{x:x-arm-16,y:y-arm-16,w:(arm+16)*2,h:(arm+16)*2},off=>paintDpad(off,[x,y],arm,t,down));
-  for(const i of [0,1])cache(BUTTONS[4+i],down(4+i),inset(L.ends[i],-16),off=>endKey(off,L,t,i,down(4+i)));
+  const down=i=>s.keys.has(BUTTONS[i]);
+  if(L.cross){const {center:[x,y],arm}=L.cross;cache("dpad",[12,13,14,15].map(down).join(),{x:x-arm-16,y:y-arm-16,w:(arm+16)*2,h:(arm+16)*2},off=>paintDpad(off,[x,y],arm,t,down));}
+  for(const i of L.ends.keys())cache(BUTTONS[4+i],down(4+i),inset(L.ends[i],-16),off=>endKey(off,L,t,i,down(4+i)));
+  for(const key of L.big)paintBigKey(ctx,key,{down:s.keys.has(key.button),charge:status.instruments.charge?.[key.button]??null,angle:s.spin?.[key.button]?.angle||0,now},{cache,plain:(k,held)=>{
+    const pos=FACE_IDS.indexOf(k.button),fire=k.look==="fire",r=k.r*(fire?.84:.9),color=fire?"#d93a3f":pos<0?t.bumper:t.buttons[pos];
+    cache(k.button,`${held}/${k.label}`,{x:k.x-k.r-12,y:k.y-k.r-12,w:(k.r+12)*2,h:(k.r+12)*2},off=>faceKey(off,[k.x,k.y],r,color,k.label,fire||pos<0?"#fff":t.labels[pos],held,!fire&&!t.mixed&&(t.buttonFX??t.fx)==="neon",!fire&&t.mixed,fire?null:t.buttonRims?.[pos]));
+  }});
   for(const [id,x,y,r] of L.keys){const pos=FACE_IDS.indexOf(id);
     cache(id,`${s.keys.has(id)}/${labels[id]}`,{x:x-r-20,y:y-r-20,w:(r+20)*2,h:(r+20)*2},off=>faceKey(off,[x,y],r,t.buttons[pos],labels[id]||"",t.labels[pos],s.keys.has(id),!t.mixed&&(t.buttonFX??t.fx)==="neon",t.mixed,t.buttonRims?.[pos]));
   }
-  cache("dash-keys",`${s.select}/${s.start}/${!!s.menu}/${!!s.center}/${!!status.hostMissing}`,{x:L.menu.x-18,y:L.menu.y-16,w:L.center.x+L.center.w-L.menu.x+36,h:76},off=>dashKeys(off,L,t,s,status.hostMissing));
+  const last=L.cockpit?L.start:L.center;
+  cache("dash-keys",`${s.select}/${s.start}/${!!s.menu}/${!!s.center}/${!!status.hostMissing}`,{x:L.menu.x-18,y:L.menu.y-16,w:last.x+last.w-L.menu.x+36,h:88},off=>dashKeys(off,L,t,s,status.hostMissing));
   instruments(ctx,L,s,status,now,t);lcd(ctx,L,t,s,status);
 }
 
@@ -317,11 +329,13 @@ export function decorateHardware(ctx, l, t, skin, time = null) {
     const avoid = q => { const mask = new Path2D(); mask.rect(-4000,-4000,12000,12000); mask.addPath(q); c.clip(mask,'evenodd'); };
     const rect = (r,pad=0,corner=4) => avoid(roundRect(r.x-pad,r.y-pad,r.w+pad*2,r.h+pad*2,corner));
     rect(l.bezel,2,18);
-    for(const name of ['select','start','menu','center']) { const r=l[name]; rect({x:r.center[0]-48,y:r.center[1]-25,w:96,h:65}); }
+    for(const name of l.cockpit?['menu','center']:['select','start','menu','center']) { const r=l[name]; rect({x:r.center[0]-48,y:r.center[1]-25,w:96,h:65}); }
+    if(l.cockpit)avoid(circle(...l.start.center,l.start.w/2+6));
     for(const end of l.ends)rect(end,6,21);
     for(const well of l.mode==='wheel'?[l.brake,l.gas]:[l.well])rect(well,10,28);
     for(const r of l.mode==='wheel'?l.pedalLabels:[l.throttleLabel])rect({x:r.x-r.maxWidth/2,y:r.y-10,w:r.maxWidth,h:20},0,10);
-    avoid(circle(...l.cross.center,l.cross.r+2));rect(l.dish,2,l.dish.radius+2);
+    for(const key of l.big)avoid(circle(key.x,key.y,key.r+2));
+    if(l.cross){avoid(circle(...l.cross.center,l.cross.r+2));rect(l.dish,2,l.dish.radius+2);}
     if(l.fire)avoid(circle(l.fire.x,l.fire.y,l.fire.r+18));
     const body={width:l.W,height:l.H,outline:p};paintFinish(c,body,t,skin);
     if(time!==null)paintEffects(c,body,t,skin,time);

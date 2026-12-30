@@ -1,8 +1,9 @@
 import { NEUTRAL } from "./controls.mjs";
+import { validCharge } from "./cockpit.mjs";
 
 export const VERSION = 1;
 /** This SDK's version; the browser controller reports it as its app version. */
-export const SDK_VERSION = "0.43.0";
+export const SDK_VERSION = "0.44.1";
 /**
  * Controller app versions. A phone says which app and version it is in its hello
  * (`app: { platform, version }`); a game can require a minimum (`requires: { controller }`).
@@ -330,7 +331,7 @@ export function validateInstruments(value) {
   if (!object(value)) fail();
   const clean = {};
   for (const [key, v] of Object.entries(value)) {
-    if (!["rpm", "shift", "stall", "lcd", "attitude"].includes(key)) fail();
+    if (!["rpm", "shift", "stall", "lcd", "attitude", "charge"].includes(key)) fail();
     if (v !== null) {
       if (key === "rpm" && !finite(v, 0, 1)) fail();
       if ((key === "shift" || key === "stall") && typeof v !== "boolean") fail();
@@ -338,8 +339,9 @@ export function validateInstruments(value) {
         Array.from(v).some(line => typeof line !== "string" || line.length > 20 || !/^[\x20-\x7e]*$/.test(line)))) fail();
       if (key === "attitude" && (!object(v) || Object.keys(v).some(k => !["roll", "pitch"].includes(k)) ||
         !finite(v.roll, -180, 180) || !finite(v.pitch, -90, 90))) fail();
+      if (key === "charge" && !validCharge(v)) fail();
     }
-    clean[key] = v === null ? null : key === "lcd" ? [...v] : key === "attitude" ? { roll: v.roll, pitch: v.pitch } : v;
+    clean[key] = v === null ? null : key === "lcd" ? [...v] : key === "attitude" ? { roll: v.roll, pitch: v.pitch } : key === "charge" ? { ...v } : v;
   }
   return clean;
 }

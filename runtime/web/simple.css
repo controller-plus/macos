@@ -40,6 +40,8 @@
 .mode-tile b{font:700 14px/1.1 Body}
 /* A mode that still waits for something says so beside its name: the page stays as tall as ever. */
 @media(min-width:1180px){.studio .mode-slot:has(.mode-fix){display:flex;align-items:center;justify-content:center;gap:8px;height:40px;min-height:0}.studio .mode-slot:has(.mode-fix) .mode-tile{width:auto;min-width:min-content;flex:0 1 auto;height:40px;padding-inline:0;gap:8px}html .studio .mode-slot:has(.mode-fix) .mode-copy{min-width:min-content}html .studio .mode-slot:has(.mode-fix) .mode-copy b{overflow-wrap:normal}.studio .mode-slot .mode-help{flex:none;margin:0}.studio .mode-slot .mode-help .help{position:absolute;top:50%;transform:translateY(-50%);inset-inline-end:6px}}
+@media(min-width:1180px){.studio .mode-slot:has(.mode-fix) .mode-tile.on{padding-inline:6px}}
+@media(min-width:1180px) and (max-width:1319px){.studio .mode-slot:has(.mode-fix) .mode-tile.on .role-art{display:none}}
 .studio .mode-slot .mode-fix{max-width:104px;padding:5px 9px;border:1px solid #ffc83d66;border-radius:999px;font:700 11px/1.1 Body}
 .studio .mode-slot .mode-fix:hover{border-color:#ffc83d;background:#ffc83d1a}
 @media(max-width:1050px){.mode-tile{justify-content:flex-start;gap:7px;padding:4px 8px}.mode-slot .mode-choice-help{inset-inline-end:4px}}

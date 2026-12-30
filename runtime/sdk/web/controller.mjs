@@ -30,7 +30,8 @@ import { createLookTilt } from "./look-tilt.mjs";
 import { normalizeParts, partsOfLayout, namedLayout, nearestLayout, partRows, sideChoice, withSide, under, FIRST_IDS, PART_HELP, PART_SHORT, SHOULDER_SHORT } from "./gamepad-parts.mjs";
 import { createPressFeedback } from "./press-feedback.mjs";
 import { safeAreaReader } from "./safe-area.mjs";
-import { createConsoleMenu } from "./console-menu.mjs";
+import { createConsoleMenu, createGameMenu } from "./console-menu.mjs";
+import { usableMenu } from "../src/cockpit.mjs";
 import { track } from "./telemetry.mjs";
 import { typedCode, lookupJoinCode, pageJoinLink, localLink, JOIN_CODE_TEXT, CODE_LENGTH } from "./join-code.mjs";
 import { inputTime } from "./input-time.mjs";
@@ -159,7 +160,7 @@ function controllerStatus() {
   return { ...padStatus, onNoticePage: page => statusUI.noticePage(page), hostMissing: hostPresent === false || !!terminalCode, ended: terminalCode,
     ...(hostPresent === false ? { route: "WAITING FOR GAME", connected: false, link: "lost", quality: 0 } : {}) };
 }
-let gamePlays = false;
+let gamePlays = false, gameMenu = null; // gameMenu: a game's own open menu, on the menu console
 function updatePadStatus(values = {}) {
   Object.assign(padStatus, values);
   const status = controllerStatus();
@@ -172,6 +173,8 @@ function updatePadStatus(values = {}) {
   if (!session?.ready || terminalCode || !navigator.onLine) surfaceNeedsView = true;
   // A gas that stays never outlives this: at zero when the game or the link goes, and when it comes.
   if (gamePlays !== surfaceCanPlay()) { gamePlays = !gamePlays; surface?.dropGas(); }
+  // Without the game its menu is gone too: the controller comes back and says what happened.
+  if (gameMenu && !surfaceCanPlay()) showGamepad();
   surfaceSteps([()=>drawn?.setConnection(surfaceStatus(), surfaceNeedsView || !surfaceCanPlay(), testConnectionPaused)]);
 }
 function surfaceCanPlay() { return !!session?.ready && navigator.onLine && !terminalCode && hostPresent !== false && !waitingForController; }
@@ -193,6 +196,7 @@ function updateHostPresence(value) {
   if (!value) statusUI.setMessage(null);
   updatePadStatus();
   statusUI.show(value ? null : "G2", "", "host");
+  if (value && latestView?.menu) showGamepad();
 }
 // A local message (an error, a permission notice) shows over a game's readout until it clears;
 // the game's own hint (local: false) does not hide its readout.
@@ -493,6 +497,25 @@ function showSurface() {
   surface.setPaused($("options").open || !$("entry").hidden);
   resendSurface();
 }
+// A game's own open menu (a view's `menu`): the menu console takes the controller's place, whichever it is.
+const gameMenuBox = document.createElement("div");
+gameMenuBox.id = "game-menu"; gameMenuBox.className = "pad"; gameMenuBox.hidden = true;
+$("pad").after(gameMenuBox);
+function showGameMenu(menu) {
+  $("pad").hidden = true; $("private-view").hidden = true; hideSurface();
+  if (gameMenu) { gameMenu.set(menu); return; }
+  gameMenuBox.hidden = false;
+  gameMenu = createGameMenu({ element: gameMenuBox, menu, theme: () => mixTheme(looks.look), animation: () => animation, onDraw: viewDrawn,
+    onPress: kind => pressFeedback.press(kind), onMenu: () => $("settings-button").click(), onRow: row => sendControllerEvent("menu", { row }),
+    onChange: (buttons, timing) => { input.axes.fill(0); input.buttons = buttons; sendInput(false, timing); } });
+  gameMenu.setTurn(turn);
+}
+function hideGameMenu() {
+  if (!gameMenu) return;
+  gameMenu.destroy(); gameMenu = null; gameMenuBox.hidden = true; gameMenuBox.replaceChildren();
+  // A key held as the menu closes belongs to the menu.
+  input.buttons.fill(0); sendInput(true);
+}
 function hideSurface() {
   if ($("surface").hidden) return;
   $("surface").hidden = true;
@@ -538,7 +561,13 @@ function showGamepad() {
   hideDrawn();
   document.documentElement.classList.add("playing-pad");
   document.documentElement.classList.toggle("playing-remote",controlMode === "remote");
-  gamepad?.setPaused(controlMode !== "gamepad");
+  const menu = controlMode !== "remote" && surfaceCanPlay() ? usableMenu(latestView?.menu) : null;
+  gamepad?.setPaused(controlMode !== "gamepad" || !!menu);
+  if (menu) {
+    hideRemote(); showGameMenu(menu); applyTurn();
+    return;
+  }
+  hideGameMenu();
   if (controlMode === "remote") {
     $("pad").hidden = true; $("private-view").hidden = true; hideSurface(); showRemote();
   } else if (controlMode !== "gamepad") {
@@ -599,6 +628,7 @@ function testControls() {
     return targets.map(t => ({ ...t, id: counts.get(t.id) > 1 ? t.path || t.id : t.id }));
   }
   if (!$("pad").hidden) return gamepad?.targets() || [];
+  if (gameMenu) return gameMenu.targets();
   if (!$("surface").hidden && surface) {
     const l = surface.layout, bounds = $("surface").getBoundingClientRect(), out = [];
     const point = p => testViewportPoint(p.map(v => v * l.scale), bounds, turn);
@@ -612,17 +642,20 @@ function testControls() {
       const value = surface.valueTracks[id];
       return { track: { ...value, start: point(value.start), end: point(value.end) } };
     };
-    for (const [id, field, label] of [["options", "menu", "Menu"], ["menu.select", "select", hostPresent === false || terminalCode ? "Disconnect" : "Select"], ["menu.start", "start", "Start"], ["calibrate", "center", l.center.label]]) add(id, field === "menu" ? "menu" : "button", label, dashTargets(l)[field]);
+    const gone = hostPresent === false || !!terminalCode, leave = l.cockpit ? "start" : "select";
+    for (const [id, field, label] of [["options", "menu", "Menu"], ["menu.select", "select", "Select"], ["menu.start", "start", "Start"], ["calibrate", "center", l.center.label]])
+      if (l[field]) add(id, field === "menu" ? "menu" : "button", gone && field === leave ? "Disconnect" : label, dashTargets(l)[field]);
     for (const [id, x, y, r] of l.keys) add(id, "button", spokenLabel(labels()[id]) || id, circle(x, y, r));
+    for (const key of l.big) add(key.button, "button", key.label, circle(key.x, key.y, key.r));
     if (!surface.state.tilt && typeof globalThis.DeviceMotionEvent !== "undefined") add("tilt", "tilt", "Tap for tilt", { x: l.cx - 76, y: l.cy + l.R * .6 - 16, w: 152, h: 32 });
     for (const end of endTargets(l)) add(end.id, "button", end.id === "shoulder.left" ? "L" : "R", end);
-    for (const {id, center: [x,y], width, height} of dpadTargets({ dpad: l.cross.center, arm: l.cross.arm, screen: l })) add(id, "button", id.replace("dpad.", "D-pad "), { x: x - width / 2, y: y - height / 2, w: width, h: height });
+    if (l.cross) for (const {id, center: [x,y], width, height} of dpadTargets({ dpad: l.cross.center, arm: l.cross.arm, screen: l })) add(id, "button", id.replace("dpad.", "D-pad "), { x: x - width / 2, y: y - height / 2, w: width, h: height });
     if (controlMode === "wheel") {
       add("trigger.left", "pedal", "Brake", l.brake, track("trigger.left"));
       add("trigger.right", "pedal", "Gas", l.gas, track("trigger.right"));
       add("wheel", "wheel", "Wheel", circle(l.cx, l.cy, l.R), { arc: { center: point([l.cx, l.cy]), start: vector([0, -l.R * .8]), right: vector([l.R * .8, 0]) } });
     } else {
-      add("face.south", "button", faceLabelsOf(latestView) ? spokenLabel(surfaceLabels()["face.south"]) : "Fire", circle(l.fire.x, l.fire.y, l.fire.r));
+      if (l.fire) add("face.south", "button", faceLabelsOf(latestView) ? spokenLabel(surfaceLabels()["face.south"]) : "Fire", circle(l.fire.x, l.fire.y, l.fire.r));
       add("throttle", "lever", "Throttle", l.lever, track("throttle"));
       add("trigger.left", "pedal", "Brake", { ...l.lever, y: l.lever.y + l.lever.h, h: l.brakeRoom }, track("trigger.left"));
       add("stick.left", "stick", "Flight stick", circle(l.cx, l.cy, l.R), { drag: { x: vector([l.R * .6, 0]), y: vector([0, l.R * .6]) } });
@@ -731,6 +764,7 @@ function showDrawn(view, actions = {}) {
   root.classList.remove("playing-pad");
   root.classList.add("playing-surface");
   gamepad?.setPaused(true);
+  hideGameMenu();
   hideSurface();
   $("pad").hidden = true;
   $("private-view").hidden = true;
@@ -834,6 +868,7 @@ function renderView(view) {
   if (waiting) {
     if (!terminalCode) showWaitingStatus();
     latestView = view;
+    if (gameMenu) showGamepad();
   queueMicrotask(()=>announceMode(view));
     requestAnimationFrame(viewDrawn);
     return;
@@ -1622,6 +1657,7 @@ $("animation-toggle").addEventListener("change", (e) => {
 });
 function leaveRoom() {
   neutralize();
+  hideGameMenu();
   // Only an explicit exit expresses intent. Socket loss, a reload and changing tabs keep the seat.
   // Send before closing the socket. The host may choose to release this player's seat.
   if (session?.ready && session.role === "player" && !computerPeer && !latestView?.desktop && latestView?.kind !== "desktop") {
@@ -1904,7 +1940,7 @@ let mixMessage = '', mixNoticeActive=false;
 const looks = createLookStore({ read:key=>storeRead('localStorage',key), write:(key,value)=>storeWrite('localStorage',key,value), track,
   change:(look,state)=>{
     skin=finishOf(look);syncFinishChoices();
-    const theme=mixTheme(look);gamepad?.setTheme(theme);surface?.setTheme(theme,animation);drawn?.setTheme(theme,animation);remote?.setTheme(theme,animation);
+    const theme=mixTheme(look);gamepad?.setTheme(theme);gameMenu?.setTheme(theme,animation);surface?.setTheme(theme,animation);drawn?.setTheme(theme,animation);remote?.setTheme(theme,animation);
     mixMessage=state.preview?'Preview · Get Pro in the phone app to keep this look.':state.ended?'Preview ended · Get Pro in the phone app to keep this look.':state.saved?'Look saved on this controller.':'';
     const note=document.querySelector('.mix-notice');if(note)note.textContent=mixMessage;
     if(mixNoticeActive&&!state.ended){statusUI.setMessage(null);mixNoticeActive=false;}
@@ -1981,10 +2017,11 @@ turnBox.append(document.querySelector("header.top"), $("play"));
 // Touch screens show the controller in landscape, as the apps do: a phone or a tablet held
 // upright gets it turned (a tablet's tall screen would otherwise stretch the controller).
 const phoneScreen = () => matchMedia("(pointer: coarse)").matches;
-function applyTurn(isGamepad = !$("pad").hidden || !$("surface").hidden || (["surface",...PRIVATE_VIEW_KINDS].includes(latestView?.kind) && !$("drawn").hidden)) {
+function applyTurn(isGamepad = !$("pad").hidden || !$("surface").hidden || !!gameMenu || (["surface",...PRIVATE_VIEW_KINDS].includes(latestView?.kind) && !$("drawn").hidden)) {
   const portrait = innerHeight > innerWidth;
   const covered = $("options").open || $("connection-sheet").open || $("name-prompt").open || $("settings-consent").open || !$("entry").hidden || document.hidden;
   gamepad?.setPaused(covered || $("pad").hidden);
+  gameMenu?.setPaused(covered);
   surfaceSteps([()=>drawn?.setPaused(covered || $("drawn").hidden)]);
   surface?.setPaused(covered || $("surface").hidden);
   remote?.setPaused(covered || $("remote").hidden);
@@ -2000,6 +2037,7 @@ function applyTurn(isGamepad = !$("pad").hidden || !$("surface").hidden || (["su
   surface?.setTurn(turn);
   if (tilt) { gravitySign=0; losePadTilt(); }
   gamepad?.setTurn(turn);
+  gameMenu?.setTurn(turn);
   surfaceSteps([()=>drawn?.setTurn(turn)]);
   neutralize?.();
 }

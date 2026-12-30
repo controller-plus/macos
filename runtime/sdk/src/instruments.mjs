@@ -1,5 +1,6 @@
 import { ProtocolError, validateInstruments, validateViewId, validateRemoteView, validateNotice, validatePlayerLabel, validatePlayerColor } from "./protocol.mjs";
 import { normalizeSurface } from "./surface.mjs";
+import { usableCockpit, usableMenu } from "./cockpit.mjs";
 
 export function mergeInstruments(current, patch) {
   const next = { ...validateInstruments(current ?? {}) };
@@ -47,6 +48,11 @@ export function privateView(view, options) {
     view = { ...view };
     if (instruments) view.instruments = instruments;
     else delete view.instruments;
+  }
+  // A game's own wheel and its open menu: what is wrong is left out, so a view never fails over a button.
+  if (view.kind === "gamepad" && (view.cockpit !== undefined || view.menu !== undefined)) {
+    const { cockpit, menu, ...rest } = view, buttons = usableCockpit(cockpit), list = usableMenu(menu);
+    view = { ...rest, ...(buttons ? { cockpit: buttons } : {}), ...(list ? { menu: list } : {}) };
   }
   let surface = null;
   if (view.kind === "surface") {
