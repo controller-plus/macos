@@ -1,7 +1,8 @@
 import { tr } from './locale.mjs';
 import {FINISHES,FINISH_SHELVES,finishName,proSetting,legacySettingAllowed} from './look-model.mjs';
 import {PARTS,lookFromRows,candidateLook,mixTheme,finishOf,needsPro,partName,settingAllows,cleanSavedLooks,surpriseLook,validPart} from '../sdk/web/look-mix.mjs';
-import {paintPartChip} from './mix-chip.mjs';
+import {showPartChip} from './mix-chip.mjs';
+import {watchPixelFonts} from '../sdk/web/pixel-font.mjs';
 import {track} from '../sdk/web/telemetry.mjs';
 import {previewSound} from './look-preview.mjs';
 import {phonePreview} from './look-options.mjs';
@@ -21,7 +22,7 @@ export function createLookStudio({phone,side,pro=null,preview,set,offer,visit=0,
  const options={finish:'finish',layout:'layout',triggers:'triggers',labels:'labels','remote-hand':'hand','remote-buttons':'remoteButtons','remote-stick':'remoteStick',mode:'mode','pixel-fx':'pixelFX',effects:'effects','controller-color':'colour','lcd-color':'lcdColour'};
  const gallery=el('div',{className:'finish-gallery'}),nav=el('div',{className:'shelf-chips',role:'tablist',ariaLabel:tr('Finish shelves')}),chips=[],panels=[],partTiles=[];
  const oldScroll=scrollPositions.get(phone.id);let activeShelf=null,picked=false;
- function openShelf(id,byOwner=false){activeShelf=id;if(byOwner)picked=true;for(const chip of chips){const on=chip.dataset.shelf===id||chip.dataset.shelf==='free'&&id!=='mix-match';chip.setAttribute('aria-selected',String(on));chip.tabIndex=on?0:-1;}for(const panel of panels)panel.hidden=(panel.dataset.shelf==='mix-match')!==(id==='mix-match');gallery.hidden=id==='mix-match';shelfBox.hidden=gallery.hidden;requestAnimationFrame(revealParts);}
+ function openShelf(id,byOwner=false){activeShelf=id;if(byOwner)picked=true;for(const chip of chips){const on=chip.dataset.shelf===id||chip.dataset.shelf==='free'&&id!=='mix-match';chip.setAttribute('aria-selected',String(on));chip.tabIndex=on?0:-1;}for(const panel of panels)panel.hidden=(panel.dataset.shelf==='mix-match')!==(id==='mix-match');gallery.hidden=id==='mix-match';shelfBox.hidden=gallery.hidden;paintParts();requestAnimationFrame(revealParts);}
  function addChip(id,name){const chip=el('button',{type:'button',className:'shelf-chip',textContent:name,role:'tab'});chip.dataset.shelf=id;chip.dataset.focusKey='shelf:'+id;chip.id='shelf-tab-'+id;chip.setAttribute('aria-controls','shelf-panel-'+id);chip.onclick=()=>openShelf(id,true);nav.append(chip);chips.push(chip);}
  nav.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const at=chips.indexOf(document.activeElement),next=e.key==='Home'?0:e.key==='End'?chips.length-1:(at+(e.key==='ArrowLeft'?-1:1)+chips.length)%chips.length;chips[next].click();chips[next].focus();};
  function revealParts(){if(dead)return;for(const group of side.querySelectorAll('[data-part]')){const chosen=group.querySelector('[aria-checked=true]');if(!chosen)continue;const g=group.getBoundingClientRect(),c=chosen.getBoundingClientRect();if(c.left<g.left||c.right>g.right)group.scrollLeft+=c.left-g.left-(g.width-c.width)/2;}}
@@ -29,8 +30,21 @@ export function createLookStudio({phone,side,pro=null,preview,set,offer,visit=0,
   for(const tile of gallery.querySelectorAll('[data-finish]')){const on=tile.dataset.finish===(hasMix?finishOf(current):value('finish'));tile.classList.toggle('on',on);tile.setAttribute('aria-checked',String(on));}
   for(const group of side.querySelectorAll('[data-part]')){const part=group.dataset.part;for(const tile of group.querySelectorAll('[role=radio]')){const on=tile.dataset.value===current[part];tile.classList.toggle('on',on);tile.setAttribute('aria-checked',String(on));tile.tabIndex=on?0:-1;}if(!group.querySelector('[tabindex="0"]'))group.querySelector('[role=radio]')?.setAttribute('tabindex','0');const name=side.querySelector('[data-part-name='+part+']');if(name)name.textContent=saidPart(part,current[part]);}
   const theme=mixTheme(current);for(const input of side.querySelectorAll('[data-part-colour]'))input.value=input.dataset.partColour==='body'?theme.top.slice(0,7):theme.buttons[Number(input.dataset.colourIndex)];
-  for(const tile of partTiles)paintPartChip(tile.canvas,tile.part,tile.value,current);
-  requestAnimationFrame(revealParts);
+  paintParts();requestAnimationFrame(revealParts);
+ }
+ // The pictures of Mix and match are painted only while it is open: at once where they were painted before, then
+ // the ones around each chosen tile, and the rest a few at a time, so a click never waits for them.
+ let painting,fontsReady=null;
+ function paintParts(){
+  clearTimeout(painting);if(dead||!partTiles.length||activeShelf!=='mix-match')return;
+  const panel=panels.at(-1),fonts=new AbortController();
+  if(!fontsReady){stops.push(()=>{clearTimeout(painting);fonts.abort();});fontsReady=watchPixelFonts(paintParts,fonts.signal);}
+  if(!fontsReady())return;
+  const away=tile=>Math.abs(tile.at-(partTiles.find(t=>t.part===tile.part&&t.value===current[tile.part])?.at??0));
+  const left=partTiles.filter(t=>!showPartChip(t.canvas,t.part,t.value,current,false)).map(t=>[away(t),t]).sort((a,b)=>a[0]-b[0]);
+  panel.setAttribute('aria-busy',String(left.length>0));
+  const some=until=>{while(left.length&&performance.now()<until){const [,t]=left.shift();showPartChip(t.canvas,t.part,t.value,current);}if(left.length)painting=setTimeout(()=>some(performance.now()+8),0);else panel.setAttribute('aria-busy','false');};
+  if(left.length)some(performance.now()+40);
  }
  function reset(){current=lookFromRows(phone.settings||[]);preview({});note.textContent='';selection();for(const input of [...fields.values()].flatMap(f=>[...f.querySelectorAll('[data-setting-id]')])){const val=value(input.dataset.settingId);if(input.matches('[role=radiogroup]'))for(const tile of input.children){const on=tile.dataset.value===val;tile.classList.toggle('on',on);tile.setAttribute('aria-checked',String(on));tile.tabIndex=on?0:-1;}else showValue(input,val);}}
  function apply(id,next,title){
@@ -66,7 +80,7 @@ export function createLookStudio({phone,side,pro=null,preview,set,offer,visit=0,
   const panel=el('section',{className:'mix-panel'}),heading=el('h5',{},el('span',{textContent:tr('Mix and match')}),el('span',{className:'pro-tag',textContent:'PRO'}));heading.dataset.helpOption='mix-match';panel.dataset.shelf='mix-match';panel.id='shelf-panel-mix-match';panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby','shelf-tab-mix-match');panels.push(panel);addChip('mix-match',tr('Mix and match'));const head=el('div',{className:'mix-head'},heading);panel.append(head);side.append(panel);
   for(const part of PARTS){const id='look-'+part,r=row(id),label=el('div',{className:'inspector-field mix-field'}),name=el('small',{textContent:saidPart(part,current[part])});name.dataset.partName=part;
    label.dataset.helpOption=id;label.append(el('span',{},el('b',{textContent:tr(r.title)}),name));const group=el('div',{className:'mix-strip',role:'radiogroup',ariaLabel:tr(r.title)});group.dataset.part=part;panel.append(label);
-   for(const [v,said]of r.options){const n=saidPart(part,v,said),b=el('button',{type:'button',className:'mix-tile',title:n,tabIndex:v===current[part]?0:-1});b.dataset.value=v;b.dataset.focusKey=id+':'+v;b.setAttribute('role','radio');b.setAttribute('aria-label',n);b.onclick=()=>apply(id,v,tr('this mix'));const canvas=el('canvas');partTiles.push({canvas,part,value:v});b.append(canvas,el('span',{textContent:n}));group.append(b);}keyboardChoices(group);
+   for(const [v,said]of r.options){const n=saidPart(part,v,said),b=el('button',{type:'button',className:'mix-tile',title:n,tabIndex:v===current[part]?0:-1});b.dataset.value=v;b.dataset.focusKey=id+':'+v;b.setAttribute('role','radio');b.setAttribute('aria-label',n);b.onclick=()=>apply(id,v,tr('this mix'));const canvas=el('canvas');partTiles.push({canvas,part,value:v,at:group.children.length});b.append(canvas,el('span',{textContent:n}));group.append(b);}keyboardChoices(group);
    if(r.custom){const colours=el('div',{className:'mix-colours'},el('span',{textContent:part==='body'?tr('Own colour'):tr('Own colours')})),theme=mixTheme(current),inputs=[];
     for(const [i,v]of (part==='body'?[theme.top.slice(0,7)]:theme.buttons).entries()){const input=el('input',{type:'color',value:v,ariaLabel:part==='body'?tr('Own body colour'):[tr('Top button colour'),tr('Right button colour'),tr('Bottom button colour'),tr('Left button colour')][i]});input.dataset.partColour=part;input.dataset.colourIndex=String(i);input.dataset.helpOption=id;input.dataset.focusKey=id+':custom:'+i;inputs.push(input);colours.append(input);input.onchange=()=>apply(id,inputs.map(c=>c.value).join(','),tr('these colours'));}label.append(colours);}
    label.append(turning(group,92));

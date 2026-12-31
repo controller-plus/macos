@@ -280,8 +280,10 @@ function renderStage(){
  // The phones (state) and the profiles they use (desktop-status) come as two frames of one revision.
  // A page drawn between them would show the profile as it was before the change for a moment, and
  // drop the keyboard's place in it. The profiles follow at once: the page waits for them, a quarter
- // of a second at most.
- if(stageKey&&catalogRevision<roomRevision&&!stageOverdue){stageTimer??=setTimeout(()=>{stageTimer=null;stageOverdue=true;renderStage();},250);return;}
+ // of a second at most. The first page waits longer: only that frame says what this computer allows, and
+ // until then three tabs would be off and ask for an access it may have had for long.
+ const first=catalogRevision<0;
+ if((stageKey||first)&&catalogRevision<roomRevision&&!stageOverdue){stageTimer??=setTimeout(()=>{stageTimer=null;stageOverdue=true;renderStage();},first?2000:250);return;}
  clearTimeout(stageTimer);stageTimer=null;stageOverdue=false;stageKey=key;
  const stage=$('stage-phone'),active=document.activeElement,focused=active?.dataset.focusKey,selection=typeof active?.selectionStart==='number'?[active.selectionStart,active.selectionEnd,active.selectionDirection]:null,written=active?.value;
  // The page keeps its place, and the line that is open, when a phone report or a save redraws it.

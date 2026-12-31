@@ -1,6 +1,6 @@
 import { tr } from './locale.mjs';
 import {capitals} from './said-surface.mjs';
-import {mixTheme,matchedLook,luminance} from '../sdk/web/look-mix.mjs';
+import {PARTS,mixTheme,matchedLook,luminance} from '../sdk/web/look-mix.mjs';
 import {paintPlastic,paintFinish,paintEffects,roundRect,circle,fill,linear,radial,inner,drop,shade,text} from '../sdk/web/gamepad-paint.mjs';
 
 /** A button of a mixed look at rest, as the wheel paints its four: a lit edge, a flat middle and its letter. */
@@ -39,4 +39,22 @@ export function paintPartChip(canvas,part,value,current=matchedLook()){
   fill(ctx,roundRect(62,44,596,292,35),t.bezel);fill(ctx,roundRect(87,69,546,242,13),t.lcd);
   ctx.fillStyle=t.ink;ctx.font='700 82px Pixel,monospace';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(capitals(tr('READY')),W/2,H/2,500);
  }
+}
+
+// The page is drawn again whenever its phone changes, and Mix and match has more than two hundred of these pictures.
+// Each one is painted once and kept: a page drawn again only copies it.
+const kept=new Map(),shows=new WeakMap(),KEEP=500;
+/** Shows a part's picture on its canvas. Returns false when it is not painted yet and `paint` is false. */
+export function showPartChip(canvas,part,value,current,paint=true){
+ const key=JSON.stringify([part,value,PARTS.map(p=>current[p]),part==='screen'?capitals(tr('READY')):'']);
+ if(shows.get(canvas)===key)return true;
+ let picture=kept.get(key);
+ if(!picture){
+  if(!paint)return false;
+  picture=document.createElement('canvas');paintPartChip(picture,part,value,current);
+  if(kept.size>=KEEP)kept.delete(kept.keys().next().value);
+  kept.set(key,picture);
+ }
+ canvas.width=picture.width;canvas.height=picture.height;canvas.getContext('2d').drawImage(picture,0,0);
+ canvas.style.background=picture.style.background;shows.set(canvas,key);return true;
 }

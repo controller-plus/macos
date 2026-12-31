@@ -90,10 +90,11 @@ test('mix strips: visible effects, and tiles told apart by picture or name, on a
  const {page,p}=await fixture(t);p.frame({type:'settings',settings:mixSettings()});p.frame({type:'status',pro:true,settingsKeys:mixSettings().map(r=>r.id)});await page.waitForSelector('.mix-panel');if(await page.$('.shelf-chip'))await clickWhenReady(page,'.shelf-chip[data-shelf=mix-match]');
  const result=await page.evaluate(async()=>{
   const {createLookStudio}=await import('/web/look-studio.mjs'),{matchedLook,mixRows,finishOf}=await import('/sdk/web/look-mix.mjs'),{FINISHES,finishName}=await import('/sdk/web/finish-catalogue.mjs');
+  const painted=async side=>{while(side.querySelector('.mix-panel').getAttribute('aria-busy')!=='false')await new Promise(r=>setTimeout(r,5));};
   const errors=[],effectArtMinimum={},bodyImages={};const same={};let pairs=0;const root=document.createElement('div');root.className='hero';root.style.cssText='position:fixed;top:0;left:0;width:260px;height:700px;background:#0a0912';document.body.append(root);
   for(const body of ['classic','brick','graphite','snow','sand','slate','olive']){
    const look={...matchedLook(body),buttons:'tangerine',effect:'none'},side=document.createElement('aside'),inspector=document.createElement('div');side.className='look-side';inspector.className='inspector';root.replaceChildren(side,inspector);
-   const {stop}=createLookStudio({phone:{id:'chip-'+body,settings:[{id:'finish',title:'Finish',value:finishOf(look),options:FINISHES.map(id=>[id,finishName(id)])},...mixRows(look)],pro:true},side,inspector,preview(){},set(){},offer(){}});
+   const {stop}=createLookStudio({phone:{id:'chip-'+body,settings:[{id:'finish',title:'Finish',value:finishOf(look),options:FINISHES.map(id=>[id,finishName(id)])},...mixRows(look)],pro:true},side,inspector,preview(){},set(){},offer(){}});await painted(side);
    for(const group of side.querySelectorAll('[data-part]')){const part=group.dataset.part,tiles=[...group.querySelectorAll('.mix-tile')];const images=tiles.map(tile=>{const source=tile.querySelector('canvas'),c=document.createElement('canvas');c.width=68;c.height=42;const ctx=c.getContext('2d');ctx.fillStyle=getComputedStyle(source).backgroundColor==='rgba(0, 0, 0, 0)'?'#211c2e':getComputedStyle(source).backgroundColor;ctx.fillRect(0,0,68,42);ctx.drawImage(source,0,0,68,42);return {id:tile.dataset.value,name:tile.querySelector('span')?.textContent.trim(),data:ctx.getImageData(0,0,68,42).data};});
     if(part==='effect'){
      bodyImages[body]=Array.from(images.find(i=>i.id==='none').data);
@@ -108,9 +109,30 @@ test('mix strips: visible effects, and tiles told apart by picture or name, on a
    }stop();
   }
   const custom='#ffffff,#000000,#000000,#000000',look={...matchedLook('slate'),buttons:custom},side=document.createElement('aside'),inspector=document.createElement('div');side.className='look-side';inspector.className='inspector';root.replaceChildren(side,inspector);
-  const {stop}=createLookStudio({phone:{id:'custom-contrast',settings:[{id:'finish',title:'Finish',value:'mix',options:FINISHES.map(id=>[id,finishName(id)])},...mixRows(look)],pro:true},side,inspector,preview(){},set(){},offer(){}});
+  const {stop}=createLookStudio({phone:{id:'custom-contrast',settings:[{id:'finish',title:'Finish',value:'mix',options:FINISHES.map(id=>[id,finishName(id)])},...mixRows(look)],pro:true},side,inspector,preview(){},set(){},offer(){}});await painted(side);
   const own=[...side.querySelectorAll('[data-part=buttons] .mix-tile')].find(e=>e.dataset.value===custom).querySelector('canvas'),well=Array.from(own.getContext('2d').getImageData(44,44,1,1).data);stop();
   if((well[0]+well[1]+well[2])/3<120)errors.push({reason:'dark custom buttons need a light backing',well});
   root.remove();const distinctBodies=new Set(Object.values(bodyImages).map(a=>JSON.stringify(a))).size;if(distinctBodies!==7)errors.push({reason:'effect tiles did not follow the chosen body',distinctBodies});return {pairs,same,effectArtMinimum,distinctBodies,customBackingPixel:well,errorCount:errors.length,errors};
  });await record('mix-tiles',result);assert.equal(result.errorCount,0);
+});
+
+test('Mix and match is painted only while it is open, and a page drawn again already has its pictures',{timeout:60000},async t=>{
+ const {page,p}=await fixture(t);p.frame({type:'settings',settings:mixSettings()});p.frame({type:'status',pro:true,settingsKeys:mixSettings().map(r=>r.id)});await page.waitForSelector('.mix-panel');
+ const chips=()=>page.$$eval('.mix-tile canvas',all=>[all.length,all.filter(c=>c.width===160&&c.height===84).length]);
+ const [count,before]=await chips();assert.ok(count>60);assert.equal(before,0);
+ await clickWhenReady(page,'.shelf-chip[data-shelf=mix-match]');await page.waitForSelector('.mix-panel[aria-busy=false]');assert.deepEqual(await chips(),[count,count]);
+ // The page is drawn again (another delay setting from the phone): the pictures are there in the same moment.
+ const redrawn=page.evaluate(()=>new Promise(done=>{const old=document.querySelector('.mix-panel');new MutationObserver((_,o)=>{const now=document.querySelector('.mix-panel');if(now&&now!==old){o.disconnect();done([...now.querySelectorAll('.mix-tile canvas')].filter(c=>c.width!==160).length);}}).observe(document.getElementById('stage-phone'),{childList:true,subtree:true});}));
+ p.frame({type:'settings',settings:mixSettings().map(r=>r.id==='effects'?{...r,value:r.value==='on'?'off':'on'}:r)});p.frame({type:'status',pro:false,settingsKeys:mixSettings().map(r=>r.id)});assert.equal(await redrawn,0);
+});
+
+test('the first page waits for what this computer allows: no tab is off for a moment, and the first click counts',{timeout:60000},async t=>{
+ const {page}=await fixture(t);
+ await page.evaluateOnNewDocument(()=>{
+  const add=WebSocket.prototype.addEventListener;WebSocket.prototype.addEventListener=function(type,fn,...rest){return add.call(this,type,type!=='message'?fn:e=>{let f;try{f=JSON.parse(e.data);}catch{}if(f?.type==='desktop-status')setTimeout(()=>fn(e),700);else fn(e);},...rest);};
+  window.off=[];addEventListener('DOMContentLoaded',()=>new MutationObserver(()=>{for(const b of document.querySelectorAll('.mode-tile:disabled'))window.off.push(b.dataset.mode);}).observe(document.body,{childList:true,subtree:true}));
+ });
+ await page.reload({waitUntil:'load'});await page.waitForSelector('.mode-tile[data-mode=deck]');
+ await page.evaluate(()=>document.querySelector('.mode-tile[data-mode=deck]').click());await page.waitForSelector('.mode-tile.on[data-mode=deck]',{timeout:5000});
+ assert.deepEqual(await page.evaluate(()=>window.off),[]);
 });

@@ -16,6 +16,10 @@ import { previewRemote, remoteFit } from "./look-remote-layout.mjs";
 import { paintFinish, paintRemote, paintPixelBurst } from "./look-art.mjs";
 import { PREVIEW_SOUNDS, previewSamples } from "./look-sounds.mjs";
 
+// The glow of a large picture takes longer to paint than the controller. The last few are kept, so a page that
+// is drawn again copies its own.
+const glows = new Map(), GLOWS = 6;
+
 // Shared controller geometry and paint functions, native palettes and sound formulas.
 export function mountLookPreview(host, options = {}) {
   const { finish = "classic", layout = "classic", mode = "gamepad", triggers = "inner", effects = true,
@@ -64,10 +68,15 @@ export function mountLookPreview(host, options = {}) {
     glowKey = key;
     Object.assign(glow.style, { left: -left + "px", top: -top + "px", width: w + "px", height: h + "px" });
     glow.width = Math.round(w * dpr); glow.height = Math.round(h * dpr);
-    const g = glow.getContext("2d"); g.setTransform(dpr * v.scale, 0, 0, dpr * v.scale, dpr * (v.x + left), dpr * (v.y + top));
+    const g = glow.getContext("2d"), known = w * h > 60000 && mode + key + JSON.stringify(l), painted = known && glows.get(known);
+    if (painted) { glows.delete(known); glows.set(known, painted); g.drawImage(painted, 0, 0); return; }
+    g.setTransform(dpr * v.scale, 0, 0, dpr * v.scale, dpr * (v.x + left), dpr * (v.y + top));
     const silhouette = remote ? [remoteBodyPath(l.width, l.height)] : hardware ? hardwareSilhouette(l) : padSilhouette(l);
     // See-through plastic keeps the studio's background behind it: the glow stops at its edge.
     paintBodyGlow(g, silhouette, body, { cut: cut ? (hardware ? hardwareModules(l) : silhouette) : null, unit });
+    if (!known) return;
+    const copy = document.createElement("canvas"); copy.width = glow.width; copy.height = glow.height; copy.getContext("2d").drawImage(glow, 0, 0);
+    glows.set(known, copy); if (glows.size > GLOWS) glows.delete(glows.keys().next().value);
   }
   const media = matchMedia("(prefers-reduced-motion: reduce)"), events = new AbortController();
   let geometry, frame = 0, dead = false, burst = null, pressed = false, buttons = [];

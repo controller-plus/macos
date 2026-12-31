@@ -140,8 +140,8 @@ export function createControllerHero({host,phone,profile,backend,selected=-1,onS
    const k=h.querySelector('kbd'),w=k.offsetWidth+4,hg=k.offsetHeight+4,[dx,dy]=[[0,-1],[0,1],[-1,0],[1,0]][(i-30)%4],blocked=[...obstacles.filter((o,n)=>n!==at),knob];
    const ix=sx+dx*r,iy=sy+dy*r;let best=null;
    for(let y=4;y<=size.height-hg-4;y+=2)for(let x=4;x<=size.width-w-4;x+=2){
-    const box={x,y,w,h:hg};if(blocked.some(o=>overlap(box,o))||placed.some(o=>overlap(box,o)))continue;
-    const d=(x+w/2-ix)**2+(y+hg/2-iy)**2;if(!best||d<best.d)best={box,d};
+    const d=(x+w/2-ix)**2+(y+hg/2-iy)**2;if(best&&d>=best.d)continue;
+    const box={x,y,w,h:hg};if(!blocked.some(o=>overlap(box,o))&&!placed.some(o=>overlap(box,o)))best={box,d};
    }
    if(!best)continue;placed.push(best.box);
    h.style.left=(best.box.x+w/2)/size.width*100+'%';h.style.top=(best.box.y+hg/2)/size.height*100+'%';
@@ -150,15 +150,16 @@ export function createControllerHero({host,phone,profile,backend,selected=-1,onS
    if(h.classList.contains('key-hit'))continue;
    const k=h.querySelector('kbd'),w=k.offsetWidth,hg=k.offsetHeight,cx=parseFloat(h.style.left)/100*size.width,cy=parseFloat(h.style.top)/100*size.height;
    const preferred=({0:[0,1],1:[1,0],2:[-1,0],3:[0,-1],4:[0,1],5:[0,1],6:[0,1],7:[0,1],8:[-1,1],9:[1,1],12:[0,-1],13:[1,0],14:[-1,0],15:[1,0],20:[1,0],21:[0,-1],30:[0,-1],31:[0,1],32:[-1,0],33:[1,0],34:[0,-1],35:[0,1],36:[-1,0],37:[1,0]})[i]||[0,1];
-   const candidates=[];
+   // The nearest place wins; whether something is in the way is asked only for a place nearer than the best so far.
+   const low=under.has(i)?under.get(i).cap*scale:0;let box=null,nearest=Infinity;
    for(let y=4;y<=size.height-hg-4;y+=5)for(let x=4;x<=size.width-w-4;x+=5){
-    const box={x,y,w,h:hg};if(obstacles.some(o=>overlap(box,o))||placed.some(o=>overlap(box,o)))continue;
+    const dx=x+w/2-cx,dy=y+hg/2-cy,score=low?dx*dx+(dy-low)*(dy-low):dx*dx+dy*dy-(dx*preferred[0]+dy*preferred[1])*18;
+    if(score>=nearest)continue;
+    const at={x,y,w,h:hg};if(obstacles.some(o=>overlap(at,o))||placed.some(o=>overlap(at,o)))continue;
     if(i===13&&shell&&![[x,y],[x+w,y],[x,y+hg],[x+w,y+hg]].every(([px,py])=>context.isPointInPath(shell,(px-g.v.x)/scale,(py-g.v.y)/scale)))continue;
-    const dx=x+w/2-cx,dy=y+hg/2-cy,low=under.has(i)?under.get(i).cap*scale:0;
-    candidates.push({box,score:low?dx*dx+(dy-low)*(dy-low):dx*dx+dy*dy-(dx*preferred[0]+dy*preferred[1])*18});
+    box=at;nearest=score;
    }
-   candidates.sort((a,b)=>a.score-b.score);
-   const box=candidates[0]?.box;if(!box)continue;placed.push(box);
+   if(!box)continue;placed.push(box);
    const dx=box.x+w/2-cx,dy=box.y+hg/2-cy;
    k.style.left='calc(50% + '+dx+'px)';k.style.top='calc(50% + '+dy+'px)';k.style.transform='translate(-50%,-50%)';
    const line=el('span',{className:'control-leader',ariaHidden:'true'}),angle=Math.atan2(dy,dx),radius=Math.min(h.offsetWidth,h.offsetHeight)*.46;
