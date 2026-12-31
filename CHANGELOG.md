@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.23.0 (2026-12-31)
+
+- **Calm while a phone asks to join.** A pulsing light behind the question kept a whole processor busy for as long as it was open. It now uses next to nothing, and the question has a clear yellow edge.
+- Windows and Linux now set themselves up with one question at the first start. On the Mac nothing changes there.
+
 ## 1.22.6 (2026-12-31)
 
 - **The page answers a click at once.** Going from Controller to Trackpad, Keyboard or Button deck and back could take a second or two on a busy computer. Every picture is now drawn once and kept, so the page follows your click.
