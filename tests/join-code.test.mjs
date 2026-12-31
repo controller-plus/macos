@@ -402,4 +402,6 @@ test("the phone page served on this Wi-Fi may look a typed code up at controller
   t.after(() => app.close());
   const r = await fetch(`http://127.0.0.1:${address.port}/health`);
   assert.match(r.headers.get("content-security-policy"), /connect-src 'self' https:\/\/controller\.plus ws: wss:/);
+  // Its practice games are WebAssembly; nothing may run JavaScript from a text.
+  assert.match(r.headers.get("content-security-policy"), /script-src 'self' 'wasm-unsafe-eval';/);
 });

@@ -25,12 +25,14 @@ import { LCD_PAGE_MS } from "./lcd-text.mjs";
 // hysteresis so a steady hand never makes them chatter. Output goes through the SDK's pacer.
 import { BUTTONS, CLASSIC_LABELS, clamp } from "../src/controls.mjs";
 
+import { pairingLabel } from "./pairing-language.mjs";
+import { placePracticeButton } from "./practice-key.mjs";
+import { practiceSurfaceLayout } from "./practice-layout.mjs";
 import { surfaceLayout, gamepadInstruments, dashTargets, endTargets } from "./surface-layout.mjs";
-import { burns, spinSpeed } from "./cockpit-paint.mjs";
 import { usableCockpit } from "../src/cockpit.mjs";
 import { dpadDirections } from "./gamepad-layout.mjs";
-import { padTheme, roundRect, fill, text, rubber } from "./gamepad-paint.mjs";
-import { paintHardwareStatic, paintHardwareDynamic, paintWheelRim, decorateHardware, hardwareSilhouette, hardwareModules } from "./wheel-flight-paint.mjs";
+import { padTheme, roundRect, fill, text } from "./gamepad-paint.mjs";
+import { paintHardwareStatic, paintHardwareDynamic, mountedKeys, updateKeys, paintKeys, paintWheelRim, decorateHardware, hardwareSilhouette, hardwareModules } from "./wheel-flight-paint.mjs";
 import { bodyGlowColor, bodyGlowField, drawBodyGlow, seeThroughBody } from "./body-glow.mjs";
 import { watchPixelFonts } from "./pixel-font.mjs";
 import { inputTime } from "./input-time.mjs";
@@ -84,14 +86,12 @@ export function padTilt(g, rotation, options = {}) {
   if (!usableGravity(g)) return 0;
   return steering(turnDegrees(g,levelAngle(rotation),storedCentre()),options.half,options.zone);
 }
-export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = () => {}, mode = "wheel", theme = null, animation = false, labels = null, onChange = () => {}, onMotion: onMotionState = () => {}, onMotionChoice = () => {}, onDraw = () => {}, onMenu = null, onDisconnect = () => {}, insets = () => ({ left: 0, right: 0, bottom: 0 }) }) {
-  const screenCtx = canvas.getContext("2d"), events = new AbortController();
+export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = () => {}, mode = "wheel", motionChoice = null, theme = null, animation = false, labels = null, onChange = () => {}, onMotion: onMotionState = () => {}, onMotionChoice = () => {}, onDraw = () => {}, onMenu = null, onDisconnect = () => {}, insets = () => ({ left: 0, right: 0, bottom: 0 }) }) {
+  const ctx = canvas.getContext("2d"), events = new AbortController();
   let t = theme || padTheme("classic");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   let status = { instruments: gamepadInstruments(null), attract: false, connected: false, name: "CLASSIC" };
   let hintSince = performance.now(), hintCode = "";
-  // Painting goes to the screen, or once per size into the cached static layer (shell, wells).
-  let ctx = screenCtx;
   const s = { mode, half: feel.half ?? 45, steer: 0, gas: 0, brake: 0, roll: 0, pitch: 0, throttle: 0, fire: false, keys: new Set(), start: false, select: false };
   const filter = () => new OneEuro(...([[],[2.2,.08],[1.2,.05],[.6,.03]][feel.smoothing] || []));
   let steerFilter = filter(), rollFilter = filter(), pitchFilter = filter();
@@ -99,18 +99,18 @@ export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = 
   function resetFilters() { steerFilter = filter(); rollFilter = filter(); pitchFilter = filter(); }
   const movingByTouch = () => [...touches.values()].some(t => t.drag);
   const liveTilt = () => tilt && receiving;
-  let inDetent = true, atLock = false, detentAt = 0, lockAt = 0;
+  let inDetent = true, atLock = false;
   const touches = new Map(); // pointerId -> { kind, ... }
   let W = 0, H = 0, dpr = 1, raf = 0, alive = true, turn = 0, paused = false;
   // Tilt: straight ahead is level for the way the screen is turned (or where CENTER put it), never
   // wherever the phone happened to be when tilt started. Flight pitch counts from the first hold
   // and from LEVEL.
-  let tilt = false, gravity = null, centre = storedCentre(), roll0 = 0, pitchBase = null, accelSign = 0, fusedAt = -Infinity;
+  let gravity = null, centre = storedCentre(), roll0 = 0, pitchBase = null, accelSign = 0, fusedAt = -Infinity;
   let dragSteer = 0, dragFlight = [0, 0];
   // Tilt that came along from another controller starts while the phone is still on its way from the
   // old hold to this one. So the wheel stays straight until the phone is held about level, and the
   // flight stick also waits for a short rest, because climbing and diving count from there.
-  let arriving = null;
+  let arriving = motionChoice ? {} : null;
   function arrived(g, turnDeg, faceUp) {
     if (Math.abs(turnDeg) > ARRIVE.turn) { arriving = {}; return false; }
     if (s.mode === "wheel") { arriving = null; return true; }
@@ -124,17 +124,73 @@ export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = 
     return true;
   }
   let flash = "", flashUntil = 0;
-  let receiving=false,sampleTimer=0,motionPermission=typeof globalThis.DeviceMotionEvent?.requestPermission==="function"||typeof globalThis.DeviceOrientationEvent?.requestPermission==="function"?"needs-permission":null,lastMotion="";
   const available=()=>globalThis.isSecureContext!==false&&!!(globalThis.DeviceMotionEvent||globalThis.DeviceOrientationEvent);
+  const permissionAPIs = () => [globalThis.DeviceMotionEvent, globalThis.DeviceOrientationEvent]
+    .filter(api => typeof api?.requestPermission === "function");
+  let motionPermission = motionChoice == null && permissionAPIs().length ? "needs-permission" : null;
+  let tilt = available() && (motionChoice ?? !motionPermission), asking = false;
+  let receiving = false, sampleTimer = 0, lastMotion = "";
+  // Chrome has the question too, but where sites may use the sensors anyway nobody is asked. Safari does not
+  // know these names and keeps the question for the first touch.
+  if (motionPermission) Promise.resolve().then(() => Promise.all(["accelerometer", "gyroscope"].map(name => navigator.permissions.query({ name })))).then(found => {
+    if (alive && motionPermission === "needs-permission" && found.every(sensor => sensor.state === "granted")) keepTilt();
+  }).catch(() => {});
   const motion=()=>({tilt:!available()?"unavailable":tilt?"on":motionPermission||"off",receiving:tilt&&receiving&&!paused&&!document.hidden});
   function reportMotion(){const value=motion(),key=JSON.stringify(value);if(key!==lastMotion){lastMotion=key;onMotionState(value);}}
 
   // -------------------------------------------------------------------------------------
   // Layout in CSS pixels; recomputed on resize.
   let cockpit = null; // the game's own big buttons (a view's `cockpit`)
-  function layout() { return surfaceLayout(W, H, insets(turn) || {}, s.mode, { gasStays: feel.gasStays !== 0, cockpit }); }
+  let mounted = [];
+  let practice = null, home = null;
+  const accessible = [];
+  // The canvas handles multi-touch. These buttons give assistive clicks the same
+  // actions without intercepting a second finger on a pedal or a game key.
+  function accessKeys(l) {
+    for (const b of accessible.splice(0)) b.remove();
+    if ((!home && !practice) || !W || !H) return;
+    const add = (rect, label, action) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "pad-control practice-action";
+      b.setAttribute("aria-label", label);
+      b.onclick = () => { if (!paused) action(); };
+      Object.assign(b.style, { left: rect.x*l.scale+"px", top: rect.y*l.scale+"px", width: rect.w*l.scale+"px", height: rect.h*l.scale+"px", pointerEvents: "none" });
+      canvas.parentElement.append(b);
+      accessible.push(b);
+      return b;
+    };
+    const tap = button => { s.keys.add(button); emit(); s.keys.delete(button); emit(); };
+    add(l.menu, pairingLabel("Menu"), onMenu);
+    add(l.center, pairingLabel(l.center.label), calibrate);
+    add(l.start, pairingLabel(home ? "Enter code" : "Start"), () => tap(BUTTONS[9]));
+    const back = add(l.select, pairingLabel(home ? "Scan QR code" : "Back"), () => {
+      if (home) tap(BUTTONS[8]);
+      else { onPress("small"); practice.close(); }
+    });
+    if (home) back.classList.add("scan-light");
+    for (const k of l.big) add({x:k.x-k.r,y:k.y-k.r,w:k.r*2,h:k.r*2}, k.label, () => tap(k.button));
+  }
+  function layout() {
+    const base = surfaceLayout(W, H, insets(turn) || {}, s.mode,
+      { gasStays: feel.gasStays !== 0, cockpit: practice ? { left: [], right: [] } : cockpit });
+    if (home && W && H) {
+      base.home = true;
+      placePracticeButton(home, canvas.parentElement, base.ends[1], base.scale);
+    }
+    const playing = practice && W && H;
+    const next = playing ? practiceSurfaceLayout(base, globalThis.devicePixelRatio || 1, practice.keys) : base;
+    accessKeys(next);
+    if (playing) practice.display.place(canvas.parentElement, next);
+    const keys = mountedKeys(next);
+    for (const key of keys) {
+      const previous = mounted.find(old => old.button === key.button && old.look === key.look);
+      if (previous) key.state = previous.state;
+    }
+    mounted = keys;
+    return next;
+  }
   let L = layout();
-  const tiltChipY = () => L.cy + L.R * 0.6;
   function resize() {
     dpr = Math.min(globalThis.devicePixelRatio || 1, 3);
     W = canvas.clientWidth;
@@ -159,6 +215,19 @@ export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = 
     const id = Object.keys(map).find((k) => map[k] === letter);
     return id ? BUTTONS.indexOf(id) : -1;
   }
+  // In Practice the line around BOOST follows the small game's own charge.
+  const meters = () => practice ? { instruments: { charge: Object.fromEntries(mounted.map(key => [key.button, practice.display.charge])) } } : status;
+  // BOOST can cross its mark, run dry or be released between two frames.
+  // Record each change now. Only the animation frame advances the pictures.
+  function recordKeys() {
+    if (cockpit || practice) updateKeys(mounted, s, meters(), labels(), 0, false);
+  }
+  function clearTouches() {
+    touches.clear();
+    s.keys.clear();
+    s.start = s.select = s.menu = s.center = s.fire = false;
+    recordKeys();
+  }
   function emit(at = performance.now()) {
     if(paused)return;
     const axes = [0, 0, 0, 0], buttons = Array(16).fill(0);
@@ -173,7 +242,7 @@ export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = 
       buttons[0] = s.fire ? 1 : 0;
     }
     buttons[6] = s.brake;
-    buttons[8] = s.select ? 1 : 0;
+    buttons[8] = s.select && !practice ? 1 : 0;
     buttons[9] = s.start ? 1 : 0;
     for (const k of s.keys) { const i = keyIndex(k); if (i >= 0) buttons[i] = 1; }
     onChange({ axes, buttons }, { at });
@@ -221,8 +290,6 @@ export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = 
     if (arriving) {
       if (!arrived(g, turnDeg, faceUp)) { s.steer = s.roll = s.pitch = 0; emit(inputTime({timeStamp:stamp})); return; }
       resetFilters();
-      flash = "TILT ON";
-      flashUntil = performance.now() + 900;
     }
     if (pitchBase === null) pitchBase = faceUp;
     const pitchDeg = ((faceUp - pitchBase) * 180) / Math.PI;
@@ -243,10 +310,10 @@ export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = 
   // Centre detent and full-lock clicks, each with hysteresis: entering takes |v| < 1.5% (or
   // > 99.5%), re-arming takes |v| > 6% (or < 94%), so a hand resting on the edge never chatters.
   function detents(value) {
-    const v = Math.abs(value), now = performance.now();
-    if (v < DETENT_IN) { if (!inDetent) { inDetent = true; detentAt = now; onTick("small"); } }
+    const v = Math.abs(value);
+    if (v < DETENT_IN) { if (!inDetent) { inDetent = true; onTick("small"); } }
     else if (v > DETENT_OUT) inDetent = false;
-    if (v > LOCK_IN) { if (!atLock) { atLock = true; lockAt = now; onTick("shoulder"); } }
+    if (v > LOCK_IN) { if (!atLock) { atLock = true; onTick("shoulder"); } }
     else if (v < LOCK_OUT) atLock = false;
   }
   /** CENTER / LEVEL: the current hold becomes straight and level (held level, it clears). */
@@ -273,36 +340,41 @@ export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = 
     flashUntil = performance.now() + 900;
   }
   async function enableTilt() {
+    if (asking || tilt || !available()) return;
+    asking = true;
     try {
-      if(!available()){reportMotion();return;}
-      if (typeof globalThis.DeviceMotionEvent?.requestPermission === "function" && (await DeviceMotionEvent.requestPermission()) !== "granted") throw new Error("denied");
-      if (typeof globalThis.DeviceOrientationEvent?.requestPermission === "function" && (await DeviceOrientationEvent.requestPermission())!=="granted")throw new Error("denied");
-      motionPermission=null;
-      tilt = true; arriving = null;
+      // Ask inside the release gesture. Safari shares the answer: the second question shows nothing.
+      for (const api of permissionAPIs()) if (await api.requestPermission() !== "granted") throw new Error("denied");
+      if (!alive) return;
+      motionPermission = null;
+      tilt = true;
+      arriving = null;
       onMotionChoice(true);
-      flash = "TILT ON";
-      flashUntil = performance.now() + 900;
     } catch {
-      tilt = false;
-      motionPermission="denied";
-      flash = "DRAG TO STEER";
-      flashUntil = performance.now() + 1600;
+      motionPermission = "denied";
+    } finally {
+      asking = false;
     }
-    receiving=false;reportMotion();
+    if (alive) reportMotion();
   }
-  /** Motion is already allowed on this page and in use: tilt starts here without another tap. */
-  function keepTilt() {
-    if (tilt || !available()) return;
-    motionPermission = null; tilt = true; receiving = false; arriving = {};
+  // A choice made on this page also applies when a game switches controllers.
+  // Automatic tilt on a phone without a prompt is local to Wheel and Flight.
+  function keepTilt(choice = true) {
+    if (choice == null || !available() || (choice === tilt && !motionPermission)) return;
+    if (!choice && motionPermission === "denied") return;
+    motionPermission = null;
+    tilt = choice;
+    arriving = tilt ? {} : null;
+    gravity = null;
+    receiving = false;
+    clearTimeout(sampleTimer);
+    resetFilters();
     reportMotion();
   }
   function disableTilt() {
     onMotionChoice(false);
-    tilt = false; arriving = null; gravity=null;resetFilters();
-    receiving=false;clearTimeout(sampleTimer);reportMotion();
+    keepTilt(false);
     s.steer = s.roll = s.pitch = 0;
-    flash = "DRAG TO STEER";
-    flashUntil = performance.now() + 1600;
     emit();
   }
   addEventListener("deviceorientation", onOrientation);
@@ -343,7 +415,6 @@ export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = 
     return nearest;
   }
   function hit(p) {
-    if (!tilt && available() && Math.abs(p[0] - L.cx) < 80 && Math.abs(p[1] - tiltChipY()) < 22) return { kind: "tilt" };
     if (L.fire && near(p, L.fire.x, L.fire.y, L.fire.r + 18)) return { kind: "fire" };
     const key = keyAt(p) || bigAt(p);
     if (key) return { kind: "key", key };
@@ -402,8 +473,21 @@ export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = 
       detents(s.roll);
     }
   }
+  // Remember the gesture independently of hit testing. Even a tap between keys
+  // counts, and START or MENU can replace the controls before the finger lifts.
+  const firstTouches = new Set();
+  function finishGesture(e) {
+    if (!firstTouches.delete(e.pointerId) || motionPermission !== "needs-permission") return;
+    if (e.type === "pointerup") enableTilt();
+  }
+  if (motionPermission) {
+    addEventListener("pointerup", finishGesture, { capture: true, signal: events.signal });
+    addEventListener("pointercancel", finishGesture, { capture: true, signal: events.signal });
+  }
   canvas.addEventListener("pointerdown", (e) => {
     if(paused)return;
+    // The first screen shows this controller before a game is there. A tap on SCAN QR is not steering.
+    if (!home && motionPermission === "needs-permission" && !asking && available()) firstTouches.add(e.pointerId);
     e.preventDefault();
     const p = local(e), t = hit(p);
     if (!t) return;
@@ -413,15 +497,14 @@ export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = 
       t.drag = true;
     }
     canvas.setPointerCapture?.(e.pointerId);
-    const leaves = t.kind === (L.cockpit ? "start" : "select") && status.hostMissing;
+    const leaves = practice ? t.kind === "select" : t.kind === (L.cockpit ? "start" : "select") && status.hostMissing;
     touches.set(e.pointerId, leaves ? { kind: "disconnect" } : t);
-    if (leaves) return;
+    if (leaves) { if (practice) { s.select = true; onPress("small"); } return; }
     if (t.kind === "menu") { s.menu = true; onMenu?.(); return; }
     if (t.kind === "center") { s.center = true; onTick("small"); return; }
-    if (t.kind === "tilt") { enableTilt(); return; }
-    if (t.kind === "key") s.keys.add(t.key);
+    if (t.kind === "key") { s.keys.add(t.key); recordKeys(); }
     // START opens a game's pause menu: the gas never comes back on by itself when the game goes on.
-    if (t.kind === "start") { s.start = true; if (L.gasStays) s.gas = 0; }
+    if (t.kind === "start") { s.start = true; if (L.gasStays && !practice) s.gas = 0; }
     if (t.kind === "select") s.select = true;
     if (t.kind === "fire") s.fire = true;
     if (t.kind === "brake" || t.kind === "gas" && !(L.gasStays && s.gas)) onPress("shoulder");
@@ -440,10 +523,16 @@ export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = 
     if (!t) return;
     touches.delete(e.pointerId);
     if (t.kind === "disconnect") {
-      if (status.hostMissing && e.type === "pointerup" && inRect(local(e), dashTargets(L)[L.cockpit ? "start" : "select"])) onDisconnect();
+      if (practice) {
+        s.select = false;
+        if (e.type === "pointerup" && inRect(local(e), dashTargets(L).select)) practice.close();
+      } else if (status.hostMissing && e.type === "pointerup" && inRect(local(e), dashTargets(L)[L.cockpit ? "start" : "select"])) onDisconnect();
       return;
     }
-    if (t.kind === "key" && ![...touches.values()].some(other => other.kind === "key" && other.key === t.key)) s.keys.delete(t.key);
+    if (t.kind === "key" && ![...touches.values()].some(other => other.kind === "key" && other.key === t.key)) {
+      s.keys.delete(t.key);
+      recordKeys();
+    }
     if (t.kind === "start") s.start = false;
     if (t.kind === "menu") s.menu = false;
     if (t.kind === "center") {
@@ -470,34 +559,42 @@ export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = 
   // each time the static layer is repainted.
   let glow = null, shapeKey = "";
   const partCache=new Map();
-  function cachedPart(id,key,rect,paint,zoom=1){
-    let part=partCache.get(id);
-    if(!part||part.key!==key){
-      const bitmap=part?.canvas||document.createElement("canvas"),scale=dpr*L.scale*zoom;
-      bitmap.width=Math.ceil(rect.w*scale);bitmap.height=Math.ceil(rect.h*scale);
-      const off=bitmap.getContext("2d");off.setTransform(scale,0,0,scale,-rect.x*scale,-rect.y*scale);paint(off);
-      part={key,canvas:bitmap};partCache.set(id,part);
+  function cachedPart(id, key, rect, paint, zoom = 1) {
+    let part = partCache.get(id);
+    if (!part) {
+      const bitmap = document.createElement("canvas"), scale = dpr * L.scale * zoom;
+      let { x, y, w, h } = rect;
+      const width = Math.ceil(w * scale), skip = Math.floor((rect.cropLeft || 0) * scale);
+      bitmap.width = width - skip;
+      bitmap.height = Math.ceil(h * scale);
+      // Avoid a second pass of antialiasing on the thin moving charge line.
+      if (rect.align) {
+        const { e, f } = ctx.getTransform();
+        x = (Math.round(e + x * scale) - e) / scale;
+        y = (Math.round(f + y * scale) - f) / scale;
+        w = bitmap.width / scale;
+        h = bitmap.height / scale;
+      }
+      const off = bitmap.getContext("2d");
+      off.setTransform(scale, 0, 0, scale, -x * scale - skip, -y * scale);
+      const margin = w * skip / width;
+      part = { bitmap, off, x: x + margin, y, w: w - margin, h };
+      partCache.set(id, part);
     }
-    ctx.drawImage(part.canvas,rect.x,rect.y,rect.w,rect.h);
-  }
-  // The wheels in a game's big buttons turn while they are held and then run out. A phone that asks for
-  // less motion keeps them still.
-  let spunAt = 0;
-  function spinKeys(now) {
-    const dt = Math.min(.05, Math.max(0, (now - spunAt) / 1000)); spunAt = now;
-    let moving = false; s.spin ||= {};
-    for (const key of L.big) {
-      const spin = s.spin[key.button] ||= { angle: 0, speed: 0, burning: false }, state = { down: s.keys.has(key.button), charge: status.instruments.charge?.[key.button] ?? null };
-      state.burning = spin.burning = burns(key, spin.burning, state);
-      spin.speed = reduced.matches ? 0 : spinSpeed(key, spin.speed, state, dt);
-      spin.angle = (spin.angle + spin.speed * dt) % 360;
-      if (spin.speed) moving = true;
+    const { bitmap, off, x, y, w, h } = part;
+    if (part.key !== key) {
+      off.clearRect(x, y, w, h);
+      off.save();
+      paint(off);
+      off.restore();
+      part.key = key;
     }
-    return moving;
+    ctx.drawImage(bitmap, x, y, w, h);
   }
+  let lastFrame = 0, pendingView = false;
   function background(now) {
     const shape = [s.mode,W,H,dpr,L.side,L.bottom,L.gasStays,JSON.stringify(cockpit)].join("/");
-    const key = [shape,bodyGlowColor(t),animation&&!reduced.matches&&t.fx!=="none"?Math.floor(now/32):0].join("/");
+    const key = [shape,bodyGlowColor(t),!practice&&animation&&!reduced.matches&&t.fx!=="none"?Math.floor(now/32):0].join("/");
     if(key !== staticKey || !staticCanvas) {
       staticKey = key; staticCanvas ||= document.createElement("canvas");
       staticCanvas.width=canvas.width;staticCanvas.height=canvas.height;
@@ -506,12 +603,14 @@ export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = 
       if(shape!==shapeKey){
         shapeKey=shape;partCache.clear();glow=bodyGlowField(off,hardwareSilhouette(L));rimCanvas=null;
         if(s.mode === "wheel") {
-          rimCanvas=document.createElement("canvas");rimCanvas.width=canvas.width;rimCanvas.height=canvas.height;
+          rimCanvas=document.createElement("canvas");rimCanvas.width=canvas.width;
+          // The rim extends past the bottom of the phone. Cache it whole for the next turn.
+          rimCanvas.height=L.practice?Math.ceil((L.cy+L.R+4)*dpr*L.scale):canvas.height;
           const rim=rimCanvas.getContext("2d");rim.setTransform(dpr*L.scale,0,0,dpr*L.scale,0,0);paintWheelRim(rim,L);
         }
       }
       drawBodyGlow(off,glow,t,seeThroughBody(t)?hardwareModules(L):null);
-      paintHardwareStatic(off,L,t,decorateHardware(off,L,t,t.bodyId||"classic",animation&&!reduced.matches?now:null));
+      paintHardwareStatic(off,L,t,decorateHardware(off,L,t,t.bodyId||"classic",!practice&&animation&&!reduced.matches?now:null));
     }
     ctx.drawImage(staticCanvas,0,0,L.W,L.H);
   }
@@ -519,22 +618,36 @@ export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = 
     if(!alive)return;
     raf=requestAnimationFrame(frame);
     if(canvas.hidden || document.hidden)return;
-    if(canvas.clientWidth!==W || canvas.clientHeight!==H)resize();
+    if(canvas.clientWidth!==W || canvas.clientHeight!==H || dpr !== Math.min(globalThis.devicePixelRatio || 1, 3))resize();
     if(!W || !H || !fontsReady())return;
     const hintPage = status.notice ? Math.floor((now-hintSince)/LCD_PAGE_MS) : 0;
-    const held=new Set([...touches.values()].map(touch=>touch.kind)),slows=braking(),spinning=spinKeys(now);
-    const key=JSON.stringify([spinning?now:0,cockpit,hintPage,receiving,slows,held.has("gas"),held.has("lever"),L.gasStays,bodyGlowColor(t),s.half,W,H,dpr,L.side,L.bottom,s.mode,s.steer,s.gas,s.brake,s.roll,s.pitch,s.throttle,s.fire,[...s.keys],s.start,s.select,s.menu,s.center,labels(),status,tilt,
-      animation&&!reduced.matches&&t.fx!=="none"?Math.floor(now/32):0,status.attract?Math.floor(now/110):0,status.instruments.shift?Math.floor(now/120):0,status.instruments.stall?Math.floor(now/450):0,now<flashUntil?now:0]);
-    if(key===drawnKey)return;drawnKey=key;
+    const held=new Set([...touches.values()].map(touch=>touch.kind)),slows=braking();
+    const names = labels();
+    updateKeys(mounted, s, meters(), names, Math.min(50, Math.max(0, now - lastFrame)), reduced.matches);
+    lastFrame = now;
+    // The dial moves independently. Only adding or removing a meter can
+    // change which lines belong on the glass.
+    const { instruments, ...panel } = status;
+    const { charge, ...readings } = instruments;
+    const key = JSON.stringify([cockpit, hintPage, liveTilt(), slows, held.has("gas"), held.has("lever"),
+      L.gasStays, bodyGlowColor(t), s.half, W, H, dpr, L.side, L.bottom, s.mode, s.steer, s.gas, s.brake,
+      s.roll, s.pitch, s.throttle, !cockpit && !practice && [...s.keys], (!cockpit || practice) && s.start, s.select, s.menu, s.center,
+      names, panel, readings, charge && Object.keys(charge),
+      !practice && animation && !reduced.matches && t.fx !== "none" ? Math.floor(now / 32) : 0,
+      status.attract ? Math.floor(now / 110) : 0, instruments.shift ? Math.floor(now / 120) : 0,
+      instruments.stall ? Math.floor(now / 450) : 0, now < flashUntil ? now : 0]);
+    if (key === drawnKey) {
+      paintKeys(ctx, mounted, cachedPart, true);
+      if (pendingView && !paused) { pendingView = false; onDraw(); }
+      return;
+    }
+    drawnKey=key;
     ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle="#000";ctx.fillRect(0,0,W,H);
     ctx.setTransform(dpr*L.scale,0,0,dpr*L.scale,0,0);
     background(now);
-    paintHardwareDynamic(ctx,L,t,{...s,held,braking:slows},{...status,tilt:liveTilt(),hintPage},now,()=>ctx.drawImage(rimCanvas,0,0,L.W,L.H),labels(),cachedPart);
-    if(!tilt&&available()){
-      const y=tiltChipY(),p=roundRect(L.cx-76,y-16,152,32,16);rubber(ctx,p,t,y-16,32,false);text(ctx,"TAP FOR TILT",L.cx,y,12,"#fff",{pixel:true});
-    }
-    if(flash&&now<flashUntil){ctx.save();ctx.globalAlpha=Math.min(1,(flashUntil-now)/300);fill(ctx,roundRect(L.W/2-110,136,220,28,10),"#15151bee");text(ctx,flash,L.W/2,150,14,"#fff",{pixel:true});ctx.restore();}
-    if(!paused)onDraw();
+    paintHardwareDynamic(ctx,L,t,{...s,held,mounted,braking:slows},{...status,tilt:liveTilt(),hintPage},now,()=>ctx.drawImage(rimCanvas,0,0,L.W,L.practice?rimCanvas.height/(dpr*L.scale):L.H),names,cachedPart);
+    if(!practice&&flash&&now<flashUntil){ctx.save();ctx.globalAlpha=Math.min(1,(flashUntil-now)/300);fill(ctx,roundRect(L.W/2-110,136,220,28,10),"#15151bee");text(ctx,flash,L.W/2,150,14,"#fff",{pixel:true});ctx.restore();}
+    if (!paused) { pendingView = false; onDraw(); }
   }
   resize();
   const fontsReady=watchPixelFonts(()=>{
@@ -553,16 +666,32 @@ export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = 
       const zero = L.lever.y + L.lever.h;
       return { throttle: track(L.lever), "trigger.left": track(L.lever, zero + 8, zero + L.brakeRoom - 4) };
     },
+    setPractice(value, key = null) {
+      if (!practice && !value && !home && !key) return;
+      home?.remove();
+      for (const b of accessible.splice(0)) b.remove();
+      home = key;
+      practice = value;
+      mounted = [];
+      clearTouches();
+      s.gas = s.brake = s.throttle = s.steer = s.pitch = s.roll = dragSteer = 0;
+      shapeKey = staticKey = drawnKey = "";
+      resize();
+      emit();
+    },
     setView(view) {
-      status.instruments = gamepadInstruments(view); drawnKey="";
+      status.instruments = gamepadInstruments(view); pendingView = true;
       const next = view?.kind === "gamepad" ? usableCockpit(view.cockpit) : null;
-      if (JSON.stringify(next) === JSON.stringify(cockpit)) return;
+      if (JSON.stringify(next) === JSON.stringify(cockpit)) {
+        if (s.keys.size) recordKeys();
+        return;
+      }
       // Other buttons under the thumbs: nothing stays pressed. A gas that stays keeps its level;
       // a pedal that springs back and a wheel or stick turned by a thumb are let go too.
-      cockpit = next; s.spin = {};
+      cockpit = next; mounted = [];
       if (!L.gasStays) s.gas = 0;
       if ([...touches.values()].some(t => t.drag)) { dragSteer = s.steer = s.roll = s.pitch = 0; dragFlight = [0, 0]; }
-      touches.clear(); s.keys.clear(); s.start = s.select = s.menu = s.center = s.fire = false; s.brake = 0;
+      clearTouches(); s.brake = 0;
       if (W && H) L = layout();
       emit();
     },
@@ -580,16 +709,15 @@ export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = 
       resetFilters(); drawnKey="";
       // The gas changes between staying and springing back: the buttons change sides under the thumbs.
       const moved = s.mode === "wheel" && L.gasStays !== (feel.gasStays !== 0);
-      if (moved) { touches.clear(); s.keys.clear(); s.start = s.select = s.menu = s.center = false; s.gas = s.brake = s.steer = dragSteer = 0; L = layout(); }
+      if (moved) { clearTouches(); s.gas = s.brake = s.steer = dragSteer = 0; L = layout(); }
       if (moved || s.mode === "flight") emit();
     },
     setMode(next) {
-      s.throttle=0; s.start=s.select=s.fire=s.center=s.menu=false;
+      s.throttle=0;
       dragSteer=0; pitchBase=null; roll0=0; gravity=null; receiving=false; resetFilters();
       arriving = tilt ? {} : null; // a game changed the controller in the player's hands
       s.mode = next;
-      s.keys.clear();
-      touches.clear();
+      clearTouches();
       s.steer = s.gas = s.brake = s.roll = s.pitch = 0;
       L = layout();
       emit();
@@ -597,8 +725,22 @@ export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = 
     setTurn(value) { turn = value || 0; loseTilt(); L = layout(); },
     // Closing the settings sends the retained state once (the flight throttle stays where it was),
     // so the game is not left at the neutral input the open settings sent.
-    setPaused(value) { const was=paused;paused=!!value;if(paused){touches.clear();s.keys.clear();s.start=s.select=s.fire=s.menu=s.center=false;s.gas=s.brake=0;s.steer=s.roll=s.pitch=0;dragSteer=0;dragFlight=[0,0];receiving=false;gravity=null;clearTimeout(sampleTimer);resetFilters();}reportMotion();if(!paused&&was)emit(); },
-    neutral() { touches.clear(); s.keys.clear(); s.start = s.select = s.fire = s.menu = s.center = false; s.gas = s.brake = 0; s.steer = s.roll = s.pitch = 0; dragSteer = 0; emit(); },
+    setPaused(value) {
+      const was = paused;
+      paused = !!value;
+      if (paused) {
+        clearTouches();
+        s.gas = s.brake = s.steer = s.roll = s.pitch = dragSteer = 0;
+        dragFlight = [0, 0];
+        receiving = false;
+        gravity = null;
+        clearTimeout(sampleTimer);
+        resetFilters();
+      }
+      reportMotion();
+      if (!paused && was) emit();
+    },
+    neutral() { clearTouches(); s.gas = s.brake = s.steer = s.roll = s.pitch = dragSteer = 0; emit(); },
     /** A game or its connection came or went: a gas that stays goes to zero, so no car drives off by
      *  itself and the picture never shows a level the game does not get. */
     dropGas() { if (L.gasStays && s.gas) { s.gas = 0; emit(); } },
@@ -608,7 +750,7 @@ export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = 
     enableTilt,
     keepTilt,
     disableTilt,
-    destroy() { clearTimeout(sampleTimer);events.abort(); partCache.clear(); staticCanvas=rimCanvas=glow=null; alive = false; cancelAnimationFrame(raf); removeEventListener("deviceorientation", onOrientation); removeEventListener("devicemotion", onMotion); },
+    destroy() { for (const b of accessible) b.remove(); clearTimeout(sampleTimer);events.abort(); partCache.clear(); staticCanvas=rimCanvas=glow=null; alive = false; cancelAnimationFrame(raf); removeEventListener("deviceorientation", onOrientation); removeEventListener("devicemotion", onMotion); },
     get motion(){return motion();},
     get state() { return { ...s, keys: [...s.keys], tilt }; },
   };

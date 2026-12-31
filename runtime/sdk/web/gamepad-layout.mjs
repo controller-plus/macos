@@ -507,7 +507,7 @@ export function dpadTargets(l) {
 export function padTargets(l) {
   if (l.parts) return partsTargets(l);
   const circle = (id, center, radius, kind = "button") => ({ id, center, radius, kind });
-  const targets = l.faces.flatMap((c, i) => c ? [circle(FACE_IDS[i], c, l.faceRadius * 1.12)] : []);
+  const targets = l.faces.flatMap((c, i) => c ? [circle(FACE_IDS[i], c, l.faceRadius * (l.practice ? 1.06 : 1.12))] : []);
   const half = Math.max(l.menuRadius * 1.5, 22 / (l.screen.scale || 1));
   const menuHalf = ["console", "compact"].includes(l.kind) ? half : l.menuRadius;
   const a = l.menu[0]-menuHalf, b = l.menu[0]+menuHalf;
@@ -517,7 +517,7 @@ export function padTargets(l) {
   for (const [id,c,left] of [["menu.select",l.select,true],["menu.start",l.start,false]]) {
     if (!c) continue;
     const x0 = c[0]-pw/2, x1=c[0]+pw/2;
-    targets.push(box(id,c,l.kind==="console"?x0:left?x0:Math.max(b,x0),l.kind==="console"?x1:left?Math.min(a,x1):x1,ph));
+    targets.push(box(id,c,l.kind==="console"&&!l.practice?x0:left?x0:Math.max(b,x0),l.kind==="console"&&!l.practice?x1:left?Math.min(a,x1):x1,ph));
   }
   if (l.kind === "complete") {
     for (const left of [true, false]) {

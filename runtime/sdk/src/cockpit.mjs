@@ -1,4 +1,4 @@
-/** The looks a big button beside a pedal can have. `plain` is the player's own finish. */
+/** The browser draws `tire` and `plain` with the same black cap. */
 export const COCKPIT_LOOKS = Object.freeze(["plain", "boost", "tire", "fire"]);
 /** The buttons a game may put there. The triggers are the pedals, START has its own key, the arrows belong to
  *  menus, and a stick's click has no key on the Wheel or in Flight. */

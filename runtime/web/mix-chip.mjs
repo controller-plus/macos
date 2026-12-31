@@ -1,8 +1,18 @@
 import { tr } from './locale.mjs';
 import {capitals} from './said-surface.mjs';
 import {mixTheme,matchedLook,luminance} from '../sdk/web/look-mix.mjs';
-import {paintPlastic,paintFinish,paintEffects,roundRect,fill,linear} from '../sdk/web/gamepad-paint.mjs';
-import {faceKey} from '../sdk/web/wheel-flight-paint.mjs';
+import {paintPlastic,paintFinish,paintEffects,roundRect,circle,fill,linear,radial,inner,drop,shade,text} from '../sdk/web/gamepad-paint.mjs';
+
+/** A button of a mixed look at rest, as the wheel paints its four: a lit edge, a flat middle and its letter. */
+function sampleKey(ctx,[x,y],r,color,letter,ink,rim){
+ const cap=circle(x,y,r),gloss=new Path2D(),line=(c,w)=>{ctx.strokeStyle=c;ctx.lineWidth=w;ctx.stroke(cap);};
+ drop(ctx,cap,8,6,'#0000008c');
+ radial(ctx,cap,[shade(color,.35),color,shade(color,-.3)],x-r*.3,y-r*.35,r*1.45,[0,.45,1]);
+ inner(ctx,cap,5,0,-3,'#00000059');line(shade(color,-.45),1.6);
+ gloss.ellipse(x,y-r*.5,r*.62,r*.36,0,0,Math.PI*2);linear(ctx,gloss,['#ffffff8c','#ffffff00'],0,y-r*.86,0,y-r*.14);
+ fill(ctx,circle(x,y,r*.82),color);line(rim,2);
+ text(ctx,letter,x,y,r*1.02,ink,{fit:r*1.7});
+}
 
 // Fixed, well-lit frames keep motion choices legible, including with reduced motion enabled.
 // Use phone-sized geometry: a 360-unit sheen must not sweep across a 144-unit thumbnail.
@@ -23,7 +33,7 @@ export function paintPartChip(canvas,part,value,current=matchedLook()){
  if(part==='buttons'){
   // The body remains behind the keys. A contrasting well keeps even dark-on-dark sets clear.
   fill(ctx,roundRect(38,88,644,204,90),dark?'#e6e1d8':'#211e2c');
-  for(const [i,c]of t.buttons.entries())faceKey(ctx,[116+i*162,190],69,c,['Y','B','A','X'][i],t.labels[i],false,false,true,dark?'#171320':'#f2eee5');
+  for(const [i,c]of t.buttons.entries())sampleKey(ctx,[116+i*162,190],69,c,['Y','B','A','X'][i],t.labels[i],dark?'#171320':'#f2eee5');
  }
  if(part==='screen'){
   fill(ctx,roundRect(62,44,596,292,35),t.bezel);fill(ctx,roundRect(87,69,546,242,13),t.lcd);

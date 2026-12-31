@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.22.5 (2026-12-31)
+
+- **Keys like real hardware.** On a phone that plays in the browser, DRIFT, BOOST, STEADY and START are now black keys in steel rings, and FIRE is a red one. The flight stick in the app's picture has the same FIRE key.
+- **Practice on the phone.** The phone's scan screen in the browser has a PRACTICE key with sixteen small pixel games, four for each kind of controller. The red BACK key closes them, and so does joining a computer.
+- **Tilt from the start.** Wheel and flight stick steer by tilting as soon as they open. If the phone's browser has to ask for permission, it does so after your first touch. **Tilt steering** in the phone's menu turns it off.
+- The key that leaves the computer shows a power sign. X is now only a button for your games.
+
 ## 1.22.4 (2026-12-31)
 
 - **The code to scan is the page while no phone is connected.** It is large, also when the app already knows your phones. As soon as a phone is here, its controller takes the room and the code moves to the side.

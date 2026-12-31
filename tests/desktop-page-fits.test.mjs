@@ -123,7 +123,10 @@ test('the page shows the right thing at a size that fits', {timeout: 240000}, as
     });
     const now = await look(); assert.deepEqual([now.split, now.hyphens, now.inside], [[], 'manual', true]); assert(now.free < 32, 'the three choices fill their card: ' + now.free);
     await page.evaluate(() => document.querySelector('.feel-triggers .feel-choice').append(' Gleichmäßigkeitsreaktion')); await pause(120);
-    const long = await look(); assert.equal(long.split.length, 1); assert(long.inside, 'the long word stays in its box'); await page.close();
+    const long = await look(); assert.equal(long.split.length, 1); assert(long.inside, 'the long word stays in its box');
+    // Chrome on Linux has no hyphenation dictionary: the word is then split without a hyphen.
+    await page.addStyleTag({content: '.studio-body .long-word{-webkit-hyphens:manual!important;hyphens:manual!important}'}); await pause(120);
+    const bare = await look(); assert.equal(bare.split.length, 1); assert(bare.inside, 'without a hyphen it stays in its box too'); await page.close();
   });
 
   await t.test('every word of the page goes through the translation', async t => {

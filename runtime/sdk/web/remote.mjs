@@ -1,4 +1,6 @@
 import { paintPlastic, paintFinish, paintEffects, roundRect, shade } from "./gamepad-paint.mjs";
+import { practiceRemoteLayout } from "./practice-layout.mjs";
+import { pairingLabel } from "./pairing-language.mjs";
 import { remoteLayout, remoteOutline, remoteBodyPath, remoteBacking } from "./remote-layout.mjs";
 import { paintBodyGlow, bodyGlowColor, bodyGlowDensity, onPlayerGlow, seeThroughBody, BODY_GLOW } from "./body-glow.mjs";
 import { createMotionGlass } from "./remote-motion-glass.mjs";
@@ -8,14 +10,24 @@ import { touchStickVector } from "./gamepad-layout.mjs";
 import { NEUTRAL, clamp } from "../src/controls.mjs";
 import { remoteCentre, RemoteMotion, browserOrientation, browserMotion, multiplyQuaternion } from "../src/remote.mjs";
 import { inputTime } from "./input-time.mjs";
-import { SHAPE_OF, shapeSVG, spokenLabel } from "./face-shapes.mjs";
+import { SHAPE_OF, shapeSVG, spokenLabel, leaveMarkSVG } from "./face-shapes.mjs";
 import { validateInstruments } from "../src/protocol.mjs";
+
+// The Remote's main and second caps use the east and south colours in every lettering.
+export const REMOTE_CAPS = [1, 2];
+
+// Safari needs both requests to start during the gesture that enables motion.
+export async function requestMotionPermission() {
+  const results = await Promise.all([globalThis.DeviceOrientationEvent, globalThis.DeviceMotionEvent].map(api =>
+    typeof api?.requestPermission === "function" ? api.requestPermission() : "granted"));
+  return results.every(result => result === "granted");
+}
 
 // The room is over for this phone, unlike a game that is away for a moment.
 const ENDED = { J2: "REMOVED FROM GAME", J4: "GAME CLOSED" };
 export function createRemote({ element, read, onChange, onEvent, onMotion, onMotionChoice = () => {}, onStatus, onMenu, onDetails, onMotionHelp, onPress = () => {}, onCentre = () => {}, onDisconnect = () => {}, demonstration = false, labelSet = () => "standard" }) {
   const detector = new RemoteMotion(), state = NEUTRAL(), abort = new AbortController();
-  let paused = true, enabled = false, receiving = false, pose = null, watchdog = null, view = null, touches = new Map(), flashTimer, lastReport = "", sampling = "off";
+  let home = null, practice = null, paused = true, enabled = false, receiving = false, pose = null, watchdog = null, view = null, touches = new Map(), flashTimer, lastReport = "", sampling = "off";
   // Chrome's orientation sensor while it delivers (startSensor, below), and when it last did.
   let sensor = null, sensorAt = -Infinity;
   const needsPermission = () => [globalThis.DeviceOrientationEvent, globalThis.DeviceMotionEvent].some(api => typeof api?.requestPermission === "function");
@@ -84,6 +96,7 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onMot
   // with one exception: a game that puts the stick under the other thumb (stickHand: "other")
   // needs that stick and its keys as it names them, so they are shown as asked.
   const config = () => {
+    if (practice) return { hand: pref("hand", "right"), buttons: 2, stick: false };
     const fixed = view?.stickHand === "other" && view.stick === true && Array.isArray(view.buttons);
     return { hand: pref("hand", view?.hand || "right"), buttons: fixed ? view.buttons.length : Number(pref("buttons", view?.buttons?.length || 2)),
       stick: fixed || String(pref("stick", view?.stick ? "on" : "off")) === "on", stickHand: fixed ? "other" : "same" };
@@ -91,7 +104,7 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onMot
   function paintLook(now=performance.now()) {
     cancelAnimationFrame(lookFrame);lookFrame=0;
     if(!lookTheme||!lookGeometry)return;
-    const {w,h,l,hand,path}=lookGeometry,t=lookTheme,moving=lookAnimation&&!reduced.matches&&t.fx!=='none',ctx=lookCanvas.getContext('2d');
+    const {w,h,l,hand,path}=lookGeometry,t=lookTheme,moving=!practice&&lookAnimation&&!reduced.matches&&t.fx!=='none',ctx=lookCanvas.getContext('2d');
     // A still body is drawn at the screen's own density, up to 3x; one redrawn every frame at 2x.
     const dpr=Math.min(devicePixelRatio||1,moving?2:3);
     lookCanvas.width=Math.round(w*dpr);lookCanvas.height=Math.round(h*dpr);ctx.scale(dpr,dpr);ctx.save();ctx.clip(path);
@@ -99,8 +112,8 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onMot
     ctx.strokeStyle=t.rim;ctx.lineWidth=5;ctx.stroke(path);
     // The LCD, motion glass, thumb deck and printed brand keep a stable backing.
     for(const r of remoteBacking(l,w,h,hand)){const mask=new Path2D();mask.rect(0,0,w,h);mask.addPath(roundRect(r.x,r.y,r.width,r.height,r.radius));ctx.clip(mask,'evenodd');}
-    const body={width:w,height:h,outline:path};paintFinish(ctx,body,t,t.bodyId||'classic');if(lookAnimation&&!reduced.matches)paintEffects(ctx,body,t,t.bodyId||'classic',now);ctx.restore();
-    if(visible&&!document.hidden&&lookAnimation&&!reduced.matches&&t.fx!=='none')lookFrame=requestAnimationFrame(paintLook);
+    const body={width:w,height:h,outline:path};paintFinish(ctx,body,t,t.bodyId||'classic');if(moving)paintEffects(ctx,body,t,t.bodyId||'classic',now);ctx.restore();
+    if(visible&&!document.hidden&&moving)lookFrame=requestAnimationFrame(paintLook);
   }
   function applyLook(t) {
     shell.style.opacity='0';
@@ -112,7 +125,8 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onMot
     // A and B have the gamepad's own colours for these letters, and its caps: lit from above. The
     // caps of a mixed look stay plain, because its letters are chosen for the plain colour.
     element.dataset.mixed=String(!!t.mixed);
-    for(const [key,i]of [[a,1],[b,2]]){
+    for(const [index,key] of [a,b].entries()){
+      const i=REMOTE_CAPS[index];
       const color=t.buttons[i];
       Object.assign(key.style,{background:t.mixed?color:`linear-gradient(${shade(color,.3)},${color} 65%,${shade(color,-.24)})`,color:t.labels[i],borderColor:t.buttonRims?.[i]||shade(color,-.35),textShadow:'none'});
     }
@@ -142,7 +156,7 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onMot
   function layout() {
     const c = config(), w = element.clientWidth, h = element.clientHeight;
     if (!w || !h) return;
-    const l = remoteLayout(w, h, c), scale = l.scale;
+    const l = practice ? practiceRemoteLayout(w, h, c.hand, devicePixelRatio || 1) : remoteLayout(w, h, c), scale = l.scale;
     element.style.setProperty("--remote-scale", scale);
     element.dataset.orientation = l.landscape ? "landscape" : "portrait";
     paintGlow(w, h, scale);
@@ -155,11 +169,13 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onMot
     const put = (e, r) => Object.assign(e.style, { left: r.x + "px", top: r.y + "px", width: r.width + "px", height: r.height + "px" });
     put(header, l.header);
     put(keys, l.keys);
-    put(aim, l.aim);
+    aim.hidden = !!practice;
+    if (practice) practice.display.place(element, l);
+    else put(aim, l.aim);
     motion.setAttribute("aria-label", "MOTION");
     motion.setAttribute("aria-description", permission === "denied" ? "Motion permission help" : enabled && receiving && !paused ? "Turn motion off" : sampling === "stopped" ? "Retry motion" : "Turn motion on");
     motion.setAttribute("aria-pressed", String(enabled && receiving && !paused));
-    glass.resize(aim.clientWidth, aim.clientHeight);
+    if (!practice) glass.resize(aim.clientWidth, aim.clientHeight);
     // The other thumb's stick, when it sits apart in its corner, takes a touch anywhere there.
     padDeck.hidden = !l.pad; if (l.pad) put(padDeck, l.pad);
     // Upright beside a corner stick the small keys stand two by two. A narrow row of small keys
@@ -167,8 +183,12 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onMot
     keys.dataset.columns = String(l.keys.columns || 4);
     // CENTER, VIEW, MOTION, MENU, whichever way MOTION came back from the status card.
     if (motion.parentElement === keys && menu.parentElement === keys && motion.nextElementSibling !== menu) keys.insertBefore(motion, menu);
-    const smallWidth = l.keys.columns === 2 ? (l.keys.width - 8) / 2 : (l.keys.width - 18) / 4;
+    const smallWidth = l.keys.columns === 2 ? (l.keys.width - 8) / 2 : practice ? (l.keys.width - 12) / 3 : (l.keys.width - 18) / 4;
     keys.style.setProperty("--remote-small-font", smallWidth < 58 ? Math.max(7, Math.floor(smallWidth / 5.8 * 10) / 10) + "px" : "10px");
+    if (home) {
+      ruler.font = 'bold 10px Pixel, monospace';
+      home.style.fontSize = Math.min(10, (smallWidth - 12) * 10 / ruler.measureText(home.textContent).width) + "px";
+    }
     const deck = element.querySelector(".remote-deck:not(.remote-pad)");
     put(deck, l.deck); deck.style.borderRadius = l.deck.radius + "px";
     element.style.setProperty("--remote-deck-left", l.deck.x + "px");
@@ -213,20 +233,25 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onMot
   // large as its key allows (7.125 pixels of width for each pixel of size), up to the 10 pixels
   // of the other keys; the key itself turns red, so its job is clear at any size.
   function fitExit() {
-    viewKey.style.fontSize = viewKey.dataset.leaves === "true" && viewKey.clientWidth ? Math.max(6, Math.min(10, Math.floor((viewKey.clientWidth - 7) / 7.125 * 10) / 10)) + "px" : "";
+    viewKey.style.fontSize = !practice && viewKey.dataset.leaves === "true" && viewKey.clientWidth ? Math.max(6, Math.min(10, Math.floor((viewKey.clientWidth - 7) / 7.125 * 10) / 10)) + "px" : "";
   }
   function paintLCD() {
     clearTimeout(noticeTimer);
+    // VIEW becomes BACK in Practice and DISCONNECT while the game is gone.
+    const leaves = !!status.hostMissing, word = practice ? pairingLabel("BACK") : leaves ? "DISCONNECT" : "VIEW";
+    if (viewKey.textContent !== word) {
+      viewKey.textContent = word;
+      viewKey.dataset.leaves = String(!!practice || leaves);
+      if (practice || leaves) viewKey.insertAdjacentHTML("afterbegin", leaveMarkSVG(!practice));
+      viewKey.setAttribute("aria-label", practice ? pairingLabel("Back") : leaves ? "Disconnect" : viewLabel);
+      fitExit();
+    }
+    if (practice) return;
     let values = [];
     try { values = validateInstruments({ lcd: view ? view.instruments?.lcd ?? [] : status.lcd ?? [] }).lcd || []; } catch {}
     lines.forEach((line, i) => { line.textContent = values[i] || ""; line.hidden = !line.textContent; });
     paintCentre();
     const noGame = !status.connected || status.hostMissing;
-    // The game is gone while its phone is still in the room (its page was closed or reloaded):
-    // VIEW is the way out then, as SELECT is on the other controllers. CENTER stays CENTER in
-    // every state; a Remote always has its reset key.
-    const leaves = !!status.hostMissing, word = leaves ? "DISCONNECT" : "VIEW";
-    if (viewKey.textContent !== word) { viewKey.textContent = word; viewKey.dataset.leaves = String(leaves); viewKey.setAttribute("aria-label", leaves ? "Disconnect" : viewLabel); fitExit(); }
     const motionCode = /^M[1-5]$/.test(status.code);
     const code = status.code && !motionCode ? status.code : "";
     const hasNotice = status.notice && !motionCode;
@@ -253,6 +278,11 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onMot
     notice.textContent = leaves ? "DISCONNECT TO LEAVE" : noGame ? "MENU → SCAN QR" : code ? `${code} · MENU FOR DETAILS` : shortNotice || centrePrompt || (hasNotice && status.hint ? "MENU FOR DETAILS" : "");
     notice.hidden = false; notice.style.visibility = notice.textContent ? "visible" : "hidden";
     readout.hidden = !values.length || noGame;
+    lcd.toggleAttribute("data-practice-hint", !!home && status.practiceHint);
+    if (home && status.practiceHint) {
+      routeName.textContent = pairingLabel("NO COMPUTER HERE?");
+      notice.textContent = pairingLabel("PRESS PRACTICE");
+    }
     lamp.dataset.link = status.link || "off";
     lcd.setAttribute("aria-label", ["Connection details", status.label || status.name || "PLAYER", name.textContent, route.textContent, notice.textContent, values.length ? "Game screen: " + values.join(" · ") : ""].filter(Boolean).join(". "));
     if (shortNotice && visible) {
@@ -283,16 +313,19 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onMot
     detector.raw = null; detector.cancel(); detector.pointer = [0,0]; detector.lastT = null; detector.armed = false; detector.calmSince = null;
     paintCentre(); emit(); report();
   }
-  // allowed: motion is already in use on this page, so it starts without asking again.
+  // When the page already has permission, following it isn't a new player choice.
   async function toggleMotion({ retry = false, enabled: requested, allowed = false } = {}) {
-    if (requested === false || requested !== true && enabled && receiving) { onMotionChoice(false); enabled = false; permission = "off"; stopSensor(); clearTimeout(watchdog); loseSamples(); sampling = "off"; report(); return; }
+    if (requested === false || requested !== true && enabled && receiving) {
+      enabled = false;
+      if (!allowed) onMotionChoice(false);
+      permission = "off"; stopSensor(); clearTimeout(watchdog); loseSamples(); sampling = "off"; report(); return;
+    }
     if (!available()) { enabled = false; stopSensor(); receiving = false; pose = null; delete state.motion; emit(); return report(); }
     if (permission === "denied" && !retry && !allowed) return onMotionHelp?.();
     try {
-      // Start both requests in this user gesture, before awaiting either result (Safari).
-      const results = allowed ? [] : await Promise.all([globalThis.DeviceOrientationEvent, globalThis.DeviceMotionEvent].map(api => typeof api?.requestPermission === "function" ? api.requestPermission() : "granted"));
-      if (results.some(result => result !== "granted")) throw new Error("denied");
-      onMotionChoice(true); enabled = true; permission = "off"; receiving = false; sampling = "starting"; pose = null; detector.reset(); startSensor();
+      if (!allowed && !await requestMotionPermission()) throw new Error("denied");
+      if (!allowed) onMotionChoice(true);
+      enabled = true; permission = "off"; receiving = false; sampling = "starting"; pose = null; detector.reset(); startSensor();
       clearTimeout(watchdog); watchdog = setTimeout(loseSamples, 1200);
     } catch { enabled = false; stopSensor(); permission = "denied"; sampling = "off"; pose = null; delete state.motion; }
     report();
@@ -348,6 +381,7 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onMot
   let pageLeaves = false;
   page.addEventListener("pointerdown", () => { pageLeaves = !!status.hostMissing; }, { signal: abort.signal });
   page.onclick = e => {
+    if (practice) { onPress("small"); practice.close(); return; }
     const leaves = !!status.hostMissing;
     if (e.detail && pageLeaves !== leaves) return;
     onPress("small");
@@ -377,7 +411,14 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onMot
     }
     const result = detector.sample({ t, orientation: pose, ...motion }); if (!result) return;
     receiving = true; sampling = "on"; clearTimeout(watchdog); watchdog = setTimeout(loseSamples, 1200);
-    state.motion = result.motion; paintCentre(result.centre); [state.axes[2], state.axes[3]] = result.pointer;
+    state.motion = result.motion;
+    if (practice) {
+      emit(t);
+      for (const event of result.events) onEvent(event.event, event.payload);
+      report();
+      return;
+    }
+    paintCentre(result.centre); [state.axes[2], state.axes[3]] = result.pointer;
     glass.sample(inputTime(e), result.motion, centreState); paintPointer(); emit(inputTime(e));
     if (centreHold.update(centreState, inputTime(e), demonstration || pointing())) onCentre();
     for (const event of result.events) {
@@ -445,6 +486,12 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onMot
   }
   for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) element.addEventListener(type, end, { signal: abort.signal });
   for (const [key, index] of [[a,0],[b,1]]) {
+    key.addEventListener("click", e => {
+      if (practice && !paused && e.detail === 0) {
+        onPress("button");
+        state.buttons[index] = 1; emit(); state.buttons[index] = 0; emit();
+      }
+    }, { signal: abort.signal });
     key.addEventListener("keydown", e => { if (!paused && [" ","Enter"].includes(e.key)) { e.preventDefault(); state.buttons[index] = 1; key.classList.add("pressed"); emit(inputTime(e)); } }, { signal: abort.signal });
     key.addEventListener("keyup", e => { if ([" ","Enter"].includes(e.key)) { state.buttons[index] = 0; key.classList.remove("pressed"); emit(inputTime(e)); } }, { signal: abort.signal });
   }
@@ -452,12 +499,24 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onMot
   layout();
   const neutral = () => { center.classList.remove("pressed"); clearTimeout(centerTimer); centerPointer = null; centerKey = null; centerHeld = false; touches.clear(); state.buttons.fill(0); state.axes.fill(0); delete state.motion; centreHold.reset(); paintCentre(); cap.style.transform = ""; a.classList.remove("pressed"); b.classList.remove("pressed"); detector.cancel(); detector.armed = false; detector.calmSince = null; };
   return {
+    setPractice(value, key = null) {
+      if (!practice && !value && !home && !key) return;
+      home?.remove();
+      home = key;
+      if (home) { home.classList.add("remote-small"); home.dataset.remoteControl = "practice"; keys.insertBefore(home, menu); }
+      glass.setMotionHint(home ? pairingLabel("MENU → CONTROLS → MOTION") : "");
+      practice = value;
+      element.toggleAttribute("data-practice", !!value);
+      lcd.setAttribute("aria-hidden", String(!!value));
+      lcd.tabIndex = value ? -1 : 0;
+      neutral(); paintLCD(); layout();
+    },
     setTheme(theme,animation=false) {lookTheme=theme;lookAnimation=animation;applyLook(theme);layout();},
     get motion() { return { tilt: !available() ? "unavailable" : enabled ? "on" : permission, receiving: enabled && receiving && !paused }; },
     get enabled() { return enabled; }, toggleMotion,
     setVisible(value) {
       visible=!!value;
-      if (visible) { keys.append(motion); keys.append(menu); motion.classList.add("remote-small"); motion.dataset.remoteControl = "remote.motion"; motion.onclick = pressMotion; }
+      if (visible && !practice && !home) { keys.append(motion); keys.append(menu); motion.classList.add("remote-small"); motion.dataset.remoteControl = "remote.motion"; motion.onclick = pressMotion; }
       else if (statusCard) { statusCard.append(motion); motion.classList.remove("remote-small"); delete motion.dataset.remoteControl; motion.onclick = originalMotionClick; }
       paintLCD();paintLook();
     },

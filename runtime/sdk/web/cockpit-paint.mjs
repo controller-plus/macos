@@ -1,165 +1,404 @@
-// The big buttons of a game's own Wheel and Flight (a view's `cockpit`), and its engine START key.
-// Every button is drawn in its own 200-unit square, centre at zero, so the apps use the same numbers.
-import { shade, circle, fill, linear, radial, shadow, inner, drop, recess, text } from "./gamepad-paint.mjs";
-import { mix } from "./finish-catalogue.mjs";
+// Controller+ cockpit. Local dimensions use a 100-unit mounting radius and positive y down.
+import { circle, fill, linear, radial, shadow, drop, recess } from "./gamepad-paint.mjs";
+import { paintLeaveMark } from "./face-shapes.mjs";
 
-const TAU = Math.PI * 2, rad = d => d * Math.PI / 180;
-const at = (r, deg) => [Math.cos(rad(deg)) * r, Math.sin(rad(deg)) * r];
-function stroke(ctx, p, color, width) { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke(p); }
-function arc(r, from, to) { const p = new Path2D(); p.arc(0, 0, r, rad(from), rad(to)); return p; }
-/** A flat ring from radius a to b. */
-function ring(a, b) { const p = new Path2D(); p.arc(0, 0, b, 0, TAU); p.closePath(); p.moveTo(a, 0); p.arc(0, 0, a, TAU, 0, true); p.closePath(); return p; }
-
-export const CHARGE_LIGHTS = 24;
-/** The charge ring starts at the bottom and runs clockwise: light i's middle, in degrees. */
-const lightAngle = i => 90 + (i + .5) * 360 / CHARGE_LIGHTS;
-
-/** Where the thumb rests: a dished well in the console, painted once with the console. */
-export function paintBigWell(ctx, key, t) {
-  recess(ctx, circle(key.x, key.y, key.r), t.recess, key.y - key.r, key.r * 2, 1.2);
+const rad = a => a * Math.PI / 180;
+const at = (r, a) => [Math.cos(rad(a)) * r, Math.sin(rad(a)) * r];
+const disc = r => circle(0, 0, r);
+function stroke(ctx, path, color, width) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.stroke(path);
+}
+function arc(r, start, end) {
+  const p = new Path2D();
+  p.arc(0, 0, r, rad(start), rad(end));
+  return p;
+}
+function vertical(ctx, p, a, b, colors, stops) {
+  linear(ctx, p, colors, 0, a, 0, b, stops);
+}
+function shift(ctx, x, y, scale, paint) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  paint();
+  ctx.restore();
 }
 
-// The words on both racing buttons are stickers: heavy, slanted, white with a dark edge.
-function sticker(ctx, word, room, { fillColor = "#ffffff", edge = "#0b0b0e", glow = null } = {}) {
-  const font = size => `900 ${size}px ui-rounded,"SF Pro Rounded",system-ui,sans-serif`;
-  let size = 54; ctx.save(); ctx.font = font(size);
-  const wide = ctx.measureText(word).width; if (wide > room) size *= room / wide;
-  ctx.font = font(size); ctx.textAlign = "center"; ctx.textBaseline = "alphabetic"; ctx.lineJoin = "round";
-  const m = ctx.measureText(word), y = ((m.actualBoundingBoxAscent || size * .72) - (m.actualBoundingBoxDescent || 0)) / 2;
-  ctx.transform(1, 0, -.16, 1, 0, 0);
-  if (glow) { ctx.save(); shadow(ctx, 16, 0, 0, glow); ctx.strokeStyle = edge; ctx.lineWidth = size * .24; ctx.strokeText(word, 0, y); ctx.restore(); }
-  ctx.strokeStyle = edge; ctx.lineWidth = size * .24; ctx.strokeText(word, 0, y);
-  ctx.fillStyle = fillColor; ctx.fillText(word, 0, y); ctx.restore();
-}
-
-/** The part of the tyre that turns: tread, red band, rim and spokes. */
-function tireWheel(ctx) {
-  const tread = new Path2D(), blocks = 40, step = 360 / blocks;
-  for (let i = 0; i < blocks; i++) { const a = i * step; tread.arc(0, 0, 94, rad(a), rad(a + step * .66)); tread.arc(0, 0, 88.5, rad(a + step * .72), rad(a + step * .94)); }
-  tread.closePath(); fill(ctx, tread, "#1d1d22");
-  for (let i = 0; i < blocks; i++) { const a = i * step + step * .33, [x, y] = at(93, a), [u, v] = at(83, a + 4), p = new Path2D(); p.moveTo(x, y); p.lineTo(u, v); stroke(ctx, p, "#0000008c", 1.6); }
-  radial(ctx, ring(56, 87), ["#0d0d10", "#26262c", "#303037", "#1c1c21", "#0f0f12"], 0, 0, 87, [.64, .72, .84, .95, 1]);
-  stroke(ctx, circle(0, 0, 83), "#ffffff14", 1.2); stroke(ctx, circle(0, 0, 60), "#ffffff1f", 1.4);
-  for (const from of [24, 204]) stroke(ctx, arc(71.5, from, from + 132), "#e23b41", 7);
-  // Behind the spokes: the dark drum, a steel disc and its red caliper.
-  fill(ctx, circle(0, 0, 56), "#0e0e11"); fill(ctx, ring(20, 43), "#4a4c54"); stroke(ctx, circle(0, 0, 36), "#2c2d33", 2);
-  stroke(ctx, arc(37, -62, -10), "#b3262d", 13);
-  for (let k = 0; k < 5; k++) {
-    const a = k * 72 - 90, p = new Path2D(), [ax, ay] = at(8, a - 90), [bx, by] = at(8, a + 90), [cx, cy] = at(53, a);
-    const [nx, ny] = at(6.5, a - 90); p.moveTo(ax, ay); p.lineTo(cx + nx, cy + ny); p.lineTo(cx - nx, cy - ny); p.lineTo(bx, by); p.closePath();
-    fill(ctx, p, "#c3c5cc"); stroke(ctx, p, "#00000059", 1.2);
-    const slot = new Path2D(), [sx, sy] = at(20, a), [ex, ey] = at(47, a); slot.moveTo(sx, sy); slot.lineTo(ex, ey); ctx.lineCap = "round"; stroke(ctx, slot, "#6d6f78", 3.4); ctx.lineCap = "butt";
+// One fixed patch of blasted aluminium, batched into two clipped fills. Build
+// the paths once and keep them registered to the moving part, even when held.
+let grit;
+function stipple() {
+  const r = 86;
+  const light = new Path2D(), dark = new Path2D();
+  let seed = 37;
+  const next = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let i = 0; i < r * r * 1.25; ++i) {
+    const x = (2 * next() - 1) * r, y = (2 * next() - 1) * r;
+    const size = .28 + next() * .51;
+    (i % 2 ? dark : light).rect(x, y, size, size);
   }
-  stroke(ctx, circle(0, 0, 53.5), "#d5d7dc", 5); stroke(ctx, circle(0, 0, 50.6), "#7b7d86", 1.4); stroke(ctx, circle(0, 0, 56.4), "#0000008c", 1.6);
-  const hub = circle(0, 0, 13); fill(ctx, hub, "#d93a3f"); stroke(ctx, hub, "#7c1a1e", 2);
+  return { light, dark };
 }
-/** Smoke off the tread while it slides, `now` in milliseconds. */
-function smoke(ctx, now) {
-  for (let i = 0; i < 7; i++) {
-    const k = ((now / 620 + i / 7) % 1), side = i % 2 ? 1 : -1, x = side * (26 + k * 74), y = 84 - k * 26 + (i % 3) * 5, r = 9 + k * 25, a = Math.round((1 - k) * .42 * 255).toString(16).padStart(2, "0");
-    const p = circle(x, y, r); radial(ctx, p, ["#ffffff" + a, "#ffffff00"], x, y, r);
+function blast(ctx, p) {
+  grit ??= stipple();
+  ctx.save();
+  ctx.clip(p);
+  fill(ctx, grit.light, "#ffffff0a");
+  fill(ctx, grit.dark, "#0000001c");
+  ctx.restore();
+}
+
+// A linear gradient perpendicular to a diameter produces two opposing light
+// bands on the rim. Their widths here are angular half widths in degrees.
+function reflection(ctx, p, r, axis, spread, colors, stops) {
+  const [x,y] = at(r * Math.sin(rad(spread)), axis + 90);
+  linear(ctx, p, colors, -x, -y, x, y, stops);
+}
+
+function steel(ctx, r, width) {
+  const p = disc(r);
+  vertical(ctx, p, -r, r, ["#c7cbd3","#727783","#9398a2","#444750","#777a82"], [0,.24,.5,.79,1]);
+  reflection(ctx, p, r, 113, 42, ["#fff0","#f3f4f7a6","#ffffffef","#ffffff8c","#fff0"], [0,.35,.46,.64,1]);
+  reflection(ctx, p, r, 152, 22, ["#06081000","#06081099","#06081000"]);
+  reflection(ctx, p, r, 59, 32, ["#fff0","#ffffffd9","#ffffff5c","#fff0"], [0,.47,.6,1]);
+  reflection(ctx, p, r, 12, 19, ["#fff0","#ffffff72","#fff0"]);
+  for (let i = 1; i < width; i += .74) {
+    stroke(ctx, disc(r - i), i % 2 < 1 ? "#13151b4d" : "#ffffff63", .3);
+  }
+  // A narrow chamfer catches overhead light. The inner bevel faces the other way.
+  const outer = ctx.createLinearGradient(0,-r,0,r);
+  outer.addColorStop(0,"#ffffffef");
+  outer.addColorStop(.5,"#ffffff66");
+  outer.addColorStop(1,"#141520ad");
+  stroke(ctx, disc(r - .52), outer, 1.05);
+  stroke(ctx, disc(r - width + .9), "#0a0c1638", .5);
+}
+
+function hex(ctx, x, y, r, angle) {
+  shift(ctx, x, y, r / 6, () => {
+    vertical(ctx, disc(6.7), -7, 7, ["#020205","#111217","#8c9096"]);
+    fill(ctx, disc(5.85), "#090a0d");
+    vertical(ctx, disc(5.25), -5, 5, ["#eceff5","#83868f","#44474e","#8e9096"], [0,.34,.8,1]);
+    radial(ctx, disc(4.25), ["#494c54","#83858b","#5b5e66"], 0, -2, 7);
+    const socket = new Path2D();
+    for (let i = 0; i < 6; i++) {
+      const pt = at(2.9, angle + 60 * i);
+      if (i) socket.lineTo(...pt);
+      else socket.moveTo(...pt);
+    }
+    socket.closePath();
+    ctx.save();
+    ctx.translate(0, .55);
+    fill(ctx, socket, "#ffffff88");
+    ctx.restore();
+    vertical(ctx, socket, -2.5, 2.5, ["#000104","#101115","#2e3137"]);
+  });
+}
+
+// Single cut knurl. The cut has two flanks, then runs down the cylindrical
+// wall on the lower half of the ring. Keep the reflected light off the root.
+function knurl(ctx, outer, innerR, count) {
+  const shade = new Path2D(), cut = new Path2D(), step = 360 / count;
+  function flank(p, a) {
+    const [x,y] = at(outer, a + step * .24);
+    p.moveTo(...at(innerR, a));
+    p.lineTo(x, y);
+    if (y > 0) p.lineTo(x, y + 3.6 * y / outer);
+  }
+  for (let i = 0; i < count; i++) {
+    flank(shade, i * step);
+    flank(cut, (i + .36) * step);
+  }
+  const pitch = outer * Math.PI * 2 / count;
+  ctx.save();
+  ctx.lineJoin = "round";
+  stroke(ctx, shade, "#080b14a6", pitch * .43);
+  stroke(ctx, cut, "#ffffff61", pitch * .21);
+  ctx.restore();
+}
+
+function flange(ctx, small, start) {
+  ctx.save();
+  ctx.translate(0, 2.6);
+  vertical(ctx, disc(95), -95, 95, ["#26272c","#18191d","#08090c"]);
+  ctx.restore();
+  ctx.save();
+  ctx.translate(0, -1.5);
+  const rim = start ? 88 : 90.5;
+  const face = disc(95);
+  vertical(ctx, face, -95, 95, ["#b3b6bb","#656871","#181b20","#34363b"], [0,.31,.78,1]);
+  reflection(ctx, face, 95, 120, 30, ["#fff0","#ffffff57","#fff0"]);
+  knurl(ctx, 94.8, rim - 1, start ? 96 : small ? 124 : 192);
+  fill(ctx, disc(rim + .55), "#15171c");
+  const seat = start ? 76 : 82.5;
+  steel(ctx, rim, rim - seat);
+  vertical(ctx, disc(seat + 1.1), -seat, seat, ["#45464b","#15161b","#f4f6fa"]);
+  ctx.restore();
+}
+
+// Same upright rounded type and nominal 14-unit floor as the pedal lettering.
+// Reduce tracking along with the size, then condense only the remaining excess.
+function legend(ctx, word, size, face, scale, ink, lit) {
+  const room = face * 1.55;
+  ctx.save();
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  const measure = (px, tracking) => {
+    ctx.font = '700 ' + px + 'px "Arial Rounded MT Bold", ui-rounded, system-ui, sans-serif';
+    ctx.letterSpacing = px * tracking + "px";
+    return ctx.measureText(word);
+  };
+  const min = 14 / scale;
+  let px = Math.max(min, size), m = measure(px, .092);
+  if (m.width > room) {
+    const tracking = Math.max(.025, .092 * room / m.width);
+    m = measure(px, tracking);
+    px = Math.max(min, Math.min(px, px * room / m.width));
+    m = measure(px, tracking);
+  }
+  const l = m.actualBoundingBoxLeft || 0, w = m.actualBoundingBoxRight || m.width;
+  const ascent = m.actualBoundingBoxAscent || px * .72, descent = m.actualBoundingBoxDescent || 0;
+  const dx = (l - w) / 2, dy = (ascent - descent) / 2;
+  // Both upper corners must clear the sloping wall, even on tall scripts.
+  const radius = .805 * face;
+  const sy = Math.min(1, radius / Math.max(1, ascent + descent));
+  const chord = 2 * Math.sqrt(radius ** 2 - ((ascent + descent) * sy / 2) ** 2);
+  ctx.scale(Math.min(1, Math.min(room, chord) / Math.max(1, l + w, m.width)), sy);
+  ctx.fillStyle = "#000000b0";
+  ctx.fillText(word, dx, dy - .85);
+  if (lit) shadow(ctx, 3.8, 0, 0, "#fafcff66");
+  ctx.fillStyle = ink;
+  ctx.fillText(word, dx, dy);
+  ctx.restore();
+}
+
+function light(ctx, p, width, on, blur = 6, idle = false) {
+  ctx.save();
+  ctx.lineCap = "round";
+  stroke(ctx, p, "#010204", width + 2.4);
+  if (on) {
+    shadow(ctx, blur, 0, 0, idle ? "#fc243170" : "#f91924db");
+    stroke(ctx, p, idle ? "#bc222b" : "#ff3039", width);
+    stroke(ctx, p, idle ? "#ff6a65" : "#ffd1b6", width * .42);
+  } else stroke(ctx, p, "#393236", width);
+  ctx.restore();
+}
+function slit(ctx, y, half, width, on) {
+  const p = new Path2D();
+  p.moveTo(-half, y);
+  p.lineTo(half, y);
+  ctx.save();
+  ctx.translate(0, 1);
+  ctx.lineCap = "round";
+  stroke(ctx, p, "#ffffff46", width + 2.6);
+  ctx.restore();
+  light(ctx, p, width, on);
+}
+
+// One long tick per tenth, with continuous light between the fifty divisions.
+const DIVISIONS = 50;
+const dial = fraction => 130 + 280 * fraction;
+function scalePlate(ctx, needs) {
+  vertical(ctx, disc(82.5), -82, 82, ["#37393e","#191b20","#111216","#2b2c31"], [0,.35,.9,1]);
+  stroke(ctx, disc(81.6), "#101115", 1.1);
+  const track = arc(76.5, dial(0), dial(1));
+  stroke(ctx, track, "#050608", 6.8);
+  stroke(ctx, track, "#33363c", 4.6);
+  const fine = new Path2D(), major = new Path2D();
+  for (let i = 0; i <= DIVISIONS; ++i) {
+    const a = dial(i / DIVISIONS), mark = i % 5 === 0;
+    // The index takes the place of any tick that would pass under its edge.
+    if (needs > 0 && Math.abs(a - dial(needs)) < (mark ? 6 : 4)) continue;
+    const p = mark ? major : fine;
+    p.moveTo(...at(72.2, a));
+    p.lineTo(...at(mark ? 64.3 : 68, a));
+  }
+  stroke(ctx, fine, "#a3a6ab", .95);
+  stroke(ctx, major, "#e1e3e6", 1.55);
+  hex(ctx, -34, 63, 4.5, 25);
+  hex(ctx, 34, 63, 4.5, 5);
+  stroke(ctx, disc(61.7), "#ffffff4d", .85);
+  fill(ctx, disc(61), "#08090c");
+  if (needs > 0) {
+    // A fixed index, separated from the charge by a black hairline.
+    const p = new Path2D(), a = dial(needs);
+    p.moveTo(...at(74.2, a));
+    p.lineTo(...at(63.4, a - 4.5));
+    p.lineTo(...at(63.4, a + 4.5));
+    p.closePath();
+    ctx.save();
+    ctx.lineJoin = "round";
+    stroke(ctx, p, "#08090c", 2.1);
+    ctx.restore();
+    const [x,y] = at(74,a), [u,v] = at(63,a);
+    linear(ctx, p, ["#ffffff","#e8ebf1","#9da0ab"], x,y,u,v,[0,.72,1]);
   }
 }
-/** The turbine's blades, which turn. `lit`: there is enough charge. */
-function blades(ctx, lit, color) {
-  for (let k = 0; k < 12; k++) {
-    const a = k * 30, p = new Path2D(), [x0, y0] = at(15, a), [x1, y1] = at(69, a + 24), [c0x, c0y] = at(44, a - 6), [x2, y2] = at(69, a + 41), [x3, y3] = at(15, a + 17), [c1x, c1y] = at(44, a + 14);
-    p.moveTo(x0, y0); p.quadraticCurveTo(c0x, c0y, x1, y1); p.arc(0, 0, 69, rad(a + 24), rad(a + 41)); p.lineTo(x2, y2); p.quadraticCurveTo(c1x, c1y, x3, y3); p.closePath();
-    radial(ctx, p, lit ? [mix(color, "#ffffff", .1), mix(color, "#ffffff", .55), mix(color, "#0a1626", .25)] : ["#262b33", "#5a6370", "#333a44"], 0, 0, 69, [.15, .62, 1]);
-    const edge = new Path2D(); edge.moveTo(x0, y0); edge.quadraticCurveTo(c0x, c0y, x1, y1); stroke(ctx, edge, lit ? "#ffffff8c" : "#ffffff2b", 1.3);
+
+function chargeArc(ctx, charge, on, burning) {
+  ctx.save();
+  ctx.translate(0, -1.5);
+  ctx.lineCap = "butt";
+  if (charge > 0) {
+    const p = arc(76.5, dial(0), dial(charge));
+    ctx.save();
+    if (on) shadow(ctx, burning ? 7 : 4, 0, 0, burning ? "#ff1b23" : "#ff1b239a");
+    stroke(ctx, p, on ? (burning ? "#ff3039" : "#f6383e") : "#aeb3bb", 4.3);
+    if (on) stroke(ctx, p, burning ? "#fff3df" : "#ff8171", burning ? 2.5 : 1.55);
+    ctx.restore();
   }
+  slit(ctx, 72, 8, 3.5, on);
+  ctx.restore();
 }
-const BLUE = "#1f8dff", CYAN = "#7deaff";
-/** The charge ring: 24 lights in a dark track, and a mark where the button starts to work. Up to that mark
- *  the lights only show how far it is, in grey; from there on they shine. */
-function chargeRing(ctx, charge, needs, ready) {
-  const track = ring(83, 97); fill(ctx, track, "#0b0c10"); inner(ctx, track, 4, 0, 2, "#000000d9", "evenodd");
-  const lit = Math.round(charge * CHARGE_LIGHTS);
-  for (let i = 0; i < CHARGE_LIGHTS; i++) {
-    const a = lightAngle(i), p = arc(90, a - 5.4, a + 5.4), on = i < lit, c = ready ? mix(BLUE, CYAN, i / (CHARGE_LIGHTS - 1)) : "#8792a1";
-    ctx.save(); if (on && ready) shadow(ctx, 6, 0, 0, c); stroke(ctx, p, on ? c : "#ffffff17", 7.5); ctx.restore();
+
+// The red anodising follows the same machining as the black. Across the face
+// of a concavity the top wall occludes the light and the lower wall collects it.
+function cap(ctx, r, red, down, active) {
+  const d = disc(r);
+  vertical(ctx, d, -r, r, red ?
+    ["#ffc7ba","#e64a49","#941622","#510910","#a81d28"] :
+    ["#bac0c7","#727780","#2a2d31","#111216","#3f4147"], [0,.15,.57,.89,1]);
+  reflection(ctx,d,r,112,29,["#fff0",red ? "#ffc7b359" : "#ffffff6b","#fff0"]);
+  reflection(ctx,d,r,47,26,["#fff0",red ? "#ffafa64a" : "#ffffff4f","#fff0"]);
+  const crown = disc(r * .952);
+  vertical(ctx, crown, -r, r, red ?
+    ["#df4443","#ba1f29","#91131b","#670913"] :
+    ["#4c4f55","#27292f","#232429","#111216"]);
+  radial(ctx,crown,["#ffffff19","#00000026","#00000000","#ffffff1c"],
+    0,0,r * .952,[.9,.93,.982,1]);
+  stroke(ctx, disc(r * .931), red ? "#68081166" : "#03030655", .45);
+  const b = r * .844, bowl = disc(b);
+  vertical(ctx, bowl, -b, b, red ?
+    ["#650813","#8f0f18","#b91d27","#d32f36","#ed605a"] :
+    ["#090a0d","#17181d","#212227","#32353a","#53565c"], [0,.14,.52,.9,1]);
+  radial(ctx, bowl, ["#00000000","#00000000","#00000012","#00000036"], 0, b * .22, b * 1.23, [0,.52,.85,1]);
+  radial(ctx, bowl, ["#ffffff00","#ffffff00","#ffffff0c","#00000017"], 0, 0, b, [0,.84,.97,1]);
+  const bevel = ctx.createLinearGradient(0,-b,0,b);
+  bevel.addColorStop(0,"#00000078");
+  bevel.addColorStop(.55,"#ffffff00");
+  bevel.addColorStop(1,red ? "#ffb49b94" : "#ffffff60");
+  stroke(ctx,disc(b),bevel,.82);
+  blast(ctx, d);
+  if (down) vertical(ctx, d, -r, r, ["#0000008a","#00000030","#00000033"]);
+  if (active) radial(ctx, d, ["#ff182400","#ff352937","#ff564f8c"], 0, 0, r, [.89,.97,1]);
+}
+
+function buttonSeat(ctx, { look, r }, needs = 0) {
+  const start = look === "start";
+  flange(ctx, r < 62, start);
+  ctx.save();
+  ctx.translate(0, -1.5);
+  if (look === "boost") scalePlate(ctx, needs);
+  else {
+    const bore = start ? 76 : 82.5;
+    vertical(ctx, disc(bore), -bore, bore, ["#17171c","#08090b","#313339"]);
+    stroke(ctx, disc(bore - 2.5), "#000000a0", 2);
+    if (start) light(ctx, disc(72.5), 4.4, true, 5, true);
   }
-  if (needs > 0 && needs < 1) { const a = 90 + needs * 360, p = new Path2D(); p.moveTo(...at(82, a)); p.lineTo(...at(98, a)); stroke(ctx, p, "#ffffffd9", 2.6); }
+  ctx.restore();
 }
-function boostStatic(ctx, charge, needs, ready) {
-  chargeRing(ctx, charge, needs, ready);
-  // The metal ring that holds the turbine, then the dark duct with the light behind the blades.
-  const rim = ring(71, 82), g = ctx.createLinearGradient(0, -82, 0, 82);
-  for (const [i, c] of ["#f1f2f5", "#a4a7b0", "#5d6069", "#b4b7bf"].entries()) g.addColorStop([0, .38, .68, 1][i], c);
-  ctx.fillStyle = g; ctx.fill(rim, "evenodd"); stroke(ctx, circle(0, 0, 82), "#000000a6", 1.6); stroke(ctx, circle(0, 0, 71), "#000000bf", 2);
-  radial(ctx, circle(0, 0, 71), ready ? ["#0b2b52", "#0a1c38", "#050b16"] : ["#11151c", "#0c0f15", "#07090d"], 0, 0, 71, [0, .6, 1]);
+
+function socket(ctx, size, red, start, down, active) {
+  ctx.save();
+  ctx.translate(0, -1.5);
+  // Underside of the cap. The little rim of light is exposed when it bottoms.
+  ctx.save();
+  ctx.translate(0, 3.7);
+  const wall = disc(size);
+  linear(ctx, wall, red ?
+    ["#41060a","#931321","#4e080f","#680a13","#8c111a","#400408"] :
+    ["#08090d","#34363b","#0c0d10","#141519","#2d3035","#08090a"],
+    -size,0,size,0,[0,.11,.38,.68,.9,1]);
+  stroke(ctx, wall, "#00000099", .95);
+  ctx.restore();
+  const lens = disc(start ? 72.5 : size + 3.8);
+  if (active) {
+    light(ctx, lens, start ? 6.6 : 3.5, true, start ? 12 : 8);
+  } else if (down) {
+    // Contact without ignition. Only the unlit diffuser comes into view.
+    stroke(ctx, lens, "#0b0c0f", 5);
+    stroke(ctx, lens, "#858993", 2.5);
+  }
+  ctx.restore();
 }
-function flame(ctx, now) {
-  const pulse = .92 + .08 * Math.sin(now / 38), p = circle(0, 0, 71);
-  ctx.save(); ctx.globalAlpha = .92; radial(ctx, p, ["#ffffff", "#c9f7ff", "#38b6ff", "#1f6dff66", "#1f6dff00"], 0, 0, 71 * pulse, [0, .2, .52, .8, 1]); ctx.restore();
+
+export function paintBigWell(ctx, { x, y, r }, t) {
+  shift(ctx, x, y, r / 100, () => {
+    recess(ctx, disc(100), t.recess, -100, 200, 1.1);
+    drop(ctx, disc(95), 8, 6, "#000000bf");
+    fill(ctx, disc(95), "#0c0d11");
+  });
 }
-/** A cone over the blades' roots. */
-function cone(ctx) { const p = circle(0, 0, 17); radial(ctx, p, ["#e8eaee", "#8b8f99", "#3a3d45"], -5, -6, 24); stroke(ctx, p, "#0000008c", 1.4); }
-/** The light from above on the whole upper half: no edge of its own across what is under it. */
-function gloss(ctx, r) { linear(ctx, circle(0, 0, r), ["#ffffff47", "#ffffff12", "#ffffff00", "#00000038"], 0, -r, 0, r, [0, .3, .52, 1]); }
+
+const keyBounds = { x: -104, y: -104, w: 208, h: 208 };
+const dialBounds = { x: -94, y: -94, w: 188, h: 188, align: true };
+const capY = depth => -1.5 - 4.3 + 6.5 * depth;
+
+export function paintBigKey(ctx, key, state, cache) {
+  const { x, y, r, look, label, needs = 0 } = key;
+  const { down, charge, burning, depth, level } = state;
+  const boost = look === "boost", start = look === "start", disconnect = start && label === "DISCONNECT";
+  const red = look === "fire" || disconnect;
+  const on = boost && (isReady(key, charge ?? 1) || burning);
+  const active = boost ? burning : down;
+  const size = boost ? 54 : start ? 65 : 73;
+  const face = size - (down ? 1.7 : 0);
+  const part = (name, id, paint, bounds = key.bounds ?? keyBounds) =>
+    cache(key.button + "/" + name, id, bounds, paint, r / 100);
+  shift(ctx, x, y, r / 100, () => {
+    const threshold = boost && charge != null ? needs : 0;
+    part("collar", threshold, off => buttonSeat(off, key, threshold));
+    if (boost) part("dial", [level, on, burning].join(), off => chargeArc(off, level, on, burning), dialBounds);
+    part(active ? "lit" : down ? "unlit" : "socket", disconnect ? "disconnect" : look, off => socket(off, size, red, start, down, active));
+
+    // Keep both end positions as pictures. Only the face and its lettering travel.
+    if (depth !== Number(down)) {
+      ctx.translate(0, capY(depth));
+      const zoom = (size - 1.7 * depth) / face;
+      ctx.scale(zoom, zoom);
+      ctx.translate(0, -capY(Number(down)));
+    }
+    part("cap/" + [down, on, active].join("/"), label, off => {
+      off.save();
+      off.translate(0, capY(Number(down)));
+      cap(off, face, red, down, active);
+      const lit = active || on;
+      const ink = lit ? "#fff" : boost ? "#878a90" : red ? "#f5e6e2" : "#cdd0d4";
+      if (disconnect) {
+        paintLeaveMark(off, [0, -20], 17, true);
+        off.translate(0, 21);
+      }
+      legend(off, label, start ? 36 : boost ? 19 : red ? 20.5 : 20, face, r / 100, ink, lit);
+      off.restore();
+    });
+  });
+}
 
 const isReady = (key, full) => full > 0 && full >= (key.needs || 0) - 1e-6;
-/** Whether a turbine burns, as in the game: from the press on once it is ready, and then until it is let go or
+/** Whether boost burns, as in the game: from the press on once it is ready, and then until it is let go or
  *  empty. `was` is the answer of the frame before. */
 export function burns(key, was, { down, charge = null }) {
   const full = charge ?? 1;
   return key.look === "boost" && !!down && full > 0 && (!!was || isReady(key, full));
 }
 
-/** One big button. `state`: down, charge (0 to 1, or null without one), burning (see burns()), angle (how far
- *  its wheel has turned, in degrees), now. `cache(id, key, rect, paint)` keeps a part as a picture between frames;
- *  `plain` paints a button in the player's own finish. */
-export function paintBigKey(ctx, key, state, { cache, plain }) {
-  const { x, y, r, look, label, needs = 0 } = key, { down = false, charge = null, angle = 0, now = 0, burning = burns(key, false, state) } = state;
-  if (look === "plain" || look === "fire") return plain(key, down);
-  const s = r / 100 * (down ? .975 : 1), box = 104, whole = { x: -box, y: -box, w: box * 2, h: box * 2 };
-  // A picture is kept at the button's own size, so it stays as sharp as everything around it.
-  const part = (name, id, paint) => cache(`${key.button}/${name}`, id, { x: whole.x, y: whole.y, w: whole.w, h: whole.h }, paint, r / 100);
-  ctx.save(); ctx.translate(x, y + (down ? 2 : 0)); ctx.scale(s, s);
-  if (look === "tire") {
-    ctx.save(); shadow(ctx, down ? 5 : 11, 0, down ? 2 : 7, "#000000a6"); fill(ctx, circle(0, 0, 90), "#141418"); ctx.restore();
-    ctx.save(); ctx.rotate(rad(angle)); part("wheel", "", tireWheel); ctx.restore();
-    if (down) { ctx.save(); shadow(ctx, 16, 0, 0, "#ff4238"); stroke(ctx, circle(0, 0, 71.5), "#ff6a5cd9", 6); ctx.restore(); }
-    part("over", String(down), off => { gloss(off, 90); sticker(off, label, 168, { glow: down ? "#ff4238" : null }); });
-    if (down) smoke(ctx, now);
-  } else {
-    const full = charge ?? 1, ready = isReady(key, full), lit = Math.round(full * CHARGE_LIGHTS), from = charge === null ? 0 : needs;
-    ctx.save(); shadow(ctx, down ? 5 : 11, 0, down ? 2 : 7, "#000000a6"); fill(ctx, circle(0, 0, 97), "#0b0c10"); ctx.restore();
-    if (burning) { ctx.save(); shadow(ctx, 26, 0, 0, "#38b6ff"); stroke(ctx, circle(0, 0, 90), "#38b6ff80", 10); ctx.restore(); }
-    part("base", `${lit}/${ready}/${from}`, off => boostStatic(off, lit / CHARGE_LIGHTS, from, ready));
-    ctx.save(); ctx.rotate(rad(angle)); part("blades", String(ready), off => blades(off, ready, "#2f95ff")); ctx.restore();
-    if (burning) flame(ctx, now);
-    part("over", `${ready}/${burning}`, off => {
-      if (!burning) cone(off); gloss(off, 71);
-      sticker(off, label, 158, burning ? { edge: "#04245c", glow: "#ffffff" } : ready ? { edge: "#06142b" } : { fillColor: "#a9b6c6", edge: "#0b0e14" });
-    });
-  }
-  ctx.restore();
-}
-/** How fast a button's wheel turns now, in degrees a second: at once while held, then it runs out. A turbine
- *  turns while it burns. */
-export function spinSpeed(key, speed, state, dt) {
-  const { look } = key, { down, burning = burns(key, false, state) } = state, turning = look === "tire" ? down : burning;
-  if (!["tire", "boost"].includes(look)) return 0;
-  const top = look === "tire" ? 900 : 1080;
-  return turning ? Math.min(top, speed + top * 6 * dt) : speed < 8 ? 0 : speed * Math.exp(-3.2 * dt);
-}
-
-/** START as a car's engine key: a red cap in a metal ring. It turns into DISCONNECT when the game is gone. */
-export function paintEngineWell(ctx, L, t) {
-  const [x, y] = L.start.center, r = L.start.w / 2 + 4; recess(ctx, circle(x, y, r), t.recess, y - r, r * 2, .9);
-}
-export function paintEngineKey(ctx, L, { down = false, missing = false } = {}) {
-  const [x, y] = L.start.center, r = L.start.w / 2, c = "#d8242c";
-  ctx.save(); ctx.translate(x, y + (down ? 1.5 : 0));
-  const outer = circle(0, 0, r); drop(ctx, outer, down ? 2 : 6, down ? 1 : 4, "#0009");
-  linear(ctx, outer, ["#f3f4f6", "#9b9ea7", "#565962", "#b9bcc4"], 0, -r, 0, r, [0, .4, .7, 1]);
-  const cap = circle(0, 0, r - 5.5), base = shade(c, down ? -.24 : 0);
-  radial(ctx, cap, [shade(base, .38), base, shade(base, -.42)], -r * .25, -r * .35, r * 1.5, [0, .45, 1]);
-  inner(ctx, cap, 5, 0, -3, "#0000005e"); stroke(ctx, cap, "#4a0b0f", 1.6);
-  const shine = new Path2D(); shine.ellipse(0, -r * .42, r * .56, r * .3, 0, 0, TAU); linear(ctx, shine, [down ? "#ffffff30" : "#ffffff80", "#ffffff00"], 0, -r * .74, 0, -r * .1);
-  text(ctx, missing ? "DISCONNECT" : "START", 0, .5, 15, "#fff", { maxWidth: r * 1.5 });
-  ctx.restore();
+// Only the length of the line lags. Readiness and ignition always use the game's charge.
+export function advanceKey(state, key, down, charge, ms, reduced) {
+  const full = charge ?? 1, target = Number(down);
+  const last = state.depth ?? 0, previous = state.level ?? full;
+  const changed = state.down !== down || state.charge !== charge;
+  state.down = down;
+  state.charge = charge;
+  state.burning = burns(key, state.burning, state);
+  state.depth = reduced ? target : down ? Math.min(1, last + ms / 60) : Math.max(0, last - ms / 120);
+  const gap = reduced || previous === full ? 0 : (full - previous) * Math.exp(-ms / 90);
+  state.level = Math.abs(gap) < .001 ? full : full - gap;
+  return changed || state.depth !== last || state.level !== previous;
 }
 
 /** The game's lines for the wide display, without a meter that a ring beside it shows already: older phones have no

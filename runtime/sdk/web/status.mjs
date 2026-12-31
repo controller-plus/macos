@@ -1,4 +1,5 @@
 import { pairingStatus, pairingText } from "./pairing-language.mjs";
+import { leaveMarkSVG } from "./face-shapes.mjs";
 import { SDK_VERSION, validateNotice } from "../src/protocol.mjs";
 import { bindLCDScroll } from "./lcd-scroll.mjs";
 import { LCD_PAGE_MS } from "./lcd-text.mjs";
@@ -178,6 +179,7 @@ export function createStatusUI({ getContext, getPicture, onStatus, onPress = () 
     const motionExit = disconnect && !remote;
     $("status-motion").hidden = !remote && !motionExit && (!current || !["M1", "M2", "M4", "M5"].includes(current.code));
     $("status-motion").textContent = motionExit ? pairingText("DISCONNECT", "DESCONECTAR") : remote ? "MOTION" : current?.code === "M4" ? "Motion off" : "Enable motion";
+    if (motionExit) $("status-motion").insertAdjacentHTML("afterbegin", leaveMarkSVG(true));
     $("status-motion").classList.toggle("status-disconnect", motionExit);
     $("status-motion").setAttribute("aria-label", motionExit ? pairingText("Disconnect", "Desconectar") : remote ? "Toggle motion" : current?.code === "M4" ? "Turn motion off" : "Enable motion");
     document.documentElement.style.setProperty("--status-bottom", current ? $("status-card").getBoundingClientRect().bottom + "px" : "0px");

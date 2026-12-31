@@ -9,6 +9,9 @@ import { spokenLabel } from "./face-shapes.mjs";
 import { safeAreaReader } from "./safe-area.mjs";
 import { watchPixelFonts } from "./pixel-font.mjs";
 import { testViewportPoint } from "./surface.mjs";
+import { practicePadLayout, scanPadLayout } from "./practice-layout.mjs";
+import { placeCartridge } from "./practice-key.mjs";
+import { pairingLabel } from "./pairing-language.mjs";
 import { LCD_PAGE_MS } from "./lcd-text.mjs";
 
 /** What a screen reader calls a control that neither the game nor its lettering names. */
@@ -26,10 +29,15 @@ export function pressKind(index) { return index < 4 ? "button" : index < 8 ? "sh
  * reports the held ones that have none, every time that list changes.
  */
 export function createGamepad({ element, feel = {}, onTick = () => {}, complete = false, twoButtons = false, analog = false,
-  compact = null, parts = null, captions = {}, console: consoleMode = false, triggerStyle = "inner", paintScreen = null,
+  compact = null, parts = null, captions = {}, console: consoleMode = false, triggerStyle = "inner", paintScreen = null, practice = null, home = null,
   skin = "classic", theme: suppliedTheme = null, labels = () => CLASSIC_LABELS, animation = false, onChange = () => {}, onMenu = () => {}, onDisconnect = () => {}, onFeedback = () => {}, onPress = null, onDraw = () => {}, onParts = () => {},
   insets = null }) {
-  let l = padLayout({ complete, twoButtons, analog, compact, parts, console: consoleMode, triggerStyle });
+  const layout = (screen, density) => {
+    if (practice) return practicePadLayout(screen, density, practice.sticks, labels()["face.east"] === "A");
+    if (home) return scanPadLayout({ complete, twoButtons, analog, triggerStyle, screen });
+    return padLayout({ complete, twoButtons, analog, compact, parts, console: consoleMode, triggerStyle, screen });
+  };
+  let l = layout(padScreenFit(0, 0), 1);
   // Parts: the buttons with no gamepad button of their own, and what a second D-pad's arrows send.
   const extraIds = new Set((l.controls || []).filter(c => c.kind === "button" && !c.sends).map(c => c.id));
   const partDirections = new Map((l.controls || []).filter(c => c.kind === "dpad").flatMap(c => c.directions.map(d => [d.id, { button: d.button, stick: c.sends === "stick.right" }])));
@@ -66,7 +74,7 @@ export function createGamepad({ element, feel = {}, onTick = () => {}, complete 
   let light = REST_LIGHT;
   const access = [];
   const listen = (target, type, fn, options = {}) => target.addEventListener(type, fn, { ...options, signal: events.signal });
-  const enabledEffects = () => animation && theme.fx !== "none" && !media.matches;
+  const enabledEffects = () => !practice && animation && theme.fx !== "none" && !media.matches;
   function schedule() { if (!frame && !dead && !paused && !document.hidden && !element.hidden) frame = requestAnimationFrame(draw); }
   function clear(ctx) { ctx.resetTransform(); ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height); ctx.setTransform(dpr * viewport.scale, 0, 0, dpr * viewport.scale, dpr * viewport.x, dpr * viewport.y); }
   function draw(time) {
@@ -75,7 +83,7 @@ export function createGamepad({ element, feel = {}, onTick = () => {}, complete 
     if(!fontsReady()){schedule();return;}
     if (dirty) {
       clear(contexts[1]); paintShoulders(contexts[1], l, theme, input.buttons, "#000");
-      clear(contexts[2]); paintControls(contexts[2], l, theme, input, labels(), menuDown, { ...status, disconnectDown, light }); if(paintScreen)paintScreen(contexts[2],l,theme,status);else paintLCD(contexts[2], l, theme, status);
+      clear(contexts[2]); paintControls(contexts[2], l, theme, input, labels(), menuDown, { ...status, disconnectDown, light }); if(paintScreen)paintScreen(contexts[2],l,theme,status);else if(!practice)paintLCD(contexts[2], l, theme, status);
       paintCaptions(contexts[2],l,theme,captions,labels());
       for (const [node, id] of access) {
         const i = BUTTONS.indexOf(id), down = id === "menu.select" && status.hostMissing ? disconnectDown : i >= 0 && input.buttons[i] > .5;
@@ -105,15 +113,22 @@ export function createGamepad({ element, feel = {}, onTick = () => {}, complete 
     const nextSize = `${width}/${height}/${dpr}/${keep.left}/${keep.right}/${keep.bottom}`;
     if (sizeKey === nextSize) return;
     sizeKey = nextSize;
-    l = padLayout({ complete, twoButtons, analog, compact, parts, console: consoleMode, triggerStyle, screen: padScreenFit(width, height, keep, consoleMode) });
+    l = layout(padScreenFit(width, height, keep, consoleMode), practice ? devicePixelRatio || 1 : dpr);
     viewport = padViewport(width, height, l);
     for (const canvas of canvases) { canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr); }
     paintGlow(width, height, nextSize);
     clear(contexts[0]); paintPlastic(contexts[0], l, theme, theme.mixed ? skin : theme.fx === "crystal" ? "crystal" : skin); paintFinish(contexts[0],l,theme,skin,null,theme.texture === "metal" ? null : REST_LIGHT);
     clear(contexts[4]); paintShellDetails(contexts[4],l,theme);
+    practice?.display.place(element, l);
+    if (home) placeCartridge(home, element, l);
     const boxes = accessBoxes();
     for (const [node, id] of access) {
       const box = boxes.get(id); if (!box) continue;
+      if (home && id === "menu.select") {
+        node.classList.add("scan-light");
+        node.style.setProperty("--cap-width", l.pillLength * viewport.scale + "px");
+        node.style.setProperty("--cap-height", l.pillThickness * viewport.scale + "px");
+      }
       node.style.left = `${viewport.x + (box[0] - box[2] / 2) * viewport.scale}px`;
       node.style.top = `${viewport.y + (box[1] - box[3] / 2) * viewport.scale}px`;
       node.style.width = `${box[2] * viewport.scale}px`; node.style.height = `${box[3] * viewport.scale}px`;
@@ -283,6 +298,9 @@ export function createGamepad({ element, feel = {}, onTick = () => {}, complete 
     return boxes;
   }
   function spokenName(t) {
+    if (home && t.id === "menu.select") return pairingLabel("Scan QR code");
+    if (home && t.id === "menu.start") return pairingLabel("Enter code");
+    if (practice && t.id === "menu.select") return pairingLabel("Back");
     if (!t.control) return l.compactLabels?.[t.id] || captions[t.id] || spokenLabel(labels()[t.id]) || DESCRIPTIONS[t.id] || t.id;
     // A part's control: its printed name, with what the part is for a button that shows none.
     const c = l.controls.find(c => c.id === t.control), name = c.kind === "button" ? spokenLabel(controlName(c, labels())) : "";
@@ -355,7 +373,8 @@ export function createGamepad({ element, feel = {}, onTick = () => {}, complete 
       const bounds = element.getBoundingClientRect();
       const origin = testViewportPoint([0, 0], bounds, turn);
       const vector = p => testViewportPoint(p, bounds, turn).map((v, i) => v - origin[i]), all = padTargets(l);
-      return access.flatMap(([node, id]) => {
+      const controls = home ? [...access, [home, "practice"]] : access;
+      return controls.flatMap(([node, id]) => {
         const r = node.getBoundingClientRect(), stick = id === "stick.left" || id === "stick.right", target = stick ? all.find(t => t.id === id) : null;
         const radius = (target?.radius ?? l.well) * viewport.scale, press = target ? pressOf(target) : null;
         const control={ id, kind: stick ? "stick" : id === "options" ? "menu" : "button", label: node.getAttribute("aria-label"),
@@ -386,6 +405,8 @@ export function createGamepad({ element, feel = {}, onTick = () => {}, complete 
       light=next;if(theme.keyMetal)dirty=true;schedule();
     },
     setStatus(value){
+      // BACK uses the red SELECT key and its existing release-to-leave behaviour.
+      if (practice) value = { hostMissing: true };
       value={...value};
       for(const key of ["hint","label","name","route"])if(key in value)value[key]=String(value[key]??"");
       if (value.hint !== undefined && value.hint !== status.hint) {
@@ -400,8 +421,8 @@ export function createGamepad({ element, feel = {}, onTick = () => {}, complete 
       }
       status={...status,...value};
       for (const [node, id] of access) if (id === "menu.select") {
-        node.setAttribute("aria-label", status.hostMissing ? "Disconnect" : captions[id] || spokenLabel(labels()[id]) || "Select");
-        node.setAttribute("aria-description", status.hostMissing ? "Leave this game and return to scanning." : "Hold to press. Release to let go.");
+        node.setAttribute("aria-label", home ? pairingLabel("Scan QR code") : practice ? pairingLabel("Back") : status.hostMissing ? "Disconnect" : captions[id] || spokenLabel(labels()[id]) || "Select");
+        node.setAttribute("aria-description", practice ? pairingLabel("Return to the games, then close Practice.") : status.hostMissing ? "Leave this game and return to scanning." : "Hold to press. Release to let go.");
       }
       const accessibleStatus=[status.label,status.name,status.route,status.hint,status.cellular?"Mobile data":""].filter(Boolean).join(" · ");
       if (statusNode.textContent !== accessibleStatus) statusNode.textContent=accessibleStatus;

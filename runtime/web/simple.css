@@ -225,7 +225,7 @@
 .mix-tile span{margin:auto 0;font:500 11px/1.2 Body;text-align:center}
 /* A short label keeps its words whole. One that is wider than its box is written smaller, then split (long-words.mjs). */
 .studio-body :is(.kind-tile b,.mix-tile span,.feel-choice,.tile-name,.feel-phone .inspector-field>:is(span,.option-label)){-webkit-hyphens:manual;hyphens:manual;overflow-wrap:normal}
-.studio-body :is(.kind-tile b,.mix-tile span,.feel-choice,.tile-name,.feel-phone .inspector-field>:is(span,.option-label)).long-word{-webkit-hyphens:auto;hyphens:auto;overflow-wrap:break-word}
+.studio-body :is(.kind-tile b,.mix-tile span,.feel-choice,.tile-name,.feel-phone .inspector-field>:is(span,.option-label)).long-word{-webkit-hyphens:auto;hyphens:auto;overflow-wrap:anywhere}
 .studio-body :is(.mix-tile span,.tile-name).snug{letter-spacing:-.02em}
 .studio-body :is(.kind-tile b,.feel-choice).snug{font-size:11px;letter-spacing:-.01em}
 .studio-body .panel .input-key.snug{font-size:12.5px;padding-inline:8px}

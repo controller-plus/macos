@@ -58,6 +58,7 @@ export function createMotionGlass(element) {
   const zero = make("span", "remote-motion-zero", graph); zero.textContent = "0";
   const range = make("span", "remote-motion-range", graph), duration = make("span", "remote-motion-duration", graph); duration.textContent = "−4s → NOW";
   const off = make("div", "remote-motion-off"); off.setAttribute("role", "status");
+  let motionHint = "";
   const offTitle = make("span", "", off), instruction = make("span", "", off), drag = make("span", "", off); drag.textContent = "Drag here to aim.";
   const footer = make("div", "remote-motion-footer");
   const footerText = make("span", "", footer);
@@ -215,6 +216,7 @@ export function createMotionGlass(element) {
     }
     offTitle.textContent = ({ denied: "MOTION BLOCKED", unavailable: "NO MOTION SENSOR", starting: "STARTING MOTION", stopped: "MOTION STOPPED", paused: "MOTION PAUSED" })[state] || "MOTION OFF";
     instruction.textContent = ({ denied: "Tap MOTION for settings.", unavailable: "", starting: "Move your phone.", stopped: "Tap MOTION to retry.", paused: "Return to resume motion." })[state] || (state === "unavailable" ? "" : "Tap MOTION to turn on.");
+    if (motionHint && state !== "paused" && state !== "starting" && state !== "unavailable") instruction.textContent = motionHint;
     instruction.hidden = !instruction.textContent;
   }
   function schedule() { if (!frame && !dead) frame = requestAnimationFrame(render); }
@@ -249,6 +251,7 @@ export function createMotionGlass(element) {
       samples = samples.filter(s => t - s.t <= WINDOW).slice(-500); schedule();
     },
     orientation(q) { if (latest) latest = { ...latest, motion: { ...latest.motion, orientation: [...q] } }; schedule(); },
+    setMotionHint(text) { motionHint = text; schedule(); },
     setState(value) { state = value; active = value === "on"; if (!active) { latest = null; samples = []; setCentre(remoteCentre(null)); delete drawing.dataset.orientation; } schedule(); },
     next() { page = (page + 1) % 3; schedule(); return ["Show turn speed in degrees per second", "Show acceleration in g", "Show phone orientation"][page]; },
     destroy() { dead = true; cancelAnimationFrame(frame); clearInterval(ticker); },

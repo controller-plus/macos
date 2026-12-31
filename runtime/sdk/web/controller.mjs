@@ -16,10 +16,10 @@ import {
 import { browserGamepads } from "../src/browser-gamepads.mjs";
 import { parseJoinURL, SDK_VERSION } from "../src/protocol.mjs";
 import { RELAY_SOCKET_PATH, sharedRelayDirectory } from "../src/relays.mjs";
-import { SHAPE_LABELS, shapeLabels, labelSet, spokenLabel } from "./face-shapes.mjs";
+import { SHAPE_LABELS, shapeLabels, labelSet, spokenLabel, leaveMarkSVG } from "./face-shapes.mjs";
 import { privateSurface, PRIVATE_VIEW_KINDS } from "./private-views.mjs";
 import { dashTargets, endTargets } from "./surface-layout.mjs";
-import { dpadTargets } from "./gamepad-layout.mjs";
+import { dpadTargets, FACE_IDS } from "./gamepad-layout.mjs";
 import { createSurface, padTilt, usableGravity, gravityFromOrientation } from "./surfaces.mjs";
 import { gamepadInstruments } from "./surface-layout.mjs";
 import { createSurfaceView, testViewportPoint, testViewportRect } from "./surface.mjs";
@@ -32,12 +32,15 @@ import { createPressFeedback } from "./press-feedback.mjs";
 import { safeAreaReader } from "./safe-area.mjs";
 import { createConsoleMenu, createGameMenu } from "./console-menu.mjs";
 import { usableMenu } from "../src/cockpit.mjs";
-import { track } from "./telemetry.mjs";
+import { flush, track } from "./telemetry.mjs";
 import { typedCode, lookupJoinCode, pageJoinLink, localLink, JOIN_CODE_TEXT, CODE_LENGTH } from "./join-code.mjs";
 import { inputTime } from "./input-time.mjs";
 import { applySurfacePatch } from "./surface-patch.mjs";
 import { normalizeSurface } from "../src/surface.mjs";
-import { createRemote } from "./remote.mjs";
+import { createRemote, requestMotionPermission, REMOTE_CAPS } from "./remote.mjs";
+import { createPractice, supportsPractice } from "./practice.mjs";
+import { createPracticeDisplay } from "./practice-display.mjs";
+import { fitPracticeLabel, practiceButton, practiceReminder } from "./practice-key.mjs";
 import { controllerPicture } from "./controller-picture.mjs";
 import { createStatusUI, dropLateClicks, statusForError, statusForClose, STATUS_CODES } from "./status.mjs";
 import { bindLCDScroll } from "./lcd-scroll.mjs";
@@ -135,7 +138,7 @@ let session = null,
   scanFrame = null,
   tilt = false,
   tiltValue = 0,
-  motionWanted = false,
+  motionWanted = null,
   selectedDial = 0;
 const capabilities = [
   "input.touch",
@@ -157,7 +160,13 @@ const node = (tag, className, text) => {
 // Status messages go to the screen-reader line and, briefly, onto the pad's LCD.
 let lcdTimer = 0;
 function controllerStatus() {
-  return { ...padStatus, onNoticePage: page => statusUI.noticePage(page), hostMissing: hostPresent === false || !!terminalCode, ended: terminalCode,
+  if (preview && !practice.active) {
+    if (controlMode === "remote") return { ...padStatus, label: "", route: "", practiceHint };
+    return { ...padStatus, practiceHint, hostMissing: false, notice: false, hint: "",
+      label: pairingLabel(practiceHint ? "NO COMPUTER HERE?" : "SCAN QR CODE"),
+      route: practiceHint ? pairingLabel("PRESS PRACTICE") + (controlMode === "gamepad" ? "" : " →") : pairingLabel("ON YOUR GAME OR COMPUTER") };
+  }
+  return { ...padStatus, practiceHint: false, onNoticePage: page => statusUI.noticePage(page), hostMissing: hostPresent === false || !!terminalCode, ended: terminalCode,
     ...(hostPresent === false ? { route: "WAITING FOR GAME", connected: false, link: "lost", quality: 0 } : {}) };
 }
 let gamePlays = false, gameMenu = null; // gameMenu: a game's own open menu, on the menu console
@@ -166,7 +175,7 @@ function updatePadStatus(values = {}) {
   Object.assign(padStatus, values);
   const status = controllerStatus();
   gamepad?.setStatus(status);
-  surface?.setStatus({...status, attract: !session?.ready});
+  surface?.setStatus({...status, attract: !session?.ready && !practice.active});
   remote?.setStatus(status);
   // Only this phone dropping or going offline can leave its screen stale (it may have missed views); while the game
   // is merely absent, the screen is blocked and comes back as it was when the game returns (the
@@ -229,6 +238,8 @@ function neutralize() {
   // No phantom motion: a zero motion object made a released phone look held, so it never went
   // quiet and letting go was not sent with its extra copies. Tilt adds motion back on its next sample.
   delete input.motion;
+  // A stick can disappear while held when a shelf flick changes the game's controls.
+  if (practice.mode === "gamepad") practice.update(input);
   document
     .querySelectorAll(".pressed")
     .forEach((x) => x.classList.remove("pressed"));
@@ -260,7 +271,7 @@ function setConnection(text, offline = false) {
   $("connection").classList.toggle("offline", offline);
 }
 function sendInput(force = false, timing) {
-  if (hostPresent === false || waitingForController || $("options").open || $("connection-sheet").open || $("name-prompt").open || !$("entry").hidden || document.hidden) return;
+  if (practice.active || preview || hostPresent === false || waitingForController || $("options").open || $("connection-sheet").open || $("name-prompt").open || !$("entry").hidden || document.hidden) return;
   // While a game's menu is open the game hears the menu's keys and nothing else.
   if (gameMenu) { session?.input(menuInput, force, timing); return; }
   gamepad?.update(input);
@@ -324,24 +335,28 @@ let shownShape = "";
 function renderPad() {
   neutralize();
   gamepad?.destroy();
-  const build = padBuild(), { compact, parts, complete, style, captions } = build;
+  const build = practice.active ? {} : padBuild();
+  const { compact, complete, style, captions } = build, parts = preview ? null : build.parts;
   shownShape = padShape(build);
   const pad = $("pad");
   pad.dataset.skin = skin;
-  pad.dataset.layout = parts ? "parts" : compact ? "compact" : complete ? "complete" : "classic";
+  pad.dataset.layout = practice.active ? "practice" : parts ? "parts" : compact ? "compact" : complete ? "complete" : "classic";
   const own = latestState?.room?.players.find(p => p.id === session?.playerId);
   padStatus.name = own?.name || session?.playerId || "PLAYER";
   gamepad = createGamepad({
+    home: previewKey(), practice: practice.active ? { display: practiceDisplay, sticks: practice.core.sticks } : null,
     element: pad, feel, onTick: kind => pressFeedback.tap(kind), complete, compact, parts, onParts: sendParts, captions, twoButtons: !complete && style === "two", analog: !complete && style === "stick",
     triggerStyle: storeRead("localStorage", "controller-triggers") || "inner",
     skin: skin === "classic_dual" ? "classic" : skin, theme:mixTheme(looks.look), labels, animation,
     onChange: (next, timing) => {
+      if (practice.active) return practice.update(next);
+      if (preview) return previewInput(next.buttons);
       input.axes = [...next.axes];
       if (tilt && motionReceiving) input.axes[0] = tiltValue;
       input.buttons = next.buttons; sendInput(false, timing);
     },
     onMenu: () => $("settings-button").click(),
-    onDisconnect: leaveRoom,
+    onDisconnect: practice.active ? closePractice : leaveRoom,
     onPress: kind => pressFeedback.press(kind),
     onDraw: viewDrawn,
   });
@@ -356,7 +371,7 @@ function renderPad() {
 // deviceorientation only: where motion needs a permission that was not given, nothing arrives and
 // the look keeps its still light. A look never asks for motion.
 const lookTilt = createLookTilt({
-  active: () => !!gamepad?.shiny && animation && !$("pad").hidden && $("entry").hidden && !$("options").open,
+  active: () => !practice.active && !!gamepad?.shiny && animation && !$("pad").hidden && $("entry").hidden && !$("options").open,
   turn: () => turn,
   onLight: light => gamepad?.setLight(light),
 });
@@ -373,10 +388,110 @@ let surface = null;
 let gameName = "Not connected", gameVersion = "Not provided", playerNumber = null, connectionStep = "Opening connection", connectionStarted = performance.now(), terminalCode = null;
 const reportNames = new Set();
 let entryStatusCode = "", keepEntryScroll = false;
+const practiceEnabled = supportsPractice(globalThis.controllerPlusOptions?.practice !== false &&
+  document.querySelector('meta[name="controller-plus-practice"]')?.content !== "false");
+let practiceDisplay = null, joining = false, preview = false, practiceHint = false;
+const practice = createPractice({
+  read: key => storeRead("localStorage", key), write: (key, value) => storeWrite("localStorage", key, value),
+  labels, track, feedback: () => feedbackPlayer,
+  caps: mode => {
+    const { buttons } = mixTheme(looks.look);
+    const slots = mode === "remote" ? REMOTE_CAPS : FACES.map(id => FACE_IDS.indexOf(id));
+    return slots.map(i => buttons[i]);
+  },
+  changed: () => queueMicrotask(() => {
+    if (practice.mode === "gamepad" && !!gamepad?.layout.leftStick !== practice.core.sticks) renderPad();
+    if (["wheel", "flight"].includes(practice.mode)) showPracticeKeys();
+  }),
+});
+const canPractice = () => practiceEnabled && !session && !joining && !practice.active && !practice.pending;
+// The row keeps its place while a game is being joined, so the display does not move.
+function showEntryPractice() {
+  entryExtras.hidden = !practiceEnabled;
+  entryExtras.style.visibility = canPractice() ? "" : "hidden";
+}
+function pressPractice() { pressFeedback.unlock(); pressFeedback.press("small"); openPractice(); }
+const previewKey = () => preview && canPractice() ? practiceButton(pressPractice) : null;
+function previewInput(buttons) {
+  if (buttons[8]) $("scan-button").click();
+  else if (buttons[9]) enterCode();
+}
+function showPracticeKeys() {
+  surface.setPractice(practice.active ? { display: practiceDisplay, keys: practice.bigKeys, close: closePractice } : null, previewKey());
+}
+// On iPhone these requests must start while the player's gesture is still active.
+let practiceMotion = false;
+function practicePermission(mode) {
+  if (mode !== "gamepad" && !practiceMotion && motionWanted == null && motionAvailable())
+    return requestMotionPermission().catch(() => false);
+}
+function usePracticeMotion(mode, permission) {
+  const display = practiceDisplay;
+  permission?.then(granted => {
+    if (!granted || practiceDisplay !== display || practice.mode !== mode || motionWanted === false) return;
+    practiceMotion = true;
+    if (mode === "remote") remote?.toggleMotion({ enabled: true, allowed: true });
+    else surface?.keepTilt();
+  });
+}
+async function openPractice() {
+  if (!canPractice()) return;
+  const mode = controlMode;
+  $("options").close();
+  neutralize();
+  stopCamera();
+  feedbackPlayer = new FeedbackPlayer({ local: true });
+  feedbackPlayer.preferences = { sound: $("sound-toggle").checked, vibration: $("vibration-toggle").checked };
+  feedbackPlayer.unlock().catch(() => {});
+  const permission = practicePermission(mode);
+  try {
+    if (!await practice.open(mode)) return;
+  } catch {
+    stopPractice();
+    statusUI.setMessage(pairingLabel("Practice could not load. Try again."), 5000);
+    return;
+  }
+  showEntryPractice();
+  practiceDisplay = createPracticeDisplay(practice, () => turn, () => remote?.motion.receiving);
+  if (mode !== controlMode) practice.boot(controlMode);
+  usePracticeMotion(mode, permission);
+  screenChanges();
+  $("entry").hidden = true;
+  $("pad").hidden = true;
+  showGamepad();
+}
+function closePractice() {
+  if (!practice.active) return;
+  practice.close();
+  if (!practice.active) stopPractice(preview);
+  else neutralize();
+}
+function stopPractice(returnToBody = false) {
+  if (!preview && !practice.active && !practice.pending && !practiceDisplay && !feedbackPlayer?.local) return;
+  preview = returnToBody;
+  releasePracticeMotion();
+  // A status change can lay the Remote out again while the session is being cleared.
+  remote?.setPractice(null);
+  practice.stop();
+  practiceDisplay?.destroy();
+  practiceDisplay = null;
+  showEntryPractice();
+  if (feedbackPlayer?.local) { feedbackPlayer.dispose(); feedbackPlayer = null; }
+  $("options").close();
+  $("entry").hidden = preview;
+  $("pad").hidden = true;
+  gamepad?.destroy(); gamepad = null; shownShape = "";
+  hideSurface(); surface?.setPractice(null);
+  hideRemote();
+  document.documentElement.classList.remove("playing-pad");
+  if (preview) showGamepad();
+  else { entryStatus(statusUI.current); applyTurn(false); }
+  resetReminder();
+}
 // MENU > Scan QR code during a game: the game goes on underneath. Its next screens do not close
 // the scan screen, and BACK returns to it, until another game is joined or this one ends.
 let scanningInGame = false;
-const keepScanScreen = () => scanningInGame && !!session?.established && !session.closed && !terminalCode;
+const keepScanScreen = () => scanningInGame && (practice.active || !!session?.established && !session.closed && !terminalCode);
 const showScanBack = () => $("entry").classList.toggle("in-game", keepScanScreen());
 const entryScroll = bindLCDScroll($("entry-viewport"), $("entry-up"), $("entry-down"), { keepPosition: () => keepEntryScroll });
 // With nothing to report, or only a passing message, the scan screen asks for its one job in big
@@ -400,7 +515,7 @@ function entryStatus(value) {
 // The arrow on the glass stands straight above SCAN QR, wherever the key row puts the key.
 const entryGlass = document.querySelector(".entry-glass");
 function placeScanPointer() {
-  const glass = entryGlass.getBoundingClientRect(), key = $("open-camera").getBoundingClientRect();
+  const glass = entryGlass.getBoundingClientRect(), key = $(practiceHint ? "entry-practice" : "open-camera").getBoundingClientRect();
   if (!glass.width || !key.width) return;
   const x = key.left + key.width / 2 - glass.left - entryGlass.clientLeft;
   entryGlass.style.setProperty("--scan-x", Math.round(Math.max(16, Math.min(entryGlass.clientWidth - 16, x))) + "px");
@@ -415,7 +530,7 @@ const statusUI = createStatusUI({
   onRetry: () => session?.checkPath(),
   getContext: () => ({ computer: computerPeer || !!latestView?.desktop || latestView?.kind === "desktop" || gameName === "Your computer", platform: navigator.userAgentData?.platform || navigator.platform || "Unknown", os: navigator.userAgent, model: navigator.userAgentData?.model || "Not provided by this browser", network: !navigator.onLine ? "None" : ({wifi:"Wi-Fi",cellular:"Mobile data",ethernet:"Ethernet"})[networkType()] || "Not provided by this browser", game: gameName, gameVersion, route: padStatus.route, player: playerNumber ?? "Not assigned", mode: controlMode, privateNames: [...reportNames] }),
   onStatus: value => { activeStatus=value;entryStatus(value);updatePadStatus({ code: value?.code || "" });setStatus(value?.text || latestView?.hint || "Ready",{local:!!value}); },
-  onPause: () => { neutralize(); gamepad?.setPaused(true); surface?.setPaused(true); drawn?.setPaused(true); remote?.setPaused(true); $("options").close(); },
+  onPause: () => { neutralize(); practiceDisplay?.setPaused(true); gamepad?.setPaused(true); surface?.setPaused(true); drawn?.setPaused(true); remote?.setPaused(true); $("options").close(); },
 });
 $("open-details").onclick = () => statusUI.open();
 $("settings-guide").onclick = () => statusUI.open("settings");
@@ -438,24 +553,40 @@ $("motion-retry").onclick = () => {
 };
 // Motion that the player allowed stays on when a game changes the controller in their hands: a wheel that
 // asks again in the middle of a race costs the corner. Whoever turned it off keeps it off.
-function onMotionChoice(on) { motionWanted = on; }
+function onMotionChoice(on) {
+  motionWanted = on;
+  if (on) practiceMotion = false;
+  else releasePracticeMotion();
+}
+// Wheel and Flight tilt from the start anyway. The Remote goes back to what the player chose.
+function releasePracticeMotion() {
+  if (!practiceMotion) return;
+  practiceMotion = false;
+  if (remote?.enabled) remote.toggleMotion({ enabled: false, allowed: true });
+}
 function showRemote() {
   $("remote").hidden = false;
   // Release a fullscreen lock inherited from the gamepad when entering Remote.
   if (document.fullscreenElement) { try { screen.orientation?.unlock?.(); } catch {} }
   if (!remote) remote = createRemote({ element: $("remote"), read: key => storeRead("localStorage", key), labelSet: activeLabels,
-    onChange: (next, timing) => { if (controlMode !== "remote" || !["gamepad","remote"].includes(latestView?.kind)) return; input.axes = next.axes; input.buttons = next.buttons; if (next.motion) input.motion = next.motion; else delete input.motion; sendInput(false,timing); },
-    onEvent: (event,payload) => { if (session?.ready && hostPresent !== false && !waitingForController) sendControllerEvent(event,payload); },
+    onChange: (next, timing) => {
+      if (practice.mode === "remote") return practice.update(next, Number(screen.orientation?.angle ?? globalThis.orientation ?? 0));
+      if (controlMode !== "remote" || !["gamepad","remote"].includes(latestView?.kind)) return; input.axes = next.axes; input.buttons = next.buttons; if (next.motion) input.motion = next.motion; else delete input.motion; sendInput(false,timing); },
+    onEvent: (event,payload) => {
+      if (practice.active) return practice.remoteEvent(event, payload);
+      if (session?.ready && hostPresent !== false && !waitingForController) sendControllerEvent(event,payload);
+    },
     onMotion: motion => { if (controlMode === "remote") publishMotion(motion); }, onMotionChoice,
-    onStatus: code => { if (controlMode === "remote") statusUI.show(code,"","motion"); },
+    onStatus: code => { if (controlMode === "remote" && !practice.active) statusUI.show(code,"","motion"); },
     onDisconnect: leaveRoom,
     onMenu: () => $("settings-button").click(), onDetails: () => statusUI.open(), onMotionHelp: () => statusUI.open("motion"), onPress: kind => pressFeedback.press(kind), onCentre: () => pressFeedback.tap("small"),
   });
   statusUI.setRemote(true);
+  remote.setPractice(practice.active ? { display: practiceDisplay, close: closePractice } : null, previewKey());
   remote.setTheme(mixTheme(looks.look),animation);
   remote.setVisible(true);
   remote.setView(latestView); remote.setStatus(controllerStatus());
-  if (motionWanted && !remote.enabled) remote.toggleMotion({ enabled: true, allowed: true });
+  if ((motionWanted || practiceMotion) && !remote.enabled) remote.toggleMotion({ enabled: true, allowed: true });
   remote.setPaused($("options").open || $("connection-sheet").open || !$("entry").hidden || document.hidden);
   syncRemoteSettings();
   reportSettings();
@@ -481,6 +612,8 @@ function surfaceInput({ axes, buttons }, timing) {
   const fresh = buttons.flatMap((v, i) => on(v, i) && !on(surfaceButtons[i] || 0, i) ? [pressKind(i)] : []);
   surfaceButtons = [...buttons];
   if (fresh.length) pressFeedback.press(["button", "shoulder", "dpad", "small"].find((k) => fresh.includes(k)));
+  if (["wheel","flight"].includes(practice.mode)) return practice.update({ axes, buttons });
+  if (preview) return previewInput(buttons);
   if (!["gamepad","remote"].includes(latestView?.kind) || !["wheel","flight"].includes(controlMode)) return;
   axes.forEach((v, i) => (input.axes[i] = v));
   buttons.forEach((v, i) => (input.buttons[i] = v));
@@ -489,15 +622,16 @@ function surfaceInput({ axes, buttons }, timing) {
 function showSurface() {
   $("surface").hidden = false;
   if (!surface) {
-    surface = createSurface({ canvas: $("surface"), feel, onPress: kind => pressFeedback.press(kind), onTick: kind => pressFeedback.tap(kind), mode: controlMode, theme:mixTheme(looks.look), animation, labels: surfaceLabels, onChange: surfaceInput, onMotion: hardwareMotionChanged, onMotionChoice, onDraw: viewDrawn, onMenu: () => { pressFeedback.press("small"); $("settings-button").click(); }, onDisconnect: () => { pressFeedback.press("small"); leaveRoom(); }, insets: safeAreaReader() });
+    surface = createSurface({ canvas: $("surface"), motionChoice: motionWanted, feel, onPress: kind => pressFeedback.press(kind), onTick: kind => pressFeedback.tap(kind), mode: controlMode, theme:mixTheme(looks.look), animation, labels: surfaceLabels, onChange: surfaceInput, onMotion: hardwareMotionChanged, onMotionChoice, onDraw: viewDrawn, onMenu: () => { pressFeedback.press("small"); $("settings-button").click(); }, onDisconnect: () => { pressFeedback.press("small"); leaveRoom(); }, insets: safeAreaReader() });
     // A wheel or flight surface made while the page is already turned (portrait) starts turned too:
     // applyTurn only reaches renderers when the angle changes (playtest QA2-02).
     surface.setTurn(turn);
   }
   else if (surface.mode !== controlMode) surface.setMode(controlMode);
-  if (motionWanted) surface.keepTilt();
+  surface.keepTilt(practiceMotion || motionWanted);
   surface.setView(latestView);
-  surface.setStatus({...controllerStatus(), attract: !session?.ready});
+  showPracticeKeys();
+  surface.setStatus({...controllerStatus(), attract: !session?.ready && !practice.active});
   surface.setPaused($("options").open || !$("entry").hidden);
   resendSurface();
 }
@@ -527,6 +661,7 @@ function hideSurface() {
   if ($("surface").hidden) return;
   $("surface").hidden = true;
   surface?.neutral();
+  surface?.setPractice(null);
 }
 const desktopEvents=new DesktopEventQueue({emit:frame=>session?.event(frame.name,frame.payload),canSend:()=>!!session?.ready,overflow:()=>statusUI.show("V2")});
 let desktopController="";
@@ -558,7 +693,19 @@ function setControlMode(mode, { game = false } = {}) {
   $("mode-button").textContent = { gamepad: "Gamepad", wheel: "Wheel", flight: "Flight", remote: "Remote" }[controlMode];
   $("mode-button").classList.remove("suggest");
   neutralize();
-  if (["gamepad","remote"].includes(latestView?.kind)) { $("pad").hidden = true; showGamepad(); }
+  if (practice.active && practice.mode !== controlMode) {
+    surface?.setPractice(null);
+    remote?.setPractice(null);
+    practice.boot(controlMode);
+    usePracticeMotion(controlMode, practicePermission(controlMode));
+  }
+  // The ordinary browser landing page remains the scanner. Choosing a shape in its
+  // menu lets the player use that controller before there is a game.
+  if (!game && canPractice() && $("options").open) {
+    preview = true;
+    $("entry").hidden = true;
+  }
+  if (practice.active || preview || ["gamepad","remote"].includes(latestView?.kind)) { $("pad").hidden = true; showGamepad(); }
   reportMotionState();
   reportControlMode();
   // Remote settings use a different set of parts. Rebuild an open console in both directions.
@@ -620,7 +767,7 @@ function testOutput() {
     physicalSound: headless ? false : null, physicalVibration: headless ? false : null };
 }
 function testSnapshot() {
-  return { version: 1, connected: !!session?.ready && $("entry").hidden, connection: testCopy(session?.metrics), network: session?.network ?? "unknown",
+  return { version: 1, practice: practice.active ? { phase: practice.core.phase, game: practice.core.game().id } : null, connected: !!session?.ready && $("entry").hidden, connection: testCopy(session?.metrics), network: session?.network ?? "unknown",
     playerId: session?.playerId || null, room: session?.room || null, viewKind: latestView?.kind || null,
     mode: controlMode, rotation: turn, view: testCopy(latestView), state: testCopy(latestState?.game),
     error: testError, output: testOutput(), status: testCopy(statusUI.current), details: testCopy(statusUI.details.entries) };
@@ -651,11 +798,10 @@ function testControls() {
     };
     const gone = hostPresent === false || !!terminalCode, leave = l.cockpit ? "start" : "select";
     for (const [id, field, label] of [["options", "menu", "Menu"], ["menu.select", "select", "Select"], ["menu.start", "start", "Start"], ["calibrate", "center", l.center.label]])
-      if (l[field]) add(id, field === "menu" ? "menu" : "button", gone && field === leave ? "Disconnect" : label, dashTargets(l)[field]);
+      if (l[field]) add(id, field === "menu" ? "menu" : "button", l.practice && field === "select" ? pairingLabel("Back") : gone && field === leave ? "Disconnect" : label, dashTargets(l)[field]);
     for (const [id, x, y, r] of l.keys) add(id, "button", spokenLabel(labels()[id]) || id, circle(x, y, r));
     for (const key of l.big) add(key.button, "button", key.label, circle(key.x, key.y, key.r));
-    if (!surface.state.tilt && typeof globalThis.DeviceMotionEvent !== "undefined") add("tilt", "tilt", "Tap for tilt", { x: l.cx - 76, y: l.cy + l.R * .6 - 16, w: 152, h: 32 });
-    for (const end of endTargets(l)) add(end.id, "button", end.id === "shoulder.left" ? "L" : "R", end);
+    for (const end of endTargets(l)) if (!l.home || end.id !== "shoulder.right") add(end.id, "button", end.id === "shoulder.left" ? "L" : "R", end);
     if (l.cross) for (const {id, center: [x,y], width, height} of dpadTargets({ dpad: l.cross.center, arm: l.cross.arm, screen: l })) add(id, "button", id.replace("dpad.", "D-pad "), { x: x - width / 2, y: y - height / 2, w: width, h: height });
     if (controlMode === "wheel") {
       add("trigger.left", "pedal", "Brake", l.brake, track("trigger.left"));
@@ -846,6 +992,7 @@ function viewDrawn() {
   requestAnimationFrame(()=>{if(receipt.serial===viewSerial)session?.viewResult?.(receipt.id,receipt.status);});
 }
 function renderView(view) {
+  if (session) stopPractice();
   const id=view?.id, notice=view?.notice, feedback=view?.feedback; let status="shown";
   const supported=v=>{if(v?.kind==="remote"){try{validateRemoteView(v);return true;}catch{return false;}}return v&&["gamepad","surface","waiting","choices","secret-role","drawing","keypad","desktop"].includes(v.kind)&&(v.kind!=="surface"||!!normalizeSurface(v.surface));};
   if(!supported(view)){
@@ -1011,6 +1158,10 @@ async function editName() {
 }
 $("change-name").addEventListener("click",editName);
 async function join(value, pairingMethod = "link", resumeRetried = false) {
+  stopPractice();
+  joining = true;
+  showEntryPractice();
+  resetReminder();
   let attemptSession;
   if (cameraStream || cameraPending) stopCamera();
   // Any join (a link opened in this tab, say) shows its progress on the scan screen.
@@ -1271,6 +1422,10 @@ async function join(value, pairingMethod = "link", resumeRetried = false) {
     $("join-message").classList.add("error");
     if (TEST_HOOK) testError = $("join-message").textContent;
     setConnection("Not connected", true);
+  } finally {
+    joining = false;
+    showEntryPractice();
+    resetReminder();
   }
 }
 // This page's address without an invitation. controller.plus hands a computer's link to the controller
@@ -1284,6 +1439,7 @@ function pageAddress() {
 // controller.plus link (/j#…&local=…) joins as its local link. replace: the page's own address
 // opens another page in its place, so Back does not land on a page that leaves again.
 function joinLink(link, method = "link", { replace = false } = {}) {
+  stopPractice();
   const target = pageJoinLink(link);
   if (target.open) { if (replace) location.replace(target.open); else location.assign(target.open); return; }
   $("join-link").value = target.join;
@@ -1308,6 +1464,7 @@ function stopCamera() {
   $("camera").srcObject = null;
   $("camera-area").hidden = true;
   scanKey("SCAN QR", "Scan QR code");
+  resetReminder();
 }
 // SCAN QR's printed word follows the camera: CANCEL while the browser asks, STOP while it films.
 function scanKey(word, spoken) {
@@ -1316,6 +1473,7 @@ function scanKey(word, spoken) {
   $("entry").classList.toggle("camera-on", word !== "SCAN QR");
 }
 async function scan() {
+  if (!practice.active) stopPractice();
   if (cameraPending || cameraStream) {
     stopCamera();
     return;
@@ -1372,6 +1530,7 @@ async function scan() {
         if (found) {
           try {
             parseJoinURL(found.data);
+            stopPractice();
             const url=new URL(localLink(found.data)??found.data),fields=new URLSearchParams(url.hash.slice(1));
             // A code seen earlier that was not a Controller+ code no longer applies to this one. Cleared
             // first: clearing a status writes the LCD heading back, and the heading is this code's name.
@@ -1423,6 +1582,7 @@ const enteringCode = () => $("entry").classList.contains("entering-code");
 // Enter code opened from the menu: its BACK goes one step back, to that menu row.
 let codeFromMenu = false;
 function enterCode() {
+  if (!practice.active) stopPractice();
   codeFromMenu = false;
   stopCamera();
   $("entry").classList.add("entering-code");
@@ -1434,6 +1594,7 @@ function leaveCode() {
   // its own six characters and JOIN (independent review of 0.10.0, P2-01).
   codeLookup = null;
   $("entry").classList.remove("entering-code");
+  resetReminder();
   codeInput.blur();
   codeMessage();
   codeFromMenu = false;
@@ -1442,7 +1603,10 @@ $("enter-code-key").addEventListener("click", enterCode);
 $("code-back").addEventListener("click", () => {
   const backToMenu = codeFromMenu && !session;
   leaveCode();
-  if (backToMenu) openMenu("Enter code");
+  if (backToMenu) {
+    if (practice.active) $("entry").hidden = true;
+    openMenu("Enter code");
+  }
 });
 codeInput.addEventListener("input", () => { if (!codeLookup) codeMessage(); showTypedCode(); });
 $("code-entry").addEventListener("submit", async (event) => {
@@ -1469,9 +1633,30 @@ $("code-entry").addEventListener("submit", async (event) => {
   leaveCode();
   await joinLink(found.link, "code");
 });
+const entryPractice = $("entry-practice"), entryExtras = entryPractice.parentElement;
+practiceButton(pressPractice, entryPractice);
+if (practiceEnabled) new ResizeObserver(() => fitPracticeLabel(entryPractice)).observe(entryPractice);
+document.querySelector("h1.practice-words").textContent = pairingLabel("NO COMPUTER HERE?");
+document.querySelector("p.practice-words").textContent = pairingLabel("PRESS PRACTICE");
+const resetReminder = practiceEnabled ? practiceReminder(
+  () => canPractice() && !document.hidden && !document.querySelector("dialog[open]") &&
+    (preview || $("entry").matches(".scan-prompt:not([hidden],.camera-on,.entering-code)")),
+  value => {
+    practiceHint = value;
+    $("entry").classList.toggle("practice-hint", value);
+    if (preview) updatePadStatus();
+    else placeScanPointer();
+  }) : () => {};
+resetReminder();
+$("options").addEventListener("close", resetReminder);
+$("connection-sheet").addEventListener("close", resetReminder);
+$("entry-menu").textContent = pairingLabel("MENU");
+$("entry-menu").onclick = () => { pressFeedback.press("small"); openMenu(); };
+showEntryPractice();
 $("entry-remote").onclick = () => {
   stopCamera();
   setControlMode("remote");
+  preview = canPractice();
   $("entry").hidden = true;
   if (!session) {
     statusUI.setMessage(null); statusUI.show(null); statusUI.setNotice(null);
@@ -1482,7 +1667,7 @@ $("entry-remote").onclick = () => {
 $("scan-button").addEventListener("click", () => {
   neutralize();
   $("options").close();
-  scanningInGame = true; showScanBack();
+  scanningInGame = !!session || practice.active; showScanBack();
   $("entry").hidden = false;
   scan();
 });
@@ -1510,6 +1695,7 @@ function openMenu(at) {
 }
 $("settings-button").addEventListener("click", () => openMenu());
 $("close-options").addEventListener("click", () => $("options").close());
+for (const id of ["game-origin-leave", "leave-room"]) $(id).insertAdjacentHTML("afterbegin", leaveMarkSVG(true));
 $("game-origin-leave").addEventListener("click", () => { pressFeedback.press("small"); leaveRoom(); });
 $("mode-select").value = controlMode;
 $("mode-button").textContent = { gamepad: "Gamepad", wheel: "Wheel", flight: "Flight", remote: "Remote" }[controlMode];
@@ -1676,6 +1862,8 @@ function leaveRoom() {
   feedbackPlayer = null;
   const previous = session;
   session = null;
+  showEntryPractice();
+  resetReminder();
   previous?.close();
   endSettingsConsent();
   $("game-origin").hidden = true;
@@ -1707,7 +1895,7 @@ $("desktop-button").addEventListener("click", () => {
   statusUI.show("D5");
 });
 // One tilt switch for every mode: the gamepad tilts its left stick; the wheel and the flight
-// stick have their own sensor path (the same as their TAP FOR TILT chip).
+// stick have their own sensor path.
 const hardwareTilt = () => (["wheel", "flight"].includes(controlMode) && surface ? surface : null);
 const tiltOn = () => controlMode === "remote" ? !!remote?.enabled : hardwareTilt()?.state.tilt ?? tilt;
 const motionAvailable = () => globalThis.isSecureContext !== false && !!(globalThis.DeviceMotionEvent || globalThis.DeviceOrientationEvent);
@@ -1826,7 +2014,7 @@ window.addEventListener("keydown", (event) => {
   // Typing fields keep their keys. A focused pad control handles Space/Enter itself; any other
   // focused button keeps Space/Enter for its own click, but every other key still plays.
   const ownKey = event.code === "Space" || event.code === "Enter";
-  if (event.target.matches("input,textarea,select") || (ownKey && event.target.matches("button:not(.pad-control)")) || !$("entry").hidden || $("options").open || $("connection-sheet").open || latestView?.kind !== "gamepad")
+  if (event.target.matches("input,textarea,select") || (ownKey && event.target.matches("button:not(.pad-control),.practice-action")) || !$("entry").hidden || $("options").open || $("connection-sheet").open || !practice.active && latestView?.kind !== "gamepad")
     return;
   if (keys[event.code] !== undefined) {
     event.preventDefault();
@@ -1847,7 +2035,9 @@ window.addEventListener("keyup", (event) => {
   }
 });
 window.addEventListener("blur", neutralize);
-window.addEventListener("pagehide", () => {
+window.addEventListener("pagehide", event => {
+  // The page's usual flush can run before this last round ends. A cached page can resume.
+  if (!event.persisted && (practice.active || practice.pending)) { stopPractice(); flush(); }
   neutralize();
   stopCamera();
 });
@@ -1957,6 +2147,7 @@ const looks = createLookStore({ read:key=>storeRead('localStorage',key), write:(
   change:(look,state)=>{
     skin=finishOf(look);syncFinishChoices();
     const theme=mixTheme(look);gamepad?.setTheme(theme);gameMenu?.setTheme(theme,animation);surface?.setTheme(theme,animation);drawn?.setTheme(theme,animation);remote?.setTheme(theme,animation);
+    practice.setCaps();
     mixMessage=state.preview?'Preview · Get Pro in the phone app to keep this look.':state.ended?'Preview ended · Get Pro in the phone app to keep this look.':state.saved?'Look saved on this controller.':'';
     const note=document.querySelector('.mix-notice');if(note)note.textContent=mixMessage;
     if(mixNoticeActive&&!state.ended){statusUI.setMessage(null);mixNoticeActive=false;}
@@ -2001,7 +2192,12 @@ function openLookSave(){
   const save=document.createElement('button');save.textContent='Save';form.append(save,close);
   form.onsubmit=e=>{e.preventDefault();if(looks.save(name.value,slots?.value,savedLook))dialog.close();};dialog.showModal();name.focus();
 }
-$("label-select").addEventListener("change",e=>{try{storeWrite("localStorage", "controller-labels",e.target.value)}catch{}if(!$("pad").hidden)renderPad();remote?.refresh();});
+$("label-select").addEventListener("change",e=>{
+  try{storeWrite("localStorage", "controller-labels",e.target.value)}catch{}
+  practice.setCaps();
+  if(!$("pad").hidden)renderPad();
+  remote?.refresh();
+});
 
 // A phone held as a controller must not dim or lock mid-game.
 let wakeLock = null;
@@ -2036,6 +2232,7 @@ const phoneScreen = () => matchMedia("(pointer: coarse)").matches;
 function applyTurn(isGamepad = !$("pad").hidden || !$("surface").hidden || !!gameMenu || (["surface",...PRIVATE_VIEW_KINDS].includes(latestView?.kind) && !$("drawn").hidden)) {
   const portrait = innerHeight > innerWidth;
   const covered = $("options").open || $("connection-sheet").open || $("name-prompt").open || $("settings-consent").open || !$("entry").hidden || document.hidden;
+  practiceDisplay?.setPaused(covered);
   gamepad?.setPaused(covered || $("pad").hidden);
   gameMenu?.setPaused(covered);
   surfaceSteps([()=>drawn?.setPaused(covered || $("drawn").hidden)]);
@@ -2103,7 +2300,7 @@ async function lockLandscape() {
 }
 document.addEventListener("pointerup", lockLandscape, true);
 $("options").addEventListener("close", () => applyTurn());
-new MutationObserver(() => { if (!$("entry").hidden) screenChanges(); applyTurn(); }).observe($("entry"), { attributes: true, attributeFilter: ["hidden"] });
+new MutationObserver(() => { if (!$("entry").hidden) screenChanges(); applyTurn(); resetReminder(); }).observe($("entry"), { attributes: true, attributeFilter: ["hidden"] });
 
 
 // Settings take the native handheld shape; every original setting/action remains available.
@@ -2195,7 +2392,7 @@ function showMenuPage(list=null){
 }
 // Before a game the menu opens on Scan QR code. In a game it opens on Mode, never on Disconnect: pressing OK
 // out of habit must not end anything.
-function openConsole(at=session?"Mode":"Scan QR code"){
+function openConsole(at=session || practice.active ? "Mode" : "Scan QR code"){
   menuConsole?.destroy();menuList=null;$("options").classList.add("hardware-console");
   menuConsole=createConsoleMenu({element:consoleBox,rows:()=>consoleSettings(),page:()=>({title:pairingLabel(menuList?.title||"Menu"),version:menuList?"":"v"+SDK_VERSION}),
     onClose:()=>menuList?showMenuPage():$("options").close(),onPress:k=>pressFeedback.press(k),theme:()=>mixTheme(looks.look),animation:()=>animation,remote:controlMode==="remote",cursor:menuRow(at)});

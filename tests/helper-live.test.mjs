@@ -183,8 +183,13 @@ test('with the real helper, a controller choice and a quick switch apply while t
   await until(() => sent.some(e => e.event === 5), 'the pointer move reaches the helper');
   phone.event('surface-switch', {from: 'trackpad', to: 'keyboard'});
   await shown('keyboard');
-  const downs = sent.filter(e => [10, 1, 3].includes(e.event)).length, ups = sent.filter(e => [11, 2, 4].includes(e.event)).length;
-  assert.equal(downs, ups, 'every key or button that went down came up');
+  // On a busy Mac a key is held long enough to repeat, as on a real keyboard. Nothing may stay down.
+  const held = new Set();
+  for (const e of sent) {
+    if (e.event === 10) held.add('key ' + e.key); else if (e.event === 11) held.delete('key ' + e.key);
+    else if ([1, 3].includes(e.event)) held.add('button ' + e.event); else if ([2, 4].includes(e.event)) held.delete('button ' + (e.event - 1));
+  }
+  assert.deepEqual([...held], [], 'every key or button that went down came up');
 });
 
 test('studio controller types, remapping and trigger feel reach the real helper in record mode', {...live, timeout:240000}, async t=>{

@@ -10,12 +10,12 @@ export type VolumeButton = 'face.south'|'face.east'|'face.west'|'face.north'|'sh
  * Browsers and iPhones ignore it. On a surface the names are the ids of its keys. */
 export interface VolumeKeys<Button extends string = VolumeButton> { up?:Button;down?:Button; }
 export interface RemoteView { kind:'remote';id?:string;hand?:'left'|'right';buttons:[{id:'face.south';label:string}]|[{id:'face.south';label:string},{id:'face.east';label:string}];stick:boolean;centre?:{prompt:string};autoCentre?:boolean;hold?:'upright'|'point';stickHand?:'same'|'other';aimAt?:[number,number];notice?:Notice;feedback?:GameFeedback[];volumeKeys?:VolumeKeys|null;[key:string]:unknown; }
-/** One big button beside a pedal: `boost` is a turbine with a charge ring, `tire` a racing slick, `fire` a red key in a striped ring, `plain` the player's own finish. */
+/** The browser shows a black cap for `plain` and `tire`, a red one for `fire` and a charge gauge around `boost`. */
 export interface CockpitButton {
   button:'face.south'|'face.east'|'face.west'|'face.north'|'shoulder.left'|'shoulder.right'|'menu.select';
-  /** Up to 10 characters, printed large on the button. */
+  /** Up to 10 characters, fitted to the cap. */
   label:string;look?:'boost'|'tire'|'fire'|'plain';
-  /** The charge (0 to 1) from which the button works: its ring is grey below it and lit from there on. */
+  /** The charge (0 to 1) needed to start a boost. The light stays on until release or empty. */
   needs?:number;
 }
 /** What your game uses in Wheel and Flight besides the pedals: one or two buttons a side, the main one first. Older controllers ignore it and show `faceLabels`. */
@@ -91,12 +91,12 @@ export function createRemotePlayer(options?:{hand?:'left'|'right'}):RemotePlayer
 export {createRemoteHand, updateRemoteHand, centerRemoteHand} from './remote.js';
 export type {RemoteHandOptions, RemoteHandState} from './remote.js';
 /** Set on window before the browser controller module runs, or use the support meta tag. */
-export interface BrowserControllerOptions {supportEmail?:string;}
+export interface BrowserControllerOptions {supportEmail?:string;practice?:boolean;}
 declare global {interface Window {controllerPlusOptions?:BrowserControllerOptions;}}
 export interface ControlState { axes: number[]; buttons: number[]; motion?: Motion; centre?:RemoteCentre; custom?: Record<string,number>; }
 export interface PhysicalGamepad { index:number;id:string;connected?:boolean;axes:readonly number[];buttons:ReadonlyArray<{value:number}>; }
 export const VERSION:1;
-export const SDK_VERSION:'0.44.4';
+export const SDK_VERSION:'0.45.0';
 export type AppPlatform = 'ios' | 'android' | 'web' | 'desktop';
 export type Network = 'wifi' | 'cellular' | 'ethernet' | 'other' | 'unknown';
 export interface AppInfo {platform:AppPlatform;version:string;}

@@ -1,10 +1,11 @@
+import { pairingLabel } from "./pairing-language.mjs";
 import { paintLCDNotice } from "./lcd-text.mjs";
 import { REST_LIGHT, sheenShift } from "./look-tilt.mjs";
 // Modeled plastic, rubber and glass, painted in native-pad design units. All surfaces are drawn
 // here: the static shell is retained on its own canvas, never loaded from a skin image.
 import { FACE_IDS, PILL_ANGLE, flapDepth, shoulderLabelSize, labelCenter, centreNameSize, keyNameGap, menuNameGap, shoulderBand, shoulderFlap, shoulderFlaps, shoulderPath, shoulderLabel, innerTrigger, bodyPath, bodyOutlinePath, bodyOutlineLength, padCaptionBoxes, padDisconnectLabelBox, padSilhouette } from "./gamepad-layout.mjs";
 import { BUTTONS } from "../src/controls.mjs";
-import { isShape, paintFaceShape, isMenuIcon, paintMenuIcon, MENU_ICONS, backArrow } from "./face-shapes.mjs";
+import { isShape, paintFaceShape, isMenuIcon, paintMenuIcon, MENU_ICONS, backArrow, paintLeaveMark } from "./face-shapes.mjs";
 
 const TAU = Math.PI * 2, rad = n => n * Math.PI / 180;
 const outlineLengths = new WeakMap();
@@ -190,24 +191,40 @@ export function paintShellDetails(ctx, l, t) {
   if (l.parts) return paintPartsShell(ctx, l, t);
   if (!l.centreOnly) {
   if(l.hasDpad)recess(ctx,circle(...l.dpad,l.recess),t.recess,l.dpad[1]-l.recess,l.recess*2);
-  recess(ctx,circle(...l.face,l.dish),t.dish,l.face[1]-l.dish,l.dish*2);
+  // The decorative groove is slightly wider than the keys. Keep a plastic seam
+  // beside the bezel even on a screen that just fits one more whole pixel of zoom.
+  if (l.practice) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(l.bezel.x+l.bezel.w+2,0,l.width,l.height);
+    ctx.clip();
+  }
+  if (!l.practice || !l.rightStick) recess(ctx,circle(...l.face,l.dish),t.dish,l.face[1]-l.dish,l.dish*2);
   if (l.kind === "compact") for (const c of l.faces.filter(Boolean)) recess(ctx,circle(...c,l.faceRadius+12),shade(t.dish,-.12),c[1]-l.faceRadius-12,(l.faceRadius+12)*2,.8);
   for(const [a,b] of l.kind === "compact" ? [] : l.twoButtons?[[l.faces[2],l.faces[1]]]:[[l.faces[3],l.faces[0]],[l.faces[2],l.faces[1]]])paintGroove(ctx,a,b,l.faceRadius,t);
+  if (l.practice) ctx.restore();
   for(const c of [l.leftStick,l.rightStick].filter(Boolean))recess(ctx,circle(...c,l.well),shade(t.recess,-.1),c[1]-l.well,l.well*2,1.2);
   }
   if (l.partOnly) return;
   paintKeyWells(ctx, l, t);
   const [x,y,w,h]=l.lcd,bezel=roundRect(x,y,w,h,18),glass=roundRect(x+12,y+12,w-24,h-24,6);
   linear(ctx,bezel,[shade(t.bezel,.25),t.bezel,shade(t.bezel,-.25)],0,y,0,y+h);inner(ctx,bezel,4,0,3,"#0009");
-  fill(ctx,glass,t.lcd);inner(ctx,glass,4,0,2,"#0009");
-  ctx.save();ctx.clip(glass);ctx.fillStyle="#0000000b";for(let i=y+12;i<y+h-12;i+=2)ctx.fillRect(x+12,i,w-24,.65);ctx.restore();
+  if (l.practice) {
+    paintLinkLight(ctx,x+7,y+25.5,{ link: "ok" });
+    paintSignalDots(ctx,x+w-7,y+25.5,{ quality: 3 });
+  } else {
+    fill(ctx,glass,t.lcd);inner(ctx,glass,4,0,2,"#0009");
+    ctx.save();ctx.clip(glass);ctx.fillStyle="#0000000b";for(let i=y+12;i<y+h-12;i+=2)ctx.fillRect(x+12,i,w-24,.65);ctx.restore();
+  }
   ctx.font = `800 ${l.brandSize}px "Arial Rounded MT Bold", ui-rounded, system-ui, sans-serif`;
   const brandWidth = ctx.measureText("Controller").width, plusWidth = ctx.measureText("+").width, gap = l.brandSize * .08;
   const brandLeft = l.brand[0] - (brandWidth + plusWidth + gap) / 2;
   text(ctx,"Controller",brandLeft + brandWidth / 2,l.brand[1],l.brandSize,t.print,{deboss:true});
   text(ctx,"+",brandLeft + brandWidth + gap + plusWidth / 2,l.brand[1]-l.brandSize*.05,l.brandSize*1.05,t.accent,{deboss:true});
   // SELECT is painted with the controls: it can become DISCONNECT without moving the key.
-  if (l.start) printName(ctx,"START",...labelCenter(l,l.start,keyNameGap(l)),centreNameSize(l),t.print,{angle:PILL_ANGLE});
+  if (l.home) {
+    printName(ctx,pairingLabel("Enter code").toUpperCase(),...labelCenter(l,l.start,keyNameGap(l)),centreNameSize(l),t.print,{angle:PILL_ANGLE,maxWidth:l.pillLength});
+  } else if (l.start) printName(ctx,"START",...labelCenter(l,l.start,keyNameGap(l)),centreNameSize(l),t.print,{angle:PILL_ANGLE});
   printName(ctx,l.kind==="console"&&!l.gameMenu?"BACK":"MENU",l.menu[0],l.menu[1]+l.menuRadius+menuNameGap(l),centreNameSize(l),t.print);
 }
 
@@ -322,9 +339,32 @@ export function paintControls(ctx,l,t,input,labels,menuDown=false,{hostMissing=f
   }
   }
   if (l.partOnly) return;
-  for(const [i,c] of [[8,l.select],[9,l.start]]){if(!c)continue;ctx.save();ctx.translate(0,down(i)?2:0);rubber(ctx,pill(c,l.pillLength,l.pillThickness,PILL_ANGLE),i===8&&hostMissing?{...t,rubber:"#a6364c"}:t,c[1]-20,40,down(i),true);ctx.restore();}
+  for (const [i,c] of [[8,l.select],[9,l.start]]) {
+    if (!c) continue;
+    const leave = i === 8 && !l.home && (l.practice || hostMissing);
+    const cap = leave ? {...t,rubber:"#d93a3f"} : i === 8 && l.home ? {...t,rubber:"#a7db6b"} : t;
+    ctx.save();
+    ctx.translate(0,down(i) ? 2 : 0);
+    rubber(ctx,pill(c,l.pillLength,l.pillThickness,PILL_ANGLE),cap,c[1]-20,40,down(i),true);
+    if (leave) paintLeaveMark(ctx,c,l.pillThickness*.27,!l.practice,down(i));
+    if (i === 8 && l.home) {
+      // The scan screen's viewfinder leans with the key the first arrow points to.
+      ctx.translate(...c);
+      ctx.rotate(rad(PILL_ANGLE));
+      const unit = l.pillThickness * .3 / 8;
+      ctx.scale(unit, unit);
+      ctx.strokeStyle = ctx.fillStyle = "#1d3a0be0";
+      ctx.lineWidth = 2.1;
+      ctx.lineJoin = ctx.lineCap = "round";
+      ctx.stroke(new Path2D("M-8 -3V-8H-3M3 -8H8V-3M8 3V8H3M-3 8H-8V3"));
+      ctx.fill(new Path2D("M-4.4 -4.4H-1V-1H-4.4Z M1 -4.4H4.4V-1H1Z M-4.4 1H-1V4.4H-4.4Z M1.6 1.6H4V4H1.6Z"));
+    }
+    ctx.restore();
+  }
   if (l.select) {
-    if (hostMissing) { const [x,y,w,h] = padDisconnectLabelBox(l); printName(ctx,"DISCONNECT",x+w/2,y+h/2,centreNameSize(l),t.print,{maxWidth:w}); } // the key is red; the name in the finish's ink reads on every finish
+    if (l.home) printName(ctx,pairingLabel("SCAN QR"),...labelCenter(l,l.select,keyNameGap(l)),centreNameSize(l),t.print,{angle:PILL_ANGLE,maxWidth:l.pillLength});
+    else if (l.practice) printName(ctx,pairingLabel("BACK"),...labelCenter(l,l.select,keyNameGap(l)),centreNameSize(l),t.print,{angle:PILL_ANGLE,maxWidth:64});
+    else if (hostMissing) { const [x,y,w,h] = padDisconnectLabelBox(l); printName(ctx,"DISCONNECT",x+w/2,y+h/2,centreNameSize(l),t.print,{maxWidth:w}); } // the key is red; the name in the finish's ink reads on every finish
     else printName(ctx,"SELECT",...labelCenter(l,l.select,keyNameGap(l)),centreNameSize(l),t.print,{angle:PILL_ANGLE});
   }
   const r=l.menuRadius,c=l.menu;ctx.save();ctx.translate(0,menuDown?2:0);rubber(ctx,circle(...c,r),t,c[1]-r,r*2,menuDown,true);
@@ -424,7 +464,40 @@ export function paintSignalDots(ctx, x, y, { quality = 0, cellular = false } = {
     radial(ctx, dot, lit ? [shade(on, .5), on] : ["#3a3a40", "#1d1d22"], x - .8, y + 7 - i * 8, 5);
   }
 }
-export function paintLCD(ctx,l,t,{label="",name="PLAYER",route="CONNECTING",hint="",hintPage=0,code="",cellular=false,connected=false,link=undefined,quality=0,lcd=null,notice=false,onNoticePage}={}) {
+// Reserve one edge of the glass for the arrow. Split a long instruction at the
+// nearest word break to its middle so both lines keep the same pixel size.
+function paintScanPrompt(ctx, l, ink, title, detail, above) {
+  const [x,y,w,h] = l.lcd, cx = x + w / 2, height = h - 24, width = (w - 24) * .9;
+  const arrow = Math.max(9, Math.min(height * .14, 16)), s = Math.max(5, arrow * .45);
+  const mid = y + h / 2 + (above ? arrow : -arrow) / 2;
+  const twoLines = 1.5 + 2 * .7 * 1.3; // title, gap and two lines at 70% of the title size
+  const size = Math.min(l.kind === "complete" ? 13 : 19, (height * .9 - arrow) / twoLines);
+  const small = size * .7;
+  ctx.font = `400 ${small}px Pixel, monospace`;
+  const lines = [detail];
+  if (ctx.measureText(detail).width > width) {
+    let split = 0;
+    for (let i = 1; i < detail.length; i++) {
+      if (detail[i] === " " && Math.abs(i - detail.length / 2) < Math.abs(split - detail.length / 2)) split = i;
+    }
+    if (split) lines.splice(0, 1, detail.slice(0, split), detail.slice(split + 1));
+  }
+  const fit = small * Math.min(1, width / Math.max(...lines.map(line => ctx.measureText(line).width)));
+  const top = mid - (1.5 * size + lines.length * small * 1.3) / 2;
+  text(ctx, title, cx, top + size * .6, size, ink, { pixel:true, maxWidth:width });
+  lines.forEach((line, i) => text(ctx, line, cx, top + size * 1.5 + (i + .5) * small * 1.3,
+    fit, ink, { pixel:true, weight:400, maxWidth:width }));
+  const ax = above ? cx : Math.max(cx - width / 2 + s, l.select[0]), dy = above ? -s : s;
+  const ay = above ? y + 12 + height * .05 + arrow * .55 : y + h - 12 - height * .05 - arrow * .5;
+  ctx.beginPath();
+  ctx.moveTo(ax, ay + dy * .75);
+  ctx.lineTo(ax - s, ay - dy * .5);
+  ctx.lineTo(ax + s, ay - dy * .5);
+  ctx.fillStyle = ink;
+  ctx.fill();
+}
+
+export function paintLCD(ctx,l,t,{label="",name="PLAYER",route="CONNECTING",hint="",hintPage=0,code="",cellular=false,connected=false,link=undefined,quality=0,lcd=null,notice=false,onNoticePage,practiceHint=false}={}) {
   const [x,y,w,h]=l.lcd,glass=roundRect(x+12,y+12,w-24,h-24,6);
   ctx.save();ctx.beginPath();ctx.rect(x+12,y+12,w-24,h-24);ctx.clip();ctx.fillStyle=t.lcd;ctx.fillRect(x+12,y+12,w-24,h-24);
   ctx.fillStyle=t.ink+"0b";for(let sy=y+12;sy<y+h-12;sy+=2)ctx.fillRect(x+12,sy,w-24,.65);
@@ -436,6 +509,7 @@ export function paintLCD(ctx,l,t,{label="",name="PLAYER",route="CONNECTING",hint
     paintLCDNotice(ctx, {x:x+12,y:y+12,w:w-24,h:h-24}, t.ink, {hint,code,hintPage,onNoticePage}, l.kind === "complete" ? 11 : 13);
   }
   else if(lcd!==null)paintReadout(ctx,{x:x+12,y:y+12,w:w-24,h:h-24},t.ink,lcd);
+  else if(l.home)paintScanPrompt(ctx,l,t.ink,(label||name).toUpperCase(),route.toUpperCase(),practiceHint);
   else {
   text(ctx,(label||name).toUpperCase(),cx,y+h*.31,l.kind==="complete"?15:20,t.ink,{pixel:true,maxWidth:available});
   const routeY=y+h*.54;

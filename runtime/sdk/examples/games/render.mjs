@@ -1735,7 +1735,7 @@ function drawGantry(ctx, s, T, time) {
 }
 
 /** Name tags for people: above cars in the top half and below them in the bottom half. A player
- *  whose phone is in Wheel mode without tilt gets "TAP FOR TILT" under the name at the start.
+ *  whose wheel needs motion permission gets "TAP THE WHEEL" under the name at the start.
  *  CPU cars carry their number on the bonnet; their names are on the board. */
 function drawCarTags(ctx, s, pos) {
   ctx.save();
@@ -1746,7 +1746,7 @@ function drawCarTags(ctx, s, pos) {
     const label = [name.length > 12 ? name.slice(0, 11) + "…" : name, connectionBadge(c)].filter(Boolean).join(' · ');
     const streak = s.phase === "play" && c.apex >= 1 ? `x${c.apex}` : "";
     const w = ctx.measureText(label).width + 36 + (streak ? 40 : 0), dir = c.y > 360 ? 1 : -1;
-    const warn = early && !c.bot && c.mode === "wheel" && c.motion && !(c.motion.tilt === "on" && c.motion.receiving);
+    const warn = early && c.mode === "wheel" && c.motion?.tilt === "needs-permission";
     return { c, label, streak, w, dir, warn, x: c.x - w / 2, y: dir < 0 ? c.y - 50 - (warn ? 20 : 0) : c.y + 28 };
   });
   tags.sort((a, b) => (pos.get(a.c.id) || 9) - (pos.get(b.c.id) || 9));
@@ -1801,7 +1801,7 @@ function drawCarTags(ctx, s, pos) {
       ctx.fillStyle = "#2a1d06";
       ctx.textAlign = "center";
       ctx.font = `900 11px ${FONTS.ui}`;
-      ctx.fillText("TAP FOR TILT", x + w / 2, y + h + 11);
+      ctx.fillText("TAP THE WHEEL", x + w / 2, y + h + 11, 94);
     }
   }
   ctx.restore();

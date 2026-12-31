@@ -83,6 +83,13 @@ const endEdge = (L, i) => i ? (L.center.x + L.center.w + L.ends[1].x) / 2 : (L.e
 
 /** Dash slop stops at the midpoint to the next key. Artwork and LCD geometry stay unchanged. */
 export function dashTargets(L) {
+  if (L.practice) {
+    // Divide the header between neighbours. Its touch area ends above both pedals.
+    return Object.fromEntries(["menu", "center", "start", "select"].map((name, i) => {
+      const b = L.pods[i >> 1];
+      return [name, { x: b.x + (i % 2) * b.w / 2, y: b.y, w: b.w / 2, h: 86 }];
+    }));
+  }
   // A game's own dash has three keys. Each has the whole of its wing, up to the corner of the screen.
   if (L.cockpit) {
     const cut = (L.menu.center[0] + L.center.center[0]) / 2, zone = (a, b) => ({ x: a, y: 0, w: b - a, h: 130 });
@@ -230,7 +237,7 @@ export function tracePod(L,index,p) {
   const b=L.pods[index],mirror=index===1;
   const outer=mirror?L.W-b.x-b.w:b.x,inner=outer+b.w,top=b.y,bottom=b.y+b.h,r=L.podRadius,k=.5522847498307936;
   const cut=L.hood.x-8,low=L.hood.y+L.hood.h+8;
-  if(inner<=cut || top>=low){p.roundRect(b.x,b.y,b.w,b.h,r);return p;}
+  if(L.practice || inner<=cut || top>=low){p.roundRect(b.x,b.y,b.w,b.h,r);return p;}
   const x=v=>mirror?L.W-v:v;
   const move=(a,c)=>p.moveTo(x(a),c),line=(a,c)=>p.lineTo(x(a),c);
   const curve=(a,c,d,e,f,g)=>p.bezierCurveTo(x(a),c,x(d),e,x(f),g);

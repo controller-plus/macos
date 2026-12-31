@@ -21,7 +21,7 @@ export function mountLookPreview(host, options = {}) {
   const { finish = "classic", layout = "classic", mode = "gamepad", triggers = "inner", effects = true,
     labels = "auto", colour = null, lcdColour = null, pixelFX = "off", view = {} } = options;
   const skin = options.look?.body || (finish === "classic_dual" ? "classic" : finish), theme = options.theme || (options.look ? mixTheme(options.look) : previewTheme(skin, colour, lcdColour));
-  const names = previewLabels(labels, view), input = NEUTRAL(), status = { name: options.name || "PREVIEW", route: options.route || "CONTROLLER+", connected: true, instruments: gamepadInstruments(null) };
+  const names = previewLabels(labels, view, mode), input = NEUTRAL(), status = { name: options.name || "PREVIEW", route: options.route || "CONTROLLER+", connected: true, instruments: gamepadInstruments(null) };
   const canvases = ["art"].map(name => { const c = document.createElement("canvas"); c.className = "preview-" + name; c.setAttribute("aria-hidden", "true"); host.append(c); return c; });
   const [canvas] = canvases, ctx = canvas.getContext("2d");
   // The glow behind the body, as on the phone: its own layer under the picture, painted when the
@@ -146,7 +146,7 @@ export function mountLookPreview(host, options = {}) {
       const s = { steer: 0, gas: 0, brake: 0, roll: 0, pitch: 0, throttle: 0, fire: pressed, keys: new Set(pressed ? ["face.south"] : []), start: false, select: false };
 
       targets = l.keys.map(([id, x, y]) => ({ id, label: names[id], center: [x, y] }));
-      if (mode === "flight") targets.unshift({ id: "face.south", label: "FIRE", center: [l.fire.x, l.fire.y] });
+      if (mode === "flight") targets.unshift({ id: "face.south", label: names["face.south"], center: [l.fire.x, l.fire.y] });
     } else if (mode === "remote") {
       ({ l, v } = remoteFit(w, h));
       transform(ctx, v, dpr); targets = paintRemote(ctx, l.width, l.height, theme, { ...options, labels: names, pressed });

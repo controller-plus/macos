@@ -145,8 +145,9 @@ export class FeedbackCache {
   }
 }
 export class FeedbackPlayer {
-  constructor({ endpoint, scope = "", visual = () => {}, result = () => {} }) {
+  constructor({ endpoint, local = false, scope = "", visual = () => {}, result = () => {} }) {
     this.endpoint = endpoint; this.scope=scope;
+    this.local = local;
     this.visual = visual;
     this.result = result;
     this.catalog = new Map();
@@ -181,7 +182,7 @@ export class FeedbackPlayer {
     try {
       await this.audio?.resume();
     } catch {}
-    if (!this.preloaded && generation === this.catalogGeneration) {
+    if (!this.local && !this.preloaded && generation === this.catalogGeneration) {
       this.preloaded = true;
       for (const [cue, value] of Object.entries(BUILTIN_FEEDBACK)) {
         if (generation !== this.catalogGeneration || !this.preferences.sound) break;
@@ -343,6 +344,18 @@ export class FeedbackPlayer {
       this.requests.delete(controller);
     }
   }
+  // Locally rendered and decoded game sounds share one volume switch and voice limit.
+  playBuffer(buffer, volume) {
+    if (!this.active || !this.preferences.sound || !this.audio || this.voices.size >= 4) return false;
+    const voice = this.audio.createBufferSource(), gain = this.audio.createGain();
+    gain.gain.value = volume;
+    voice.buffer = buffer;
+    voice.connect(gain).connect(this.audio.destination);
+    voice.onended = () => this.voices.delete(voice);
+    this.voices.add(voice);
+    voice.start();
+    return true;
+  }
   vibration(pattern) {
     if (!this.preferences.vibration || !navigator.vibrate) return false;
     const steps = vibrationSteps(pattern);
@@ -498,15 +511,7 @@ export class FeedbackPlayer {
             this.voices.size >= 4
           )
             return;
-          const voice = this.audio.createBufferSource(),
-            gain = this.audio.createGain();
-          gain.gain.value = f.volume;
-          voice.buffer = buffer;
-          voice.connect(gain).connect(this.audio.destination);
-          voice.onended = () => this.voices.delete(voice);
-          this.voices.add(voice);
-          voice.start();
-          played = true;
+          played = this.playBuffer(buffer, f.volume);
         } catch {}
       }
     }

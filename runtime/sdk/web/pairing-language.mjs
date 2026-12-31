@@ -1,6 +1,7 @@
 // Localize the browser controller's own pairing UI only. Leave names, protocol values,
 // status codes, diagnostics and text sent by the game alone.
-export const spanish = /^es(?:-|$)/i.test(globalThis.navigator?.language || "");
+const language = globalThis.navigator?.language?.split("-")[0].toLowerCase();
+export const spanish = language === "es";
 export const pairingText = (english, es) => spanish ? es : english;
 /** The scan screen's second line, where controller.plus itself serves this controller: that page shows a
  *  game with a code. A game that serves the controller shows its own code, so nothing is added there. */
@@ -8,6 +9,9 @@ export const noCodeText = hostname => /(^|\.)controller\.plus$/i.test(hostname |
   ? pairingText("NO CODE? OPEN CONTROLLER.PLUS ON YOUR COMPUTER", "¿SIN CÓDIGO? ABRE CONTROLLER.PLUS EN TU COMPUTADORA") : "";
 
 const labels = new Map([
+  ["Practice", "Práctica"], ["PRACTICE", "PRÁCTICA"], ["Small games on this phone", "Minijuegos en este móvil"],
+  ["NO COMPUTER HERE?", "¿SIN ORDENADOR?"], ["PRESS PRACTICE", "PULSA PRÁCTICA"], ["Back", "Atrás"], ["BACK", "ATRÁS"],
+  ["SCAN QR CODE", "LEE EL CÓDIGO QR"], ["ON YOUR GAME OR COMPUTER", "DEL JUEGO O LA COMPUTADORA"],
   ["Scan QR code", "Leer código QR"], ["SCAN QR", "LEER QR"], ["STOP", "PARAR"],
   ["Stop camera", "Detener cámara"], ["CANCEL", "CANCELAR"], ["Cancel", "Cancelar"],
   ["Enter code", "Ingresar código"], ["Your name", "Tu nombre"], ["Done", "Listo"],
@@ -24,7 +28,22 @@ const labels = new Map([
   ["Nearby server", "Servidor cercano"], ["Pro server", "Servidor Pro"], ["Via server", "Con servidor"],
   ["Direct connection", "Conexión directa"],
 ]);
-export const pairingLabel = key => spanish ? labels.get(key) ?? key : key;
+const scanLabels = {
+  de: new Map([
+    ["Practice", "Üben"], ["PRACTICE", "ÜBEN"], ["Small games on this phone", "Minispiele auf diesem Handy"],
+    ["NO COMPUTER HERE?", "KEIN COMPUTER DA?"], ["PRESS PRACTICE", "DRÜCK AUF ÜBEN"], ["Back", "Zurück"], ["BACK", "ZURÜCK"],
+    ["SCAN QR CODE", "QR SCANNEN"], ["ON YOUR GAME OR COMPUTER", "IM SPIEL ODER AUF DEINEM COMPUTER"],
+    ["Scan QR code", "QR-Code scannen"], ["SCAN QR", "QR SCANNEN"], ["Enter code", "Code eingeben"],
+  ]),
+  fr: new Map([
+    ["Practice", "Entraînement"], ["PRACTICE", "ENTRAÎNEMENT"], ["Small games on this phone", "Des mini-jeux sur ce téléphone"],
+    ["NO COMPUTER HERE?", "PAS D’ORDINATEUR ?"], ["PRESS PRACTICE", "APPUIE SUR ENTRAÎNEMENT"], ["Back", "Retour"], ["BACK", "RETOUR"],
+    ["SCAN QR CODE", "SCAN QR"], ["ON YOUR GAME OR COMPUTER", "DANS TON JEU OU SUR TON ORDINATEUR"],
+    ["Scan QR code", "Scanner le code QR"], ["Enter code", "Saisir le code"],
+  ]),
+  es: labels,
+}[language];
+export const pairingLabel = key => scanLabels?.get(key) ?? key;
 
 export function attemptText(attempt, step, route) {
   const progress = step ? " · " + pairingLabel(step).toLowerCase() : "";

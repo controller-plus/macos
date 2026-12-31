@@ -2,8 +2,9 @@ import { lookFromRows } from "../sdk/web/look-mix.mjs";
 import { CLASSIC_LABELS, STANDARD_LABELS } from "../sdk/src/controls.mjs";
 import { SHAPE_LABELS, shapeLabels } from "../sdk/web/face-shapes.mjs";
 import { padLayout, padTargets } from "../sdk/web/gamepad-layout.mjs";
+import { tr } from "./locale.mjs";
 
-export function previewLabels(labels = "auto", view = {}) {
+export function previewLabels(labels = "auto", view = {}, mode = "gamepad") {
   const faces = ["face.south", "face.east", "face.west", "face.north"];
   // The phone's own rule (qa/studio-one-page/CONTRACT.md): its choice, or for "auto" what the
   // computer suggests; letters the computer sends say what each button sends, and with shapes
@@ -11,7 +12,9 @@ export function previewLabels(labels = "auto", view = {}) {
   const set = labels === "auto" ? (["classic", "playstation"].includes(view.labels) ? view.labels : "standard") : labels;
   const given = faces.every(id => /^[A-Z0-9][A-Z0-9 -]{0,7}$/.test(view.faceLabels?.[id] || "")) ? view.faceLabels : null;
   if (given) return set === "playstation" ? shapeLabels(given) : given;
-  return set === "playstation" ? SHAPE_LABELS : set === "classic" ? CLASSIC_LABELS : STANDARD_LABELS;
+  const names = set === "playstation" ? SHAPE_LABELS : set === "classic" ? CLASSIC_LABELS : STANDARD_LABELS;
+  // The flight stick's big key says FIRE until the computer names it, as on the phone.
+  return mode === "flight" ? { ...names, "face.south": tr("FIRE") } : names;
 }
 
 export function previewLayout({ finish = "classic", layout = "auto", mode = "gamepad", view = {}, parts = null } = {}) {

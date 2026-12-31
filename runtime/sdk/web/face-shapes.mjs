@@ -67,6 +67,23 @@ export function backArrow(c, s) {
   head.moveTo(x - s, y - s * .4); head.lineTo(x - s * .4, y - s * .85); head.lineTo(x - s * .4, y + s * .05); head.closePath();
   return { shaft, head };
 }
+// The same rounded strokes on the red rubber keys and the Remote's small key.
+const leavePath = disconnect => disconnect
+  ? "M.582 -.58 A.88 .88 0 1 1 -.582 -.58 M0 -1 V-.12"
+  : "M-.4 -.95 L-.95 -.4 L-.4 .15 M-.95 -.4 H.4 A.58 .58 0 0 1 .4 .76 H-.25";
+export function paintLeaveMark(ctx, [x, y], size, disconnect, down = false) {
+  ctx.save();
+  ctx.translate(x, y + (down ? 1 : 0));
+  ctx.scale(size, size);
+  ctx.strokeStyle = "#fffffff2";
+  ctx.lineCap = ctx.lineJoin = "round";
+  ctx.lineWidth = .42;
+  ctx.stroke(new Path2D(leavePath(disconnect)));
+  ctx.restore();
+}
+export function leaveMarkSVG(disconnect) {
+  return `<svg viewBox="-1.25 -1.25 2.5 2.5" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width=".42" stroke-linecap="round" stroke-linejoin="round"><path d="${leavePath(disconnect)}"/></svg>`;
+}
 /** The letters' font on the caps, as gamepad-paint prints a one- or two-letter label: 1.02 r. */
 const CAP_LETTER_FONT = '"Arial Rounded MT Bold", ui-rounded, system-ui, sans-serif', CAP_LETTER_SIZE = 1.02;
 let markStem = 0;

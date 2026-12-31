@@ -10,7 +10,7 @@ export const remoteBodyPath = (w, h) => new Path2D(remoteOutline(w, h));
 
 // Pack the whole raised deck, including collars and a clear 0.3-diameter margin.
 // Sizes are in CSS pixels. Browser checks sample the rendered shell and rounded deck.
-export function remoteLayout(width, height, { hand = "right", buttons = 2, stick = false, stickHand = "same" } = {}) {
+export function remoteLayout(width, height, { hand = "right", buttons = 2, stick = false, stickHand = "same", deckTop = null } = {}) {
   const landscape = width > height * 1.12;
   const sign = hand === "left" ? -1 : 1;
   // A stick for the other thumb (stickHand: "other"): on a phone held sideways like a gun, the
@@ -93,7 +93,7 @@ export function remoteLayout(width, height, { hand = "right", buttons = 2, stick
     // Match the same phone in portrait, including its 20px/24px side gutters
     // and 12px top/bottom gutters. Flatten the deck before shrinking its keys.
     const minimumScale = 44 / (buttons === 2 ? sizeB : stick ? 108 : 124);
-    const portraitScale = Math.max(minimumScale,remoteLayout(Math.min(520, height - 16), width + 24, { hand, buttons, stick }).scale);
+    const portraitScale = Math.max(deckTop == null ? minimumScale : 100 / sizeA,remoteLayout(Math.min(520, height - 16), width + 24, { hand, buttons, stick }).scale);
     const candidates = [
       ...(trigger ? [pack(height < 330 ? 150 : 92, height < 330 ? 58 : 138, false, "", true), ...[[104,120],[118,104],[150,30],[154,22]].map(([x,y]) => pack(x, y, true, "", true))]
         : [pack(height < 330 ? 132 : 82, height < 330 ? 58 : 132, !(stick && height < 330 && buttons === 2)),
@@ -101,6 +101,12 @@ export function remoteLayout(width, height, { hand = "right", buttons = 2, stick
       ...(stick && buttons === 2 ? [pack(86,93,true,"short"),pack(70,106,true,"narrow")] : []),
       ...(stick ? [pack(136,32), pack(140,24)] : []),
     ];
+    if (deckTop != null) {
+      // On a short sideways Remote, yield rail width before shrinking A below 100.
+      const least = 100 / sizeA;
+      const fit = candidates.filter(c => c.height * least <= height - 64);
+      if (fit.length) railWidth = Math.min(railWidth, width - 58 - Math.min(...fit.map(c => c.width)) * least);
+    }
     const fit = candidate => Math.min(portraitScale, (width - railWidth - 58) / candidate.width, (height - 64) / candidate.height);
     packed = candidates.find(candidate => fit(candidate) >= portraitScale - .001)
       ?? candidates.reduce((best, candidate) => fit(candidate) > fit(best) ? candidate : best);
@@ -123,7 +129,7 @@ export function remoteLayout(width, height, { hand = "right", buttons = 2, stick
   const aimTop = keysTop + 44 + 8;
   let aimHeight = landscape ? Math.min(320, height - aimTop - 12) : Math.min(290, Math.max(144, height * .30));
   if (!landscape) {
-    const availableBottom = height - (height >= 650 ? 72 : 38);
+    const availableBottom = height - (height >= 650 && (deckTop == null || height - deckTop > 260) ? 72 : 38);
     const candidates = trigger ? [pack(92, 138), pack(104, 120), pack(118, 104), pack(150, 30), pack(154, 22)]
       : buttons === 2 ? [pack(82, 132), pack(96, 112), pack(110, 100), pack(136, 32), pack(140, 24)] : [pack(0, 0)];
     if (stick) candidates.push(pack(82, 132, true),pack(68,107,true));
@@ -131,22 +137,25 @@ export function remoteLayout(width, height, { hand = "right", buttons = 2, stick
     // Keep a useful motion window and full touch targets. A short phone packs the
     // thumb deck sideways; it never turns the 3D display back into an aim strip.
     let best;
-    for (const motionHeight of [aimHeight, 128]) {
+    const limit = deckTop == null ? scale : 1.24;
+    for (const top of deckTop == null ? [aimTop + aimHeight + 14, aimTop + 142] : [deckTop]) {
       for (const candidate of candidates) {
-        const size = Math.min(scale, (width - 52) / candidate.width, (availableBottom - aimTop - motionHeight - 14) / candidate.height);
+        const size = Math.min(limit, (width - 52) / candidate.width, (availableBottom - top) / candidate.height);
         if (Math.min(...candidate.controls.map(c => c.size * size)) < 44) continue;
         // Keep the generous diagonal when it fits at the intended key size.
-        if (!best || size > best.scale + .001) best = { packed: candidate, scale: size, motionHeight };
-        if (size >= scale - .001) break;
+        if (!best || size > best.scale + .001) best = { packed: candidate, scale: size, top };
+        if (size >= limit - .001) break;
       }
       if (best) break;
     }
     if (!best) {
       const candidate = candidates.at(-1);
-      best = { packed: candidate, scale: Math.min(scale, (width - 52) / candidate.width, (availableBottom - aimTop - 142) / candidate.height), motionHeight: 128 };
+      const top = deckTop ?? aimTop + 142;
+      best = { packed: candidate, scale: Math.min(limit, (width - 52) / candidate.width, (availableBottom - top) / candidate.height), top };
     }
-    ({ packed, scale, motionHeight: aimHeight } = best);
-    const availableTop = aimTop + aimHeight + 14;
+    ({ packed, scale } = best);
+    const availableTop = best.top;
+    if (deckTop == null) aimHeight = availableTop - aimTop - 14;
     // A trigger's deck sits low and against the side of the hand; the others high and in the middle.
     deckY = availableTop + Math.max(0, availableBottom - availableTop - packed.height * scale) * (trigger ? .8 : .22);
     // A little toward the hand that holds the phone, as far as the pad keeps the screens' own margin.
@@ -171,8 +180,9 @@ export function remoteLayout(width, height, { hand = "right", buttons = 2, stick
  *  way round for the left hand, or two by two beside a stick in the corner. */
 export function remoteSmallKeys({ keys }, hand = "right") {
   const columns = keys.columns || 4, gap = columns === 2 ? 8 : 6, width = (keys.width - gap * (columns - 1)) / columns;
-  return Object.fromEntries(["center", "view", "motion", "menu"].map((id, i) => {
-    const at = columns === 4 && hand === "left" ? 3 - i : i;
+  const names = columns === 3 ? ["center", "close", "menu"] : ["center", "view", "motion", "menu"];
+  return Object.fromEntries(names.map((id, i) => {
+    const at = columns !== 2 && hand === "left" ? columns - 1 - i : i;
     return [id, { x: keys.x + at % columns * (width + gap), y: keys.y + Math.floor(at / columns) * (44 + gap), width, height: 44 }];
   }));
 }
@@ -181,6 +191,6 @@ export function remoteSmallKeys({ keys }, hand = "right") {
  *  pad and the printed name. */
 export function remoteBacking(l, width, height, hand = "right") {
   const middle = l.landscape ? l.deck.x + l.deck.width / 2 : width / 2;
-  return [{ ...l.header, radius: 14 }, { ...l.aim, radius: 14 }, l.deck, ...Object.values(remoteSmallKeys(l, hand)).map(k => ({ ...k, radius: 22 })),
+  return [{ ...l.header, radius: 14 }, ...(l.aim ? [{ ...l.aim, radius: 14 }] : []), l.deck, ...Object.values(remoteSmallKeys(l, hand)).map(k => ({ ...k, radius: 22 })),
     { x: middle - 52, y: height - 26, width: 104, height: 18, radius: 9 }];
 }

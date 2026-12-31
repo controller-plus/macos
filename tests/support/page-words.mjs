@@ -37,7 +37,12 @@ export function misplacedWords() {
   }
   // The chosen line of a list and the grey hint in a field are drawn by the browser: measure them.
   const pen = document.createElement('canvas').getContext('2d');
-  const need = (e, words) => { const s = getComputedStyle(e); pen.font = s.fontWeight + ' ' + s.fontSize + ' ' + s.fontFamily; return pen.measureText(words).width - (e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight)); };
+  // A list may end its chosen line with "…" on a computer with wider letters (Tamil on Windows), as long as most of it is there.
+  const need = (e, words) => {
+    const s = getComputedStyle(e); pen.font = s.fontWeight + ' ' + s.fontSize + ' ' + s.fontFamily;
+    const wide = pen.measureText(words).width, room = e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+    return e.tagName === 'SELECT' && s.textOverflow === 'ellipsis' && room > wide * .8 ? 0 : wide - room;
+  };
   for (const e of top.querySelectorAll('select,input[placeholder]')) {
     if (!visible(e) || e.closest('[inert]') || e.value && e.tagName === 'INPUT') continue;
     const words = e.tagName === 'SELECT' ? e.selectedOptions[0]?.textContent.trim() || '' : e.placeholder, over = need(e, words);
