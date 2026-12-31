@@ -25,9 +25,10 @@ function place(box,pop){
 }
 document.addEventListener('click',e=>{if(open&&!open.contains(e.target)&&!e.target.closest?.('.help,.help-pop'))open.open=false;});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&open&&!document.querySelector('.help-pop')){e.preventDefault();const s=open.querySelector('summary');open.open=false;s.focus();}},true);
-// A settings field with picture tiles becomes one line; a field with a list already is one.
+// A settings field with picture tiles becomes one line; a field with a list already is one, and a card of
+// the sound and feel row shows all it has to choose from.
 export function compactField(field){
- const group=field.querySelector('[role=radiogroup]');if(!group||field.closest('.pick'))return;
+ const group=field.querySelector('[role=radiogroup]');if(!group||field.closest('.pick')||field.matches('.feel-card'))return;
  const chosen=group.querySelector('[role=radio].on,[role=radio][aria-checked=true]'),title=(field.querySelector('.option-label>span, :scope>span')||field.firstElementChild).textContent.trim();
  const name=n=>n?[...n.childNodes].filter(c=>!c.classList?.contains('choice-art')).map(c=>c.textContent.trim()).filter(Boolean).join(' '):'';
  const rest=[...field.childNodes].filter(n=>n!==group&&!(n.nodeType===1&&n.matches('span,.option-label')));

@@ -26,7 +26,7 @@ import { LCD_PAGE_MS } from "./lcd-text.mjs";
 import { BUTTONS, CLASSIC_LABELS, clamp } from "../src/controls.mjs";
 
 import { surfaceLayout, gamepadInstruments, dashTargets, endTargets } from "./surface-layout.mjs";
-import { spinSpeed } from "./cockpit-paint.mjs";
+import { burns, spinSpeed } from "./cockpit-paint.mjs";
 import { usableCockpit } from "../src/cockpit.mjs";
 import { dpadDirections } from "./gamepad-layout.mjs";
 import { padTheme, roundRect, fill, text, rubber } from "./gamepad-paint.mjs";
@@ -334,10 +334,11 @@ export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = 
   }
   /** A game's big button: all of its console that no pedal needs, so a thumb never has to aim. */
   function bigAt(p) {
-    let nearest = null, least = Infinity;
+    // The key whose edge is nearest: by their middles the large one of two would lose its rim to the small one.
+    let nearest = null, least = 12;
     for (const key of L.big) {
-      const away = Math.hypot(p[0] - key.x, p[1] - key.y);
-      if (away < key.r + 12 && away < least) { nearest = key.button; least = away; }
+      const away = Math.hypot(p[0] - key.x, p[1] - key.y) - key.r;
+      if (away < least) { nearest = key.button; least = away; }
     }
     return nearest;
   }
@@ -486,7 +487,8 @@ export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = 
     const dt = Math.min(.05, Math.max(0, (now - spunAt) / 1000)); spunAt = now;
     let moving = false; s.spin ||= {};
     for (const key of L.big) {
-      const spin = s.spin[key.button] ||= { angle: 0, speed: 0 }, state = { down: s.keys.has(key.button), charge: status.instruments.charge?.[key.button] ?? null };
+      const spin = s.spin[key.button] ||= { angle: 0, speed: 0, burning: false }, state = { down: s.keys.has(key.button), charge: status.instruments.charge?.[key.button] ?? null };
+      state.burning = spin.burning = burns(key, spin.burning, state);
       spin.speed = reduced.matches ? 0 : spinSpeed(key, spin.speed, state, dt);
       spin.angle = (spin.angle + spin.speed * dt) % 360;
       if (spin.speed) moving = true;

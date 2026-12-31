@@ -3,12 +3,13 @@ import { paintLCDNotice } from "./lcd-text.mjs";
 // All coordinates are the native 460-unit design; gamepad-paint supplies the materials.
 import { shade, circle, roundRect, pill, fill, linear, radial, shadow, inner, drop, text, recess, rubber, keyWell, printName, paintHeld, paintDpad, paintReadout, paintFinish, paintEffects, LINK_COLORS, linkOf, paintSignalDots } from "./gamepad-paint.mjs";
 import { mix } from "./finish-catalogue.mjs";
+import { readableInk } from "./look-mix.mjs";
 import { BUTTONS } from "../src/controls.mjs";
 import { label as lcdLabel, fitSize } from "./surface-paint.mjs";
 import { FACE_IDS } from "./gamepad-layout.mjs";
 import { isShape, paintFaceShape } from "./face-shapes.mjs";
 import { wheelLights, traceDash, tracePod } from "./surface-layout.mjs";
-import { paintBigWell, paintBigKey, paintEngineWell, paintEngineKey, paintDashReadout } from "./cockpit-paint.mjs";
+import { paintBigWell, paintBigKey, paintEngineWell, paintEngineKey, paintDashReadout, dashLines } from "./cockpit-paint.mjs";
 const TAU = Math.PI*2, rad = d => d*Math.PI/180;
 const box = r => [r.x,r.y,r.w,r.h];
 const rectPath = r => roundRect(...box(r),0);
@@ -41,6 +42,8 @@ function lamp(ctx,r,color,on) {
   linear(ctx,p,[shade(c,on?.55:.2),c,shade(c,-.35)],0,r.y,0,r.y+r.h);inner(ctx,p,1.5,0,1,"#0009");
   fill(ctx,roundRect(r.x+r.w*.18,r.y+r.h*.14,r.w*.64,r.h*.3,2),on?"#ffffff73":"#ffffff1f");
 }
+/** The ink for a word on a cap that has no letter colour of its own (L, R and SELECT as big keys). */
+export const capInk = color => readableInk(color) === "#ffffff" ? "#ffffff" : "#26222e";
 export function faceKey(ctx,c,r,color,label,labelColor,down=false,neon=false,mixed=false,rim=null) {
   const p=circle(...c,r),base=shade(color,down?-.24:0);drop(ctx,p,down?2:8,down?1:6,"#0000008c");
   ctx.save();ctx.translate(0,down?4:0);
@@ -51,7 +54,8 @@ export function faceKey(ctx,c,r,color,label,labelColor,down=false,neon=false,mix
   if(rim)stroke(ctx,p,rim,2);
   if(down)paintHeld(ctx,p,r*.12);
   if(isShape(label))paintFaceShape(ctx,label,c,r,neon?"#fff":labelColor);
-  else text(ctx,label,...c,r*(label.length>2?Math.min(.62,2.5/label.length):label.length>1?.62:1.02),neon?"#fff":labelColor);ctx.restore();
+  else {const n=[...label].length;text(ctx,label,...c,r*(n>2?Math.min(.62,2.5/n):n>1?.62:1.02),neon?"#fff":labelColor,{fit:r*1.7});}
+  ctx.restore();
 }
 function gear(ctx,c,r,color) {
   const p=new Path2D();for(let i=0;i<16;i++){const a=i*Math.PI/8-Math.PI/2,rr=r*(i%2?.46:.62);for(const offset of [-.36,.36]){const x=c[0]+Math.cos(a+Math.PI/8*offset)*rr,y=c[1]+Math.sin(a+Math.PI/8*offset)*rr;if(!i&&offset<0)p.moveTo(x,y);else p.lineTo(x,y);}}
@@ -289,7 +293,10 @@ function statusGlass(ctx,L,t,s,status) {
 function lcd(ctx,L,t,s,status) {
   const g=L.glass;ctx.save();ctx.clip(rectPath(g));fill(ctx,rectPath(g),t.lcd);
   if(status.notice&&status.hint)paintLCDNotice(ctx,g,t.ink,status,Math.min(14,g.h*.17));
-  else if(status.instruments.lcd!==null)(L.cockpit?paintDashReadout:paintReadout)(ctx,g,t.ink,status.instruments.lcd);
+  else if(status.instruments.lcd!==null){
+    if(L.cockpit)paintDashReadout(ctx,g,t.ink,dashLines(status.instruments.lcd,L.big,status.instruments.charge));
+    else paintReadout(ctx,g,t.ink,status.instruments.lcd);
+  }
   else statusGlass(ctx,L,t,s,status);
   ctx.fillStyle="#0000000b";for(let yy=g.y;yy<g.y+g.h;yy+=2)ctx.fillRect(g.x,yy,g.w,.65);ctx.restore();
 }
@@ -310,9 +317,9 @@ export function paintHardwareDynamic(ctx,L,t,s,status,now,drawRim,labels,cache=(
   const down=i=>s.keys.has(BUTTONS[i]);
   if(L.cross){const {center:[x,y],arm}=L.cross;cache("dpad",[12,13,14,15].map(down).join(),{x:x-arm-16,y:y-arm-16,w:(arm+16)*2,h:(arm+16)*2},off=>paintDpad(off,[x,y],arm,t,down));}
   for(const i of L.ends.keys())cache(BUTTONS[4+i],down(4+i),inset(L.ends[i],-16),off=>endKey(off,L,t,i,down(4+i)));
-  for(const key of L.big)paintBigKey(ctx,key,{down:s.keys.has(key.button),charge:status.instruments.charge?.[key.button]??null,angle:s.spin?.[key.button]?.angle||0,now},{cache,plain:(k,held)=>{
+  for(const key of L.big)paintBigKey(ctx,key,{down:s.keys.has(key.button),charge:status.instruments.charge?.[key.button]??null,burning:s.spin?.[key.button]?.burning,angle:s.spin?.[key.button]?.angle||0,now},{cache,plain:(k,held)=>{
     const pos=FACE_IDS.indexOf(k.button),fire=k.look==="fire",r=k.r*(fire?.84:.9),color=fire?"#d93a3f":pos<0?t.bumper:t.buttons[pos];
-    cache(k.button,`${held}/${k.label}`,{x:k.x-k.r-12,y:k.y-k.r-12,w:(k.r+12)*2,h:(k.r+12)*2},off=>faceKey(off,[k.x,k.y],r,color,k.label,fire||pos<0?"#fff":t.labels[pos],held,!fire&&!t.mixed&&(t.buttonFX??t.fx)==="neon",!fire&&t.mixed,fire?null:t.buttonRims?.[pos]));
+    cache(k.button,`${held}/${k.label}`,{x:k.x-k.r-12,y:k.y-k.r-12,w:(k.r+12)*2,h:(k.r+12)*2},off=>faceKey(off,[k.x,k.y],r,color,k.label,fire?"#fff":pos<0?capInk(color):t.labels[pos],held,!fire&&!t.mixed&&(t.buttonFX??t.fx)==="neon",!fire&&t.mixed,fire?null:t.buttonRims?.[pos]));
   }});
   for(const [id,x,y,r] of L.keys){const pos=FACE_IDS.indexOf(id);
     cache(id,`${s.keys.has(id)}/${labels[id]}`,{x:x-r-20,y:y-r-20,w:(r+20)*2,h:(r+20)*2},off=>faceKey(off,[x,y],r,t.buttons[pos],labels[id]||"",t.labels[pos],s.keys.has(id),!t.mixed&&(t.buttonFX??t.fx)==="neon",t.mixed,t.buttonRims?.[pos]));

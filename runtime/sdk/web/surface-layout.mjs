@@ -172,7 +172,10 @@ export function surfaceLayout(width, height, insets = {}, mode = "wheel", { gasS
     if (cockpit) L.big = [...bigKeys(cockpit.left,left,fieldR,fieldB,"left"),...bigKeys(cockpit.right,right,fieldR,fieldB,"right")];
     else {
       // Four keys in a tall diamond: each is wider than a thumb, and the whole console is theirs.
-      const [x,y] = gasStays ? right : left, rim = 6, keyR = Math.min(fieldR*.45,(fieldR-rim)/2-1), dx = fieldR-keyR-rim, dy = Math.min(fieldR*1.08,fieldB-keyR-rim), h = (dy+keyR+rim)*2;
+      // In a short window they get smaller, so that four units always stay between two of them.
+      const [x,y] = gasStays ? right : left, rim = 6; let keyR = Math.min(fieldR*.45,(fieldR-rim)/2-1), dx, dy;
+      for (;; keyR -= .5) { dx = fieldR-keyR-rim; dy = Math.min(fieldR*1.08,fieldB-keyR-rim); if (keyR < 8 || Math.min(Math.hypot(dx,dy),2*dx,2*dy) >= 2*keyR+4) break; }
+      const h = (dy+keyR+rim)*2;
       L.cross = cross(gasStays ? left : right);
       L.dish = { ...rect(x-fieldR,y-h/2,fieldR*2,h), radius: fieldR };
       L.keys = [[BUTTONS[0],x,y+dy,keyR],[BUTTONS[1],x+dx,y,keyR],[BUTTONS[2],x-dx,y,keyR],[BUTTONS[3],x,y-dy,keyR]];
@@ -203,11 +206,13 @@ export function surfaceLayout(width, height, insets = {}, mode = "wheel", { gasS
     L.throttleLabel = { ...name(L.well), spacing: .8 };
     L.cross = cross(left);
     const keyShift = Math.min(0,floor-24-(438+dy)), console = W-edge-116;
-    L.keys = [[BUTTONS[3],console-112,Math.max(192,200+dy+keyShift),42],[BUTTONS[2],console-138,304+dy+keyShift,42],[BUTTONS[1],console-112,408+dy+keyShift,42]];
-    L.dish = { ...rect(L.keys[1][1]-48,L.keys[0][2]-48,122,L.keys[2][2]-L.keys[0][2]+96), radius: 50 };
+    // Three keys in a bow, the middle one halfway. In a short window they get smaller and never touch.
+    const top = Math.max(192,200+dy+keyShift), low = 408+dy+keyShift, mid = (top+low)/2, keyR = Math.min(42,Math.hypot(26,(low-top)/2)/2-2), rim = keyR+6;
+    L.keys = [[BUTTONS[3],console-112,top,keyR],[BUTTONS[2],console-138,mid,keyR],[BUTTONS[1],console-112,low,keyR]];
+    L.dish = { ...rect(console-138-rim,top-rim,26+2*rim,low-top+2*rim), radius: rim+2 };
     L.pods = [rect(bounds.left,136,podW,floor-136),rect(console-196,136,bounds.right-console+196,floor-136)];
     // FIRE stands in the middle of the room beside the dish, as far from it as from the edge.
-    L.fire = { x: (L.dish.x+L.dish.w+bounds.right)/2, y: 304+dy+keyShift, r: 58 };
+    L.fire = { x: (L.dish.x+L.dish.w+bounds.right)/2, y: mid, r: 58 };
     // The instrument takes the room between the consoles. Below the size it has on a phone with a
     // notch, all of it gets smaller: `dial` scales its ring, its screws and its marks.
     const min = bounds.left+podW+10, max = console-200;

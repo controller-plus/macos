@@ -1,10 +1,11 @@
-import { tr } from './locale.mjs';
+import { tr, currentTag } from './locale.mjs';
 // The Button deck editor. The picture is the deck exactly as this phone draws it; above it, one
 // key per page (app pages wear their apps' icons); beside it, the page or the clicked key; under
 // it, the key shelf: every action drawn as the key it makes. Nothing selected: a click on the
 // shelf adds that key. A key selected: a click on the shelf changes it. No forms of dropdowns.
 import {mixTheme} from "../sdk/web/look-mix.mjs";
 import {deckSurface, keyColor, DECK_COLORS, DECK_ICONS} from './deck-surface.mjs';
+import {saidSurface} from './said-surface.mjs';
 import {pick as choice} from './pick.mjs';
 import {normalizeSurface, layoutSurface, surfaceFit, keyGrid} from '../sdk/src/surface.mjs';
 import {paintSurfaceShell, paintSurfaceLCD, paintMenuKey, lcdGeometry, paintKey, surfaceOutline} from '../sdk/web/surface-paint.mjs';
@@ -33,18 +34,18 @@ const ACCENT = '#ff5a5f';
 function doesText(a, platform, d) {
   if (!a) return tr('Nothing');
   switch (a.type) {
-    case 'hotkey': return a.keys.length ? (shortcutEntry(a.keys, platform)?.name ? shortcutEntry(a.keys, platform).name + ' · ' : '') + shortcutText(a.keys, platform) : tr('A shortcut not recorded yet');
-    case 'text': return a.text ? 'Types “' + short(a.text, 40) + (a.text.length > 40 ? '…' : '') + '”' : tr('Types text you write below');
+    case 'hotkey': return a.keys.length ? (shortcutEntry(a.keys, platform)?.name ? tr(shortcutEntry(a.keys, platform).name) + ' · ' : '') + shortcutText(a.keys, platform) : tr('A shortcut not recorded yet');
+    case 'text': return a.text ? tr('Types') + ' “' + short(a.text, 40) + (a.text.length > 40 ? '…' : '') + '”' : tr('Types text you write below');
     case 'media': return {'play-pause': tr('Play or pause'), next: tr('Next track'), previous: tr('Previous track')}[a.key];
     case 'volume': return {up: tr('Volume up'), down: tr('Volume down'), mute: tr('Mutes or unmutes the sound'), set: tr('Sets the volume to ') + Math.round((a.value ?? 0) * 100) + '%'}[a.op];
     case 'mic': return {toggle: tr('Mutes or unmutes the microphone'), mute: tr('Mutes the microphone'), unmute: tr('Unmutes the microphone')}[a.op];
     case 'open': return a.target.kind === 'app' ? (a.target.value ? tr('Opens ') + (appsList?.find(x => x.value === a.target.value)?.name || Object.values(APPS).find(x => [x.mac, x.windows, x.linux].includes(a.target.value))?.name || tr('an app')) : tr('Opens an app you choose below')) : a.target.kind === 'url' ? (a.target.value ? tr('Opens ') + a.target.value : tr('Opens a website you write below')) : tr('Opens a file');
     case 'steam': return a.op === 'launch' ? tr('Starts a Steam game') : a.op === 'bigpicture' ? tr('Opens Steam Big Picture') : tr('Opens your Steam library');
     case 'page': return tr('Shows the page “{0}”',d?.pages.find(p => p.id === a.page)?.name || tr('Page'));
-    case 'multi': return a.steps.length + (a.steps.length === 1 ? ' step' : ' steps') + ', in order';
-    case 'obs': return 'OBS: ' + ({scene: tr('switch to ') + a.scene, 'mute-toggle': 'mute ' + a.input, 'stream-start': tr('go live'), 'stream-stop': tr('stop the stream'), 'stream-toggle': tr('start or stop the stream'), 'record-toggle': tr('start or stop recording'), 'record-pause': tr('pause recording'), 'replay-save': tr('save the replay'), chapter: tr('add a chapter'), 'virtualcam-toggle': tr('virtual camera'), 'studio-transition': 'transition', 'source-toggle': tr('show or hide ') + a.source}[a.op] || a.op);
-    case 'counter': return 'Counter “' + a.id + '”: ' + ({add: 'add ' + (a.step ?? 1), sub: 'take ' + (a.step ?? 1) + ' off', reset: tr('back to 0')}[a.op]);
-    case 'timer': return 'Timer “' + a.id + '”: ' + ({start: 'start' + (a.seconds ? ' ' + Math.round(a.seconds / 60) + ' min' : ''), stop: 'pause', reset: 'reset'}[a.op]);
+    case 'multi': return tr('Steps') + ': ' + a.steps.length;
+    case 'obs': return a.op === 'mute-toggle' ? tr('OBS: mute “{0}”', a.input) : 'OBS: ' + ({scene: tr('switch to ') + a.scene, 'stream-start': tr('go live'), 'stream-stop': tr('stop the stream'), 'stream-toggle': tr('start or stop the stream'), 'record-toggle': tr('start or stop recording'), 'record-pause': tr('pause recording'), 'replay-save': tr('save the replay'), chapter: tr('add a chapter'), 'virtualcam-toggle': tr('virtual camera'), 'studio-transition': tr('Transition'), 'source-toggle': tr('show or hide ') + a.source}[a.op] || a.op);
+    case 'counter': return tr('Counter') + ' “' + a.id + '”: ' + ({add: '+' + (a.step ?? 1), sub: '−' + (a.step ?? 1), reset: tr('back to 0')}[a.op]);
+    case 'timer': return tr('Timer') + ' “' + a.id + '”: ' + ({start: tr('Start') + (a.seconds ? ' ' + Math.round(a.seconds / 60) + ' min' : ''), stop: tr('Pause'), reset: tr('Reset')}[a.op]);
     case 'streamerbot': return 'Streamer.bot: ' + a.name;
     case 'light': return 'Key Light: ' + a.op;
     case 'sound': return tr('Plays a sound');
@@ -52,9 +53,14 @@ function doesText(a, platform, d) {
   }
 }
 
+// A page or a key named with one of the app's own words is written in the phone's language there, so it is here too.
+// A sentence beside a heading that hides where it has no room: its title says it too.
+const spare = e => { e.dataset.spare = ''; return e; };
+const pageName = p => tr(p.name), onPhone = label => saidSurface({label}).label;
+
 export function createDeckStudio({host, inspector, pageHost = null, keyHost = null, onKey = null, phone, deck, save, turnPage, request, upload, offer, openPro = null, beforeEdit, os = 'macOS', finish = 'classic', mixLook = null, animation = true, colour = null, lcdColour = null}) {
   if (!deck) return {monitor() {}, destroy() {}};
-  const platform = PLATFORM[os] || 'darwin', mac = osOf(platform) === 'mac', computer = mac ? 'Mac' : os === 'Windows' ? 'PC' : 'computer';
+  const platform = PLATFORM[os] || 'darwin', mac = osOf(platform) === 'mac', computer = mac ? 'Mac' : os === 'Windows' ? 'PC' : currentTag === 'en' ? 'computer' : tr('Computer');
   const pro = phone.pro === true, newIcons = phone.newIcons === true, identities = phone.proIdentities || [];
   let d = structuredClone(deck);
   const state = memory.get(phone.id) || {page: 0, key: null, gesture: 'action', shelf: 'suggested', search: '', recording: false, armed: false, panel: null, flash: null, pro: ''};
@@ -148,7 +154,7 @@ export function createDeckStudio({host, inspector, pageHost = null, keyHost = nu
   const moving = () => animation && !!mixLook && theme.fx !== 'none' && !reduced.matches;
 
   function surfaceNow() {
-    return deckSurface(d, state.page, {pro, identities, newIcons});
+    return saidSurface(deckSurface(d, state.page, {pro, identities, newIcons}));
   }
   function draw(artOnly = false, time = performance.now()) {
     if (dead) return;
@@ -190,7 +196,7 @@ export function createDeckStudio({host, inspector, pageHost = null, keyHost = nu
     const b = el('button', {type: 'button', className: nav ? 'deck-nav' : 'deck-hit' + (add ? ' add-key' : '') + (saved?.id === state.key ? ' selected' : '')});
     b.dataset.key = nav ? k.id : add ? 'add' : saved.id;
     b.dataset.focusKey = 'deck-hit:' + b.dataset.key;
-    b.setAttribute('aria-label', nav ? (k.payload.delta < 0 ? tr('Previous page') : tr('Next page')) : add ? tr('Add a key to ') + page().name : saved.label + ': ' + doesText(saved.action, platform, d));
+    b.setAttribute('aria-label', nav ? (k.payload.delta < 0 ? tr('Previous page') : tr('Next page')) : add ? tr('Add a key to ') + pageName(page()) : onPhone(saved.label) + ': ' + doesText(saved.action, platform, d));
     Object.assign(b.style, {left: (offset[0] + r[0] * fit.scale) / 10 + '%', top: (offset[1] + r[1] * fit.scale) / 4.7 + '%', width: r[2] * fit.scale / 10 + '%', height: r[3] * fit.scale / 4.7 + '%'});
     b.addEventListener('click', () => {
       if (nav) return showPage((state.page + k.payload.delta + d.pages.length) % d.pages.length);
@@ -241,11 +247,11 @@ export function createDeckStudio({host, inspector, pageHost = null, keyHost = nu
       const b = el('button', {type: 'button', className: 'deck-page' + (on ? ' on' : '') + (apps.length ? ' follows' : '') + (open ? '' : ' locked')});
       b.dataset.page = p.id; b.dataset.focusKey = 'deck-page:' + p.id;
       b.setAttribute('aria-pressed', String(on));
-      b.setAttribute('aria-label', p.name + (apps.length ? tr(', shows while ') + apps.map(appName).join(' or ') + tr(' is in front') : i === 0 ? tr(', the first page') : ''));
+      b.setAttribute('aria-label', pageName(p) + (apps.length ? tr(', shows while ') + apps.map(appName).join(' or ') + tr(' is in front') : i === 0 ? tr(', the first page') : ''));
       const art = el('span', {className: 'page-art'});
       if (apps.length) for (const id of apps.slice(0, 3)) art.append(appIcon(id, 20));
       else art.append(el('span', {className: 'page-glyph', textContent: i === 0 ? '⌂' : String(i + 1)}));
-      b.append(art, el('span', {className: 'page-name', textContent: p.name}));
+      b.append(art, el('span', {className: 'page-name', textContent: pageName(p)}));
       if (!open) b.append(el('span', {className: 'pro-tag', textContent: 'PRO'}));
       b.addEventListener('click', () => showPage(i));
       pages.append(b);
@@ -305,7 +311,7 @@ export function createDeckStudio({host, inspector, pageHost = null, keyHost = nu
   function pageBar() {
     const p = page(), apps = appsOf(p), first = state.page === 0;
     const bar = el('div', {className: 'deck-page-bar'});
-    const name = typed(el('input', {value: p.name, maxLength: 24, className: 'lcd-input', ariaLabel: tr('Page name')}), 'deck-page-name', v => { const value = v.trim().slice(0, 24); if (value && value !== p.name) edit(x => { const target = x.pages.find(q => q.id === p.id); if (target) target.name = value; }, {redraw: false}).then(live => { if (live) { renderPages(); draw(); } }); });
+    const name = typed(el('input', {value: pageName(p), maxLength: 24, className: 'lcd-input', ariaLabel: tr('Page name')}), 'deck-page-name', v => { const value = v.trim().slice(0, 24); if (value && value !== p.name && value !== pageName(p)) edit(x => { const target = x.pages.find(q => q.id === p.id); if (target) target.name = value; }, {redraw: false}).then(live => { if (live) { renderPages(); draw(); } }); });
     name.dataset.helpOption = 'page-name';
     bar.append(el('label', {className: 'inspector-field page-name-field'}, el('span', {textContent: tr('Page')}), name));
     const follow = el('div', {className: 'page-follow'});
@@ -364,9 +370,10 @@ export function createDeckStudio({host, inspector, pageHost = null, keyHost = nu
     const preview = el('canvas', {className: 'key-preview', width: 240, height: 240});
     paintTile(preview, k, 120);
     const fields = el('div', {className: 'keycard-fields'});
-    const name = typed(el('input', {value: k.label, maxLength: 14, className: 'lcd-input', ariaLabel: tr('Key name'), placeholder: tr('No name')}), 'deck-key-name', v => {
+    const shown = onPhone(k.label);
+    const name = typed(el('input', {value: shown, maxLength: 14, className: 'lcd-input', ariaLabel: tr('Key name'), placeholder: tr('No name')}), 'deck-key-name', v => {
       const value = short(v.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, ''));
-      if (value !== k.label) edit(x => { const target = written(x); if (target) target.label = value; }, {redraw: false}).then(live => { if (live) { draw(); paintTile(preview, key() || k, 120); } });
+      if (value !== k.label && value !== short(shown)) edit(x => { const target = written(x); if (target) target.label = value; }, {redraw: false}).then(live => { if (live) { draw(); paintTile(preview, key() || k, 120); } });
     });
     name.dataset.helpOption = 'key-name';
     const does = el('p', {className: 'key-does', textContent: k[slot] ? doesText(k[slot], platform, d) : tr('Nothing')});
@@ -456,7 +463,7 @@ export function createDeckStudio({host, inspector, pageHost = null, keyHost = nu
     const list = el('ol', {className: 'step-list'});
     a.steps.forEach((step, i) => {
       const c = el('canvas', {width: 72, height: 72}); paintTile(c, {...stepKey(step.action), id: 'step'}, 36);
-      const wait = el('input', {type: 'number', min: 0, max: 10, step: 0.1, value: step.delay / 1000, className: 'step-wait', ariaLabel: tr('Wait before step ') + (i + 1) + ' (seconds)'});
+      const wait = el('input', {type: 'number', min: 0, max: 10, step: 0.1, value: step.delay / 1000, className: 'step-wait', ariaLabel: tr('Wait before step ') + (i + 1) + ' (s)'});
       wait.dataset.helpOption = 'step-wait';
       typed(wait, 'deck-step-wait:' + i, v => edit(x => { const s = x.pages.find(q => q.id === here)?.keys.find(y => y.id === k.id)?.[slot]?.steps?.[i]; if (s) s.delay = Math.max(0, Math.min(10000, Math.round(Number(v) * 1000) || 0)); }, {redraw: false}));
       const remove = el('button', {type: 'button', className: 'step-remove', textContent: '×'}); remove.setAttribute('aria-label', tr('Remove step ') + (i + 1)); remove.dataset.helpOption = 'remove-step';
@@ -475,11 +482,11 @@ export function createDeckStudio({host, inspector, pageHost = null, keyHost = nu
   // The shelf: pick a key. Search covers every shelf.
   function specialTiles() {
     return [
-      {id: 'record', name: state.recording ? 'Press the keys now…' : 'Press a shortcut', key: {label: state.recording ? 'Listening' : 'Shortcut', icon: 'keyboard', color: COLORS.system}, group: 'suggested'},
-      {id: 'app', name: 'Open an app', key: {label: 'App', icon: 'windows', color: COLORS.apps}, group: 'apps'},
-      {id: 'website', name: 'Open a website', key: {label: 'Website', icon: 'globe', color: COLORS.web}, group: 'web'},
-      {id: 'text', name: 'Type text', key: {label: 'Text', icon: 'chat', color: COLORS.text}, group: 'suggested'},
-      {id: 'multi', name: 'Several steps, one press', pro: true, key: {label: 'Steps', icon: 'right', color: COLORS.system}, group: 'streaming'},
+      {id: 'record', name: state.recording ? 'Press the keys now…' : 'Press a shortcut', key: {label: state.recording ? tr('Listening') : tr('Shortcut'), icon: 'keyboard', color: COLORS.system}, group: 'suggested'},
+      {id: 'app', name: 'Open an app', key: {label: tr('App'), icon: 'windows', color: COLORS.apps}, group: 'apps'},
+      {id: 'website', name: 'Open a website', key: {label: tr('Website'), icon: 'globe', color: COLORS.web}, group: 'web'},
+      {id: 'text', name: 'Type text', key: {label: tr('Text'), icon: 'chat', color: COLORS.text}, group: 'suggested'},
+      {id: 'multi', name: 'Several steps, one press', pro: true, key: {label: tr('Steps'), icon: 'right', color: COLORS.system}, group: 'streaming'},
     ];
   }
   // The library contains fixed labels. Dynamic titles already contain a
@@ -488,7 +495,7 @@ export function createDeckStudio({host, inspector, pageHost = null, keyHost = nu
   function shelfList() {
     const p = page(), recipe = appsOf(p).length ? recipeForApp(appsOf(p)[0], platform) : state.page === 0 ? 'home' : 'editing';
     const onPage = new Set(p.keys.map(k => JSON.stringify(k.action)));
-    const pageTiles = d.pages.length > 1 ? d.pages.filter(q => q.id !== p.id).map(q => ({id: 'page:' + q.id, name: tr('Show the page “{0}”',q.name), group: 'pages', key: {label: short(q.name), icon: 'right', color: COLORS.page, action: {type: 'page', page: q.id}}})) : [];
+    const pageTiles = d.pages.length > 1 ? d.pages.filter(q => q.id !== p.id).map(q => ({id: 'page:' + q.id, name: tr('Show the page “{0}”',pageName(q)), group: 'pages', key: {label: short(q.name), icon: 'right', color: COLORS.page, action: {type: 'page', page: q.id}}})) : [];
     const steam = (steamList || []).map(g => ({id: 'steam:' + g.appId, name: g.name, group: 'steam', key: {label: short(g.name), icon: 'gamepad', color: COLORS.steam, action: {type: 'steam', op: 'launch', appId: String(g.appId)}}}));
     const obs = obsState?.connected ? [...(obsState.scenes || []).map(scene => ({id: 'obs-scene:' + scene, name: tr('OBS: switch to “{0}”',scene), group: 'streaming', pro: true, key: {label: short(scene), icon: 'camera', color: COLORS.place, light: 'obs-scene:' + scene, action: {type: 'obs', op: 'scene', scene}}})), ...(obsState.inputs || []).map(input => ({id: 'obs-mute:' + input, name: tr('OBS: mute “{0}”',input), group: 'streaming', pro: true, key: {label: short(input), icon: 'mic-off', color: COLORS.talk, light: 'obs-mute:' + input, action: {type: 'obs', op: 'mute-toggle', input}}}))] : [];
     const all = [...specialTiles(), ...shelfEntries, ...pageTiles, ...steam, ...obs];
@@ -508,13 +515,13 @@ export function createDeckStudio({host, inspector, pageHost = null, keyHost = nu
     const p = page(), full = !k && p.keys.length >= capacity(), multi = k?.[state.gesture]?.type === 'multi';
     const box = el('section', {className: 'deck-shelf' + (full ? ' full' : '')});
     box.setAttribute('aria-label', tr('Keys to pick from'));
-    const keyName = k?.label || tr('this key');
+    const keyName = k?.label ? onPhone(k.label) : tr('this key');
     const title = multi ? tr('Add a step to “{0}”',keyName) : k
       ? tr(state.gesture === 'action' ? 'Change what “{0}” does' : state.gesture === 'hold'
         ? 'Choose what holding “{0}” does' : 'Choose what a double tap on “{0}” does',keyName)
-      : tr('Add a key to “{0}”',p.name);
-    const sub = multi ? tr('Each key you click is added as the next step.') : k ? tr('Click a key below. Your phone changes at once.') : full ? tr('“{0}” is full: {1} of {2} keys. Remove one, or add a page.',p.name,p.keys.length,capacity()) : tr('Click a key below to put it on this page. To change a key instead, click it on the picture.');
-    const search = el('input', {type: 'search', value: state.search, className: 'shelf-search', placeholder: tr('Find a key: copy, mute, screenshot…'), ariaLabel: tr('Find a key'), spellcheck: false});
+      : tr('Add a key to “{0}”',pageName(p));
+    const sub = multi ? tr('Each key you click is added as the next step.') : k ? tr('Click a key below. Your phone changes at once.') : full ? tr('“{0}” is full: {1} of {2} keys. Remove one, or add a page.',pageName(p),p.keys.length,capacity()) : tr('Click a key below to put it on this page. To change a key instead, click it on the picture.');
+    const search = el('input', {type: 'search', value: state.search, className: 'shelf-search', placeholder: tr('Find a key'), ariaLabel: tr('Find a key'), spellcheck: false});
     search.dataset.focusKey = 'deck-search'; search.dataset.helpOption = 'deck-search';
     search.addEventListener('input', () => { state.search = search.value; renderTiles(); });
     const chips = el('div', {className: 'deck-chips', role: 'group'});
@@ -527,7 +534,7 @@ export function createDeckStudio({host, inspector, pageHost = null, keyHost = nu
       b.addEventListener('click', () => { state.shelf = id; state.search = ''; if (id === 'steam') loadSteam(); if (id === 'streaming') loadObs(); renderEditor(); });
       chips.append(b);
     }
-    box.append(el('div', {className: 'shelf-line'}, el('div', {className: 'shelf-head'}, el('h3', {textContent: title}), el('p', {textContent: sub, title: sub})), search));
+    box.append(el('div', {className: 'shelf-line'}, el('div', {className: 'shelf-head'}, el('h3', {textContent: title}), spare(el('p', {textContent: sub, title: sub}))), search));
     // What Pro adds, said right where it was asked for.
     if (state.pro) box.append(proNote());
     box.append(chips);
@@ -585,9 +592,9 @@ export function createDeckStudio({host, inspector, pageHost = null, keyHost = nu
     if (e.id === 'app') { state.panel = {kind: 'key-app'}; renderEditor(); reveal(inspector.querySelector('.deck-apps')); return; }
     // A key of several steps takes what is clicked as its next step (see place); what is written first has no words yet.
     if (k?.[slot]?.type === 'multi' && ['website', 'text', 'multi'].includes(e.id)) return;
-    const made = e.id === 'website' ? {label: 'Website', icon: 'globe', color: COLORS.web, action: {type: 'open', target: {kind: 'url', value: ''}}}
-      : e.id === 'text' ? {label: 'Text', icon: 'chat', color: COLORS.text, action: {type: 'text', text: ''}}
-      : e.id === 'multi' ? {label: 'Steps', icon: 'right', color: COLORS.system, action: {type: 'multi', steps: []}}
+    const made = e.id === 'website' ? {label: tr('Website'), icon: 'globe', color: COLORS.web, action: {type: 'open', target: {kind: 'url', value: ''}}}
+      : e.id === 'text' ? {label: tr('Text'), icon: 'chat', color: COLORS.text, action: {type: 'text', text: ''}}
+      : e.id === 'multi' ? {label: tr('Steps'), icon: 'right', color: COLORS.system, action: {type: 'multi', steps: []}}
       : structuredClone(e.key);
     if (['website', 'text'].includes(e.id) && k && slot === 'action') state.focus = e.id === 'text' ? 'deck-key-text' : 'deck-key-url';
     await place(made, {select: ['website', 'text', 'multi'].includes(e.id)});
@@ -679,7 +686,7 @@ export function createDeckStudio({host, inspector, pageHost = null, keyHost = nu
   function panel() {
     const kind = state.panel.kind, p = page(), following = new Set(appsOf(p));
     const box = el('section', {className: 'deck-apps'});
-    const title = kind === 'key-app' ? tr('Choose the app this key opens') : kind === 'follow' ? tr('Choose the apps “{0}” shows for',p.name) : tr('Choose an app for the new page');
+    const title = kind === 'key-app' ? tr('Choose the app this key opens') : kind === 'follow' ? tr('Choose the apps “{0}” shows for',pageName(p)) : tr('Choose an app for the new page');
     const sub = kind === 'key-app' ? tr('Click an app. Its key opens it on this ') + computer + '.' : kind === 'follow' ? tr('Click to tick or untick. The page shows by itself while a ticked app is in front.') : tr('You get a page of that app’s own keys, which shows by itself while the app is in front.');
     const done = el('button', {type: 'button', className: 'btn light small editor-done', textContent: kind === 'follow' ? tr('Done') : tr('Cancel')});
     done.addEventListener('click', () => { state.panel = null; renderEditor(); });
@@ -778,7 +785,7 @@ export function createDeckStudio({host, inspector, pageHost = null, keyHost = nu
     const g = c.getContext('2d'), scale = c.width / size;
     g.resetTransform(); g.clearRect(0, 0, c.width, c.height); g.scale(scale, scale);
     const icon = phoneIcon(k.icon, newIcons);
-    paintKey(g, {label: k.label || '', ...(icon ? {icon} : {}), color: keyColor(k), fill: !glass()}, [2, 2, size - 4, size - 4], theme, {shape: 'screen'});
+    paintKey(g, {label: onPhone(k.label || ''), ...(icon ? {icon} : {}), color: keyColor(k), fill: !glass()}, [2, 2, size - 4, size - 4], theme, {shape: 'screen'});
   }
   function paintIcon(c, icon, color) {
     const g = c.getContext('2d'); g.resetTransform(); g.clearRect(0, 0, 64, 64); g.scale(2, 2);

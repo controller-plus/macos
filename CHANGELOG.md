@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.22.4 (2026-12-31)
+
+- **The code to scan is the page while no phone is connected.** It is large, also when the app already knows your phones. As soon as a phone is here, its controller takes the room and the code moves to the side.
+- **Every look has its own place.** In the Mac window, look cards could lie on top of each other and names in **Mix and match** were cut off. Each part now shows a picture and its full name.
+- **One language on the whole page.** The small screen on the picture, the keys of the Button Deck, the built-in profiles and every hint now follow the language you chose, in all 60 of them. Words stay inside their boxes in each one.
+- **Arabic, Hebrew, Persian and Urdu** read from the right in the panels too, and the arrow of a list keeps clear of the words.
+- **Sound and feel** uses its full width. Two dials show the dead zone and move with your sticks, the trigger feels are drawn as curves, and the phone's own sounds and vibration stand beside them.
+- Short labels keep their words whole, and lists no longer cut the lower part of letters such as g and y.
+- **Write to us.** A card in the side bar invites suggestions, bug reports or anything else.
+- The app's name keeps clear of the red, yellow and green window buttons.
+- Phones that play in the browser get the improvements of Controller+ SDK 0.44.4: a game's menu opens and closes without a stray press, BOOST lights up only when it can fire, and words on large buttons stay readable.
+
 ## 1.22.3 (2026-12-30)
 
 - **Larger buttons.** On a phone that plays in the browser, the four buttons of the wheel and the three of the flight stick are a third larger. The picture in the app shows them the same way.

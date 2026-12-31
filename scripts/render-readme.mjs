@@ -21,7 +21,10 @@ const [os,backend,platform]=app.includes('windows')?['Windows','ViGEm','win32']:
 const rows=finish=>[{id:'finish',title:'Finish',value:finish,options:FINISHES.map(id=>[id,finishName(id)])},...mixRows(matchedLook(finish)),
  {id:'layout',title:'Layout',value:'full',options:[['auto','Auto'],['full','Two sticks'],['classic','D-pad'],['stick','One stick'],['two','Two buttons']]},
  {id:'labels',title:'Button letters',value:'standard',options:[['auto','Follow the game'],['standard','A at the bottom'],['classic','B at the bottom']]},
- {id:'effects',title:'Effects',value:'on',options:[['on','On'],['off','Off']]}];
+ {id:'triggers',title:'Triggers',value:'inner',options:[['inner','By the screen'],['stacked','Above each other'],['off','Off']]},
+ {id:'button-sound',title:'Button sound',value:'click',options:[['off','Off'],['click','Click'],['retro','Retro']]},
+ {id:'button-haptics',title:'Button haptics',value:'1',options:[['0','Off'],['1','Light'],['2','Strong']]},
+ ...['game-rumble','game-sounds','effects'].map((id,i)=>({id,title:['Game rumble','Game sounds','Effects'][i],value:'on',options:[['on','On'],['off','Off']]}))];
 const PICTURES={
  keys:{phones:[['Mira’s iPhone','classic']],profile:'wasd',file:'studio-keys.png'},
  players:{phones:[['Mira’s iPhone','classic'],['Kai’s Pixel','blue-camo'],['Nina’s iPad','classic'],['Max’s Galaxy','classic']],file:'studio-players.png'},
@@ -43,7 +46,7 @@ try{
   c.app.helperMessage({type:'system-permission',enabled:true});
   const joined=[];
   for(const [phone,finish]of phones){
-   const p=await c.phone({name:phone,version:'1.26.1',features:['surface-quick','surface-keyboard-live','surface-icons-2']}),r=rows(finish);
+   const p=await c.phone({name:phone,version:'2.1.1',features:['surface-quick','surface-keyboard-live','surface-icons-2']}),r=rows(finish);
    p.frame({type:'settings',settings:r});p.frame({type:'status',pro:true,settingsKeys:r.map(x=>x.id)});joined.push(p);
   }
   await page.waitForSelector('.finish-gallery');

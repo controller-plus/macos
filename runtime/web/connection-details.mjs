@@ -1,4 +1,4 @@
-import { tr } from './locale.mjs';
+import { tr, leftToRight } from './locale.mjs';
 // Connection details and Report a problem: what this computer and each phone are doing, with
 // the shared short codes, the recent steps, and a report the owner can edit, email or copy.
 // The runtime supplies a safe snapshot (diagnostics.mjs); nothing here sends a report by itself.
@@ -44,7 +44,7 @@ export function mountConnectionDetails({ request, root = document, timers = glob
     $("details-phones").replaceChildren(...(d.phones.length ? d.phones.map((p) => el("article", { className: "details-phone" + (p.connected ? "" : " away") },
       el("div", { className: "details-phone-top" }, el("b", { className: "player-tag", textContent: "P" + p.player }),
         el("span", {}, el("strong", { textContent: `${tr("Player")} ${p.player} · ${tr(MODES[p.mode])}` }),
-          el("small", { textContent: [p.connected ? p.routeText : tr("Not connected"), p.app, p.network, p.pingMs === null ? null : p.pingMs + " ms"].filter(Boolean).join(" · ") }))),
+          el("small", { textContent: [p.connected ? p.routeText : tr("Not connected"), p.app, p.network, p.pingMs === null ? null : leftToRight(p.pingMs + " ms")].filter(Boolean).join(" · ") }))),
       ...p.codes.map(codeRow))) : [el("p", { className: "details-empty", textContent: tr("No phones yet. Scan this computer's code with a phone to add one.") })]));
     const log = $("details-log"), top = log.scrollTop;
     log.replaceChildren(...(d.entries.length ? d.entries.slice().reverse().map((e) => el("li", { className: "log-entry " + e.level },

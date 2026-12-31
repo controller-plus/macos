@@ -65,7 +65,7 @@ test('restored repair states and keyboard-only control editing', {timeout:90000}
     else if(mode==='off')await reach(page,'.kind-tile[data-kind=none]');
     else {await reach(page,'.kind-tile[data-kind=mouse]');await reach(page,'.mouse-tile[data-mouse='+mode+']');}
     await page.waitForFunction((c,v)=>document.querySelector('.control-hit[data-control='+c+'] kbd')?.dataset.sends===v,{},stick,{keys:'keys',mouse:'pointer',scroll:'scroll',off:'nothing'}[mode]);
-    if(['mouse','scroll'].includes(mode)){await focusWhenReady(page,'[aria-label="'+side+' stick speed"]');await page.keyboard.press('ArrowRight');await pause(65);}
+    if(['mouse','scroll'].includes(mode)){await focusWhenReady(page,'[aria-label="'+side+' stick · Speed"]');await page.keyboard.press('ArrowRight');await pause(65);}
     for(const tap of taps){await reach(page,'[data-control="'+stick+'"]');await reach(page,'.tap-row[data-control='+tap+']');await page.waitForFunction(i=>document.querySelector('.inspector-content').dataset.selected===i,{},tap.slice(1));assert(await page.$('.kind-tile[data-kind=key]'));}
    }
   }

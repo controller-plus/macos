@@ -3,8 +3,13 @@
 @font-face { font-family: Display; src: url("/sdk/assets/bricolage-800.ttf"); font-weight: 800; }
 @font-face { font-family: Body; src: url("/sdk/assets/dm-sans-400.ttf"); font-weight: 400; }
 @font-face { font-family: Body; src: url("/sdk/assets/dm-sans-600.ttf"); font-weight: 600; }
-@font-face { font-family: Pixel; src: url("/sdk/assets/Silkscreen-Regular.ttf"); font-weight: 400; }
-@font-face { font-family: Pixel; src: url("/sdk/assets/Silkscreen-Bold.ttf"); font-weight: 700; }
+/* Arabic letters from the computer's own fonts, by name: for Urdu the system would take tall Nastaliq letters,
+   which run into the line above in a small control. */
+@font-face { font-family: Body; src: local("GeezaPro"), local("Segoe UI"), local("Noto Sans Arabic"), local("NotoSansArabic-Regular"), local("DejaVu Sans"); font-weight: 400; unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: Body; src: local("GeezaPro-Bold"), local("Segoe UI Bold"), local("Noto Sans Arabic Bold"), local("NotoSansArabic-Bold"), local("DejaVu Sans Bold"); font-weight: 600; unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: Display; src: local("GeezaPro-Bold"), local("Segoe UI Bold"), local("Noto Sans Arabic Bold"), local("NotoSansArabic-Bold"), local("DejaVu Sans Bold"); font-weight: 800; unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: Pixel; src: url("/web/fonts/Silkscreen-Regular.ttf"); font-weight: 400; }
+@font-face { font-family: Pixel; src: url("/web/fonts/Silkscreen-Bold.ttf"); font-weight: 700; }
 :root {
   --plastic: #d7d3c8; --plastic-hi: #ebe8df; --plastic-lo: #b3aea2; --well: #c2bdb1;
   --ink: #26252b; --ink-2: #4b4951; --ink-3: #6f6c75; --dpad: #2a2930;

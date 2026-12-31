@@ -1,11 +1,16 @@
 import { tr } from './locale.mjs';
-import {LOOK_HELP} from "../sdk/web/look-mix.mjs";
 // Every studio option's explanation lives here. IDs are stable; labels may change.
 export const OPTION_HELP = {
  'app-language':'Choose a language for this computer. This does not change the phone keyboard.',
  'settings-version':'Select the version number to copy it when reporting a problem.',
  'copy-email':'Copy the Controller+ support address to paste into your email app.',
- ...LOOK_HELP,
+ // The phone's own sentences for the same settings.
+ 'look-body':"The shell's colour and material. Choose Own colour to use a swatch. Mixing parts needs Pro.",
+ 'look-buttons':'The four face colours, D-pad and sticks. Choose Own colours to set each face colour. Mixing parts needs Pro.',
+ 'look-screen':"The LCD's glass and ink. The screen keeps its own bezel. Mixing parts needs Pro.",
+ 'look-effect':'Light and motion on the body, under the controls. None removes the effect. Mixing parts needs Pro.',
+ 'look-surprise':'Try a random body, buttons, screen and effect. Keeping a mix needs Pro.',
+ 'look-save':'Name this look and keep it on this phone. You can save up to six.',
  "mix-match":"Choose the body, buttons, screen and effect separately. Mixes need Pro on this phone.",
  "my-looks":"Your saved looks live on this phone. Choose one to use it again.",
  'join':'Check that this phone shows {code} before letting it control this computer. Remove blocks this request and makes a new pairing code.',

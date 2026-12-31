@@ -65,6 +65,9 @@ export function tr(source, ...args) {
   const message = translated ? source.slice(0,source.indexOf(key)) + translated + source.slice(source.indexOf(key)+key.length) : source;
   return args.length ? message.replace(/\{(\d+)\}/g, (part,n) => n in args ? String(args[n]) : part) : message;
 }
+// "<1 ms" inside a sentence that reads from the right: without its own direction it turns into "ms 1>".
+const MARK = [0x2066, 0x2069].map(code => String.fromCodePoint(code));
+export const leftToRight = text => text && globalThis.document?.documentElement.dir === 'rtl' ? MARK[0] + text + MARK[1] : text;
 // Some WebViews omit less common language data and silently display English.
 // Keep each language searchable under its own name even on those machines.
 const nativeNames = Object.freeze({

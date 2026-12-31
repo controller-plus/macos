@@ -24,10 +24,20 @@ export function padGlyph(button,type='xbox'){
  if(button>=12)return el('i',{className:'pad-dot pad-arrow'},svg('0 0 16 16','<path d="M6 1.500h4v4.500h4.500v4H10v4.500H6V10H1.500V6H6Z" fill="#ffffff2e"/><path d="'+['M8 2.300L11 6H5Z','M8 13.700L11 10H5Z','M2.300 8L6 5v6Z','M13.700 8L10 5v6Z'][button-12]+'" fill="currentColor"/>','arrow-icon'));
  return el('i',{className:'pad-dot pad-wide'},PAD_NAMES[button]);
 }
+// A key in the owner's language: Space, the arrows, and which side of the keyboard a key is on. The names
+// printed on a keyboard's keys (Esc, Tab, Home, F5) stay as they are.
+export function keyName(name){
+ const [,side,key]=/^(Left|Right) (.+)$/.exec(name)||[];
+ return side?tr(side==='Left'?'Left {0}':'Right {0}',key):['Space','Arrows','Up','Down','Left','Right'].includes(name)?tr(name):name;
+}
+// What a control sends, in the owner's language.
+const keyNames=target=>[...(target.mods||[]).map(modifierLabel),keyLabel(target.code)].map(keyName);
+export const said=(target,type='xbox')=>target?.type==='key'?keyNames(target).join(' + '):tr(targetLabel(target,type));
+export const saidStick=(stick,type='xbox')=>stick.mode==='keys'?stickLabel(stick,type).split(' ').map(keyName).join(' '):tr(stickLabel(stick,type));
 /** A keycap for every key held together: Ctrl + Shift + K is three caps. */
 export function keycaps(target){
  const caps=el('span',{className:'keycaps'});
- for(const [i,name]of [...(target.mods||[]).map(modifierLabel),keyLabel(target.code)].entries()){if(i)caps.append(el('span',{className:'cap-plus',textContent:'+'}));caps.append(el('span',{className:'keycap',textContent:name}));}
+ for(const [i,name]of keyNames(target).entries()){if(i)caps.append(el('span',{className:'cap-plus',textContent:'+'}));caps.append(el('span',{className:'keycap',textContent:name}));}
  return caps;
 }
 /**
@@ -38,19 +48,19 @@ export function targetTag(target,{type='xbox',off=false}={}){
  const tag=el('kbd',{className:'tag'});
  if(!target){tag.classList.add('off');tag.textContent=tr('Off');tag.dataset.sends='nothing';}
  else if(target.type==='pad'){tag.classList.add('tag-pad');if(off)tag.classList.add('unavailable');tag.dataset.sends='pad:'+target.button;tag.append(padGlyph(target.button,type));}
- else if(target.type==='key'){tag.classList.add('tag-key');tag.dataset.sends='key:'+[...(target.mods||[]),target.code].join('+');tag.textContent=[...(target.mods||[]).map(modifierLabel),keyLabel(target.code)].join('+');}
- else {tag.classList.add('tag-mouse');tag.dataset.sends=target.type==='wheel'?'wheel:'+target.step:target.type==='double-click'?'double-click':'mouse:'+target.button;tag.append(mouseIcon(mousePart(target)),el('span',{textContent:targetLabel(target)}));}
- tag.title=targetLabel(target,type);
+ else if(target.type==='key'){tag.classList.add('tag-key');tag.dataset.sends='key:'+[...(target.mods||[]),target.code].join('+');tag.textContent=keyNames(target).join('+');}
+ else {tag.classList.add('tag-mouse');tag.dataset.sends=target.type==='wheel'?'wheel:'+target.step:target.type==='double-click'?'double-click':'mouse:'+target.button;tag.append(mouseIcon(mousePart(target)),el('span',{textContent:said(target)}));}
+ tag.title=said(target,type);
  return tag;
 }
 /** The tag for what a stick's movement sends. */
 export function stickTag(stick,{type='xbox',off=false}={}){
  const tag=el('kbd',{className:'tag'});
- if(['left','right'].includes(stick.mode)){tag.classList.add('tag-pad');if(off)tag.classList.add('unavailable');tag.dataset.sends='stick:'+stick.mode;tag.append(el('i',{className:'pad-dot pad-wide',textContent:stick.mode==='left'?'L stick':'R stick'}));}
- else if(stick.mode==='keys'&&stick.directions.some(Boolean)){tag.classList.add('tag-key');tag.dataset.sends='keys';tag.textContent=stickLabel(stick,type);}
+ if(['left','right'].includes(stick.mode)){tag.classList.add('tag-pad');if(off)tag.classList.add('unavailable');tag.dataset.sends='stick:'+stick.mode;tag.append(el('i',{className:'pad-dot pad-wide',textContent:(stick.mode==='left'?'L ':'R ')+tr('Stick')}));}
+ else if(stick.mode==='keys'&&stick.directions.some(Boolean)){tag.classList.add('tag-key');tag.dataset.sends='keys';tag.textContent=saidStick(stick,type);}
  else if(stick.mode==='mouse'||stick.mode==='scroll'){tag.classList.add('tag-mouse');tag.dataset.sends=stick.mode==='mouse'?'pointer':'scroll';tag.append(mouseIcon(stick.mode==='mouse'?'move':'scroll'),el('span',{textContent:stick.mode==='mouse'?tr('Pointer'):tr('Scroll')}));}
  else {tag.classList.add('off');tag.textContent=tr('Off');tag.dataset.sends='nothing';}
- tag.title=stickLabel(stick,type);
+ tag.title=saidStick(stick,type);
  return tag;
 }
 export const tagType=profile=>typeOf(profile);

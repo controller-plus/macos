@@ -1,11 +1,12 @@
-import { tr } from './locale.mjs';
+import { tr, profileLabel } from './locale.mjs';
+import {capitals} from './said-surface.mjs';
 // The live picture of the phone's controller, with a tag on every control saying what it sends.
 import {mountLookPreview} from './look-preview.mjs';
 import {phonePreview} from './look-options.mjs';
 import {BUTTONS} from '../sdk/src/controls.mjs';
 import {identity} from './profile-model.mjs';
-import {targetLabel,stickLabel,typeOf,padReady,presetFaceLabels,presetLabelSet,presetCaptions} from './preset-model.mjs';
-import {targetTag,stickTag} from './tags.mjs';
+import {targetLabel,typeOf,padReady,presetFaceLabels,presetLabelSet,presetCaptions} from './preset-model.mjs';
+import {targetTag,stickTag,said,saidStick} from './tags.mjs';
 import {labelCenter,bodyPath} from '../sdk/web/gamepad-layout.mjs';
 import {partsView,normalizeParts} from '../sdk/web/gamepad-parts.mjs';
 import {phoneParts,partsTable,EXTRA} from './parts-studio.mjs';
@@ -18,10 +19,10 @@ export function controlName(i,type='xbox',names=null){
  if(names?.has(i))return names.get(i);
  if(i>=EXTRA)return tr('Extra button');
  const face=type==='nintendo'?['B','A','Y','X']:type==='playstation'?[tr('Cross'),tr('Circle'),tr('Square'),tr('Triangle')]:['A','B','X','Y'];
- if(i>=30)return (i<34?'Left':'Right')+' stick '+['up','down','left','right'][(i-30)%4];
+ if(i>=30)return (i<34?tr('Left stick'):tr('Right stick'))+' · '+[tr('Up'),tr('Down'),tr('Left'),tr('Right')][(i-30)%4];
  if(i>=STICK)return i===STICK?tr('Left stick'):tr('Right stick');
- if(i>=16)return (i===16?'Left':'Right')+tr(' stick double tap');
- return i<4?face[i]+' button':[tr('Left shoulder'),tr('Right shoulder'),tr('Left trigger'),tr('Right trigger'),'Select','Start',tr('Left stick tap'),tr('Right stick tap'),tr('D-pad up'),tr('D-pad down'),tr('D-pad left'),tr('D-pad right')][i-4];
+ if(i>=16)return (i===16?tr('Left stick'):tr('Right stick'))+' · '+tr('Double tap');
+ return i<4?type==='playstation'?face[i]:tr('Button {0}',face[i]):[tr('Left shoulder'),tr('Right shoulder'),tr('Left trigger'),tr('Right trigger'),'Select','Start',tr('Left stick tap'),tr('Right stick tap'),tr('D-pad up'),tr('D-pad down'),tr('D-pad left'),tr('D-pad right')][i-4];
 }
 /**
  * Reads and writes one control's target in a profile's table (through the phone's own A/B swap).
@@ -54,7 +55,7 @@ export function createControllerHero({host,phone,profile,backend,selected=-1,onS
  // lower edge of its own button, like the caption a phone prints under a button.
  const under=new Map(),packed=(g,t)=>!!t.cap&&/^buttons-[69]$/.test(g.l.controls?.find(c=>c.id===t.control)?.part||'');
  const art=el('div',{className:'controller-art pad-picture'});host.append(art);
- const options={...phonePreview(phone),...overrides,interactive:false,name:profile.name.toUpperCase(),route:tr('CONTROLLER'),onLayout:layout};
+ const options={...phonePreview(phone),...overrides,interactive:false,name:capitals(profileLabel(profile)),route:tr('CONTROLLER'),onLayout:layout};
  // The shape the profile names; a profile made from an old key layout names none and the phone keeps its own.
  options.mode=overrides.mode||profile.shape||options.mode;
  // Draw what the phone draws: its letters follow the family games see, shapes only if it can draw them.
@@ -110,7 +111,7 @@ export function createControllerHero({host,phone,profile,backend,selected=-1,onS
   const b=el('button',{type:'button',className:'control-hit'+(current===i?' selected':'')+(stick?' stick-hit':'')+(key?' key-hit':''),onclick:()=>onSelect(i)});
   const tag=stick?stickTag(profile.sticks[i-STICK],{type,off}):targetTag(table.get(profile,i),{type,off});
   b.dataset.control='b'+i;b.dataset.focusKey='control:'+i;b.setAttribute('aria-pressed',String(current===i));
-  b.setAttribute('aria-label',controlName(i,type,names)+' · sends '+(stick?stickLabel(profile.sticks[i-STICK],type):targetLabel(table.get(profile,i),type))+(off&&tag.classList.contains('tag-pad')?tr(' · gamepad buttons do nothing on this computer yet'):''));
+  b.setAttribute('aria-label',tr('{0} · sends {1}',controlName(i,type,names),stick?saidStick(profile.sticks[i-STICK],type):said(table.get(profile,i),type))+(off&&tag.classList.contains('tag-pad')?tr(' · gamepad buttons do nothing on this computer yet'):''));
   b.style.left=x+'%';b.style.top=y+'%';b.append(tag);
   const sent=stick?null:table.get(profile,i);if(stick?profile.sticks[i-STICK].mode===(i===STICK?'left':'right'):sent?.type==='pad'&&sent.button===i)b.classList.add('as-printed');
   art.append(b);hits.set(i,b);

@@ -1,8 +1,8 @@
-import { tr, profileLabel } from './locale.mjs';
+import { tr, profileLabel, leftToRight } from './locale.mjs';
 import {startLanguage,keyboardPicker} from './language-picker.mjs';
 import {setTelemetryTransport,track} from "../sdk/web/telemetry.mjs";
 import {mixTheme,lookFromRows} from "../sdk/web/look-mix.mjs";
-import './studio-help.mjs';
+import {relabelHelp} from './studio-help.mjs';
 import {OPTION_HELP} from './option-help.mjs';
 import {createEditQueue,applyChanges} from './edit-queue.mjs';
 import {mountUpdates} from './updates.mjs';
@@ -11,7 +11,7 @@ import {BUILT_INS,padReady,usesPad,usesSystem,typeOf,retype,noGamepadText} from 
 import {MODES} from './profile-model.mjs';
 import {createControllerHero} from './controller-hero.mjs';
 import {createControlEditor} from './control-editor.mjs';
-import {pageSettings} from './page-settings.mjs';
+import {pageSettings,moveSticks} from './page-settings.mjs';
 import {pick,compactField,openLine,reopen} from './pick.mjs';
 import {createDeckStudio} from './deck-studio.mjs';
 import {createLookStudio} from './look-studio.mjs';
@@ -20,6 +20,7 @@ import {profileSide} from './profile-side.mjs';
 import {gameCard,gameChooser,gameNow,gameIcon,chooserOpen} from './game-follow.mjs';
 import {previewTheme} from './look-themes.mjs';
 import {mountLookPreview} from './look-preview.mjs';
+import {saidSurface} from './said-surface.mjs';
 import {mountPlayNow} from './play-now.mjs';
 
 import {createJoinPrompt} from './join-prompt.mjs';
@@ -31,6 +32,7 @@ import {confirmDelete} from './confirm.mjs';
 import {mountPhoneLink} from './phone-link.mjs';
 import {mountConnectionDetails} from './connection-details.mjs';
 import {mountContact} from './contact.mjs';
+import {splitLongWords,watchLongWords} from './long-words.mjs';
 import {inputModeOf,profileFor,computerCheck,noPadLine} from './input-mode.mjs';
 const $=id=>document.getElementById(id);
 const el=(tag,props={},...children)=>{const n=Object.assign(document.createElement(tag),props);n.append(...children.filter(v=>v!=null));return n;};
@@ -42,6 +44,7 @@ if(owner&&room){sessionStorage.setItem('tap-desktop',JSON.stringify({owner,room}
 // it later only repaints the studio; it never restarts a room or re-pairs a phone.
 await startLanguage(owner, () => {
   stageKey = '';
+  relabelHelp();
   delete $('computer-check').dataset.key;
   if (owner && room) $('reach').textContent = awayLink ? tr('Phones can connect from other networks.') : tr('Phones on this Wi-Fi can connect.');
   absentDivider.textContent = tr('Not here now');
@@ -51,12 +54,15 @@ await startLanguage(owner, () => {
   render();
   if (owner && room) showCode();
 });
+relabelHelp();
 let usage={available:false,enabled:false,shown:true},computerCodes=[],usageNoticeDone=false;
 let rows=[],remembered=[],presets=BUILT_INS,studio={profiles:[],defaults:{mode:'gamepad',id:'gamepad'}},decks=[],backend={},selected='',stageKey='',stageMap,stageView,stageEditor,localLink='',awayLink='',away=false,qrKey='',qrBlob,joinCode=null;
 // Which control each phone's editor shows, and how far its page is scrolled: both outlive a redraw.
 const chosenControl=new Map(),pageScroll=new Map(),shownProblem=new Map();
 let playNow=null,gameView,emptyPreview,firstMinuteTimer;
 const celebrated=new Set();
+// The trackpad and the keyboard keep their picture as tall as the controller's page has it, so nothing moves from one mode to the next.
+const pageRest=new ResizeObserver(([{target:bench}])=>{const page=bench.parentElement,fits=page&&page.scrollHeight<=page.clientHeight+1;if(fits)$('stage-phone').style.setProperty('--page-rest',innerHeight-bench.getBoundingClientRect().height+'px');else $('stage-phone').style.removeProperty('--page-rest');});
 const modeName=mode=>tr(MODES.find(([id])=>id===mode)?.[1]||'Controller');
 // A phone is a Controller (gamepad buttons, keys and the mouse together), a Trackpad, a Keyboard or a Button deck.
 const modeOf=p=>p.mode==='keys'?'gamepad':p.mode||p.controller?.kind||'gamepad';
@@ -70,7 +76,7 @@ const colorOf=p=>modeColors[modeOf(p)];
 const tag=p=>p.remembered?'—':String(p.id).toUpperCase();
 const route=p=>p.connected?({local:tr('On this Wi-Fi'),lan:tr('Direct · Same Wi-Fi'),p2p:tr('Peer to peer'),turn:tr('Through a nearby server'),relay:tr('Through our server')}[p.route]||tr('On this Wi-Fi')):tr('Not here now');
 const ping=p=>p.pingMs==null?'':(p.pingMs<1?'<1':Math.round(p.pingMs))+' ms';
-const subtitle=p=>p.remembered?[tr('Not here now'),seen(p.lastSeen)].join(' · '):[tr('Player ')+p.id.replace('p',''),route(p),p.connected?ping(p):''].filter(Boolean).join(' · ');
+const subtitle=p=>p.remembered?[tr('Not here now'),seen(p.lastSeen)].join(' · '):[tr('Player ')+p.id.replace('p',''),route(p),p.connected?leftToRight(ping(p)):''].filter(Boolean).join(' · ');
 const profilesFor=mode=>catalog().filter(q=>q.mode===mode).sort((a,b)=>Number(!!b.builtin)-Number(!!a.builtin));
 const profileOf=(p,mode=modeOf(p))=>catalog().find(q=>q.id===(p.studioProfileId||p.profileId)&&q.mode===mode)||catalog().find(q=>q.id===(p.profile?.presetId)&&q.mode===mode)||profilesFor(mode)[0];
 // Profiles that switch by game: the games linked to profiles and the game in front (bridge.mjs).
@@ -109,7 +115,7 @@ function action(body){return enqueueEdit(()=>sendAction(typeof body==='function'
 async function sendAction(body){try{const data=await(await request('/api/action',body)).json();accept(data);$('error').textContent='';render();return data;}catch(e){$('error').textContent=e.message;throw e;}}
 const safely=fn=>()=>Promise.resolve().then(fn).catch(()=>{});
 function clearMonitor(){for(const id of ['left-dot','right-dot'])$(id).style.transform='translate(0px,0px)';for(const b of $('buttons').children)b.classList.remove('on');const canvas=$('surface-test');canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height);}
-function selectPhone(id){if(id!==selected)clearMonitor();selected=id;stageKey='';render();}
+function selectPhone(id){if(id!==selected)clearMonitor();const p=allPhones().find(q=>q.id===id);openedAway=p&&!p.connected?keyOf(p):'';selected=id;stageKey='';render();}
 // Escape closes the control editor (unless a field is listening for a key or a note is open).
 document.addEventListener('keydown',e=>{if(e.key!=='Escape'||e.defaultPrevented||document.querySelector('dialog[open]'))return;const id=$('stage-phone').dataset.phone;if(id&&(chosenControl.get(id)??-1)>=0&&document.querySelector('.page-editor')){chosenControl.set(id,-1);stageKey='';renderStage();document.querySelector('.editor-hint')?.scrollIntoView({block:'nearest'});}});
 const cards=new Map(),absentDivider=el('div',{className:'absent-divider',textContent:tr('Not here now')}),freeSeat=el('div',{className:'free-seat'},el('span',{className:'avatar',textContent:'+'}),el('span',{},el('b',{textContent:tr('Free seat')}),el('small',{textContent:tr('Scan the code to join')})));
@@ -134,10 +140,10 @@ function status(){$('storage-warning').textContent=(studio.warnings||[]).join(' 
  $('install-driver').hidden=backend.os!=='Windows'||backend.vigemBus!=='missing';$('install-driver').disabled=['installing','restart-required'].includes(backend.driverInstall);
  renderFront();
 }
-// The pairing card: Connect your phone while no phone is paired (the page's one focus), Add a phone
-// in the rail after. Before the first phone it also says what this computer cannot do yet, with the
-// one thing to do about it.
-function renderFront(){const first=document.body.classList.contains('first-open');$('add-title').textContent=first?tr('Connect your phone'):tr('Add a phone');
+// The pairing card: Connect your phone while no phone is here (the page's one focus), Add a phone in the
+// rail once one is. As the page's focus it also says what this computer cannot do yet, with the one
+// thing to do about it.
+function renderFront(){const first=document.body.classList.contains('first-open');$('add-title').textContent=document.body.classList.contains('nobody-here')?tr('Connect your phone'):tr('Add a phone');
  const check=first?computerCheck(backend):null,host=$('computer-check'),key=JSON.stringify([check,backend.driverInstall]);if(host.dataset.key===key)return;host.dataset.key=key;
  host.hidden=!check;host.className='computer-check'+(check?' '+check.code:'');
  const busy=check?.code==='driver'&&['installing','restart-required'].includes(backend.driverInstall);
@@ -148,8 +154,9 @@ const showQR=()=>largeCode.open();
 // The gamepad phone whose Allow access was pressed: the steps stay in view until macOS says yes.
 let accessFor='';
 function availability(p,mode){
- // Show QR opens the join code large: the rail's code is small while a phone's page is open.
- if(p.remembered)return ['trackpad','keyboard','deck'].includes(mode)&&modeOf(p)!==mode?{text:tr('Needs this phone here'),help:'mode-reconnect',label:tr('Show QR'),action:showQR}:null;
+ // Show QR opens the join code large: the rail's code is small while a phone is here. The page of a phone
+ // that is not here has one key for that, beside its name.
+ if(p.remembered)return modeOf(p)!==mode?{text:tr('Needs this phone here'),help:'mode-reconnect'}:null;
  // A controller always works: where no gamepad can be made, its keys and mouse still do.
  if(mode==='gamepad')return null;
  if(!p.inApp)return{text:tr('Needs the app'),help:'mode-app',label:tr('Show QR'),action:showQR};
@@ -182,7 +189,7 @@ const identity=p=>p.remembered?{pairing:p.pairingId}:{playerId:p.id};
 function modeBar(p){const bar=el('div',{className:'mode-bar roles',role:'radiogroup','ariaLabel':tr('Phone controls')});
  for(const [mode,title]of MODES){const unavailable=availability(p,mode),wrap=el('div',{className:'mode-slot'}),chosen=modeOf(p)===mode;
  const b=button('',safely(()=>{const q=profilesFor(mode).find(q=>q.id===p.lastProfiles?.[mode])||profilesFor(mode)[0];return selectProfile(p,mode,q.id);}),'mode-tile role role-'+mode+(chosen?' on':''));b.dataset.mode=mode;b.dataset.focusKey='mode:'+mode;b.setAttribute('role','radio');b.setAttribute('aria-checked',String(chosen));b.disabled=!!unavailable;b.style.setProperty('--mode',modeColors[mode]);b.append(el('span',{className:'role-art'}),el('span',{className:'mode-copy'},el('b',{textContent:tr(title)}),el('small',{textContent:unavailable?.text||({gamepad:tr('Gamepad buttons, keys and the mouse'),trackpad:tr('Move the pointer'),keyboard:tr('Type on this computer'),deck:tr('Your shortcuts, one tap')})[mode]})));wrap.append(b);
- if(unavailable){const fix=button(unavailable.label,safely(unavailable.action||(()=>selectProfile(p,'gamepad',profilesFor('gamepad')[0].id))),'mode-fix');fix.setAttribute('aria-label',unavailable.label+', '+title);wrap.append(el('div',{className:'mode-help'},fix,helpButton(unavailable.help)));}else {const help=helpButton('mode');help.setAttribute('aria-label',tr('Help: ')+title);wrap.append(el('div',{className:'mode-choice-help'},help));}bar.append(wrap);}
+ if(unavailable&&!unavailable.label){b.title=unavailable.text;}else if(unavailable){const fix=button(unavailable.label,safely(unavailable.action||(()=>selectProfile(p,'gamepad',profilesFor('gamepad')[0].id))),'mode-fix');fix.setAttribute('aria-label',unavailable.label+', '+title);wrap.append(el('div',{className:'mode-help'},fix,helpButton(unavailable.help)));}else {const help=helpButton('mode');help.setAttribute('aria-label',tr('Help: ')+title);wrap.append(el('div',{className:'mode-choice-help'},help));}bar.append(wrap);}
  return bar;
 }
 const sharedReviewed=new Set(),sharedPending=new Map();
@@ -281,17 +288,18 @@ function renderStage(){
  const line=stage.dataset.phone===p.id&&stage.dataset.mode===mode?openLine():null;
  if(stage.dataset.phone)pageScroll.set(stage.dataset.phone,scroller()?.scrollTop||0);
  teardown();
- stage.style.setProperty('--mode',colorOf(p));document.querySelector('.studio').style.setProperty('--mode',colorOf(p));stage.dataset.mode=mode;stage.dataset.phone=p.id;
+ stage.style.setProperty('--mode',colorOf(p));document.querySelector('.studio').style.setProperty('--mode',colorOf(p));stage.dataset.mode=mode;stage.dataset.phone=p.id;stage.toggleAttribute('data-away',!p.connected);
  // 1. The phone's name line and Remove.
  const remove=button(p.remembered?tr('Forget'):tr('Remove'),safely(()=>action(p.remembered?{action:'forget',pairing:p.pairingId}:{action:'remove',playerId:p.id})),'btn light small danger');
  const header=el('header',{className:'stage-head'},el('div',{className:'stage-title'},el('h1',{textContent:p.name}),el('p',{id:'stage-connection'},p.connected&&p.approved?el('button',{type:'button',id:'phone-link-key',textContent:subtitle(p)}):el('span',{textContent:subtitle(p)}),el('span',{id:'stage-codes',className:'stage-codes'}))));
  if(p.connected&&p.approved&&p.firstMinuteDismissed&&p.firstPressAt!=null)header.append(button(tr('Play now'),safely(()=>action({action:'play-now-open',playerId:p.id})),'btn light small play-again'));
+ if(p.remembered&&document.body.classList.contains('nobody-here'))header.append(button(tr('Connect your phone'),pairingPage,'btn light small connect-phone'));
  header.append(remove);
  // 2. Phone controls.
  const what=el('section',{className:'page-section page-what'},el('h2',{className:'page-label',textContent:tr('Phone controls')}),modeBar(p));
  // 3. The live picture, with a tag on every control. A phone that has left says so in the same line.
  const gone=p.inputProblem?.code==='disconnected',steps=accessFor===p.id&&mode==='gamepad'&&!backend.systemEnabled&&!backend.systemAvailable;
- const hero=el('section',{className:'hero'}),strip=el('div',{className:'hero-strip'},el('span',{className:'lcdbar',textContent:lcdText()}),el('span',{className:'hero-hint',textContent:gone?tr('Reconnect this phone, then try again.'):mode==='deck'?tr('Click a key to change it. Drag keys to move them.'):mode==='gamepad'?tr('Press buttons on your phone to test them. Click one here to change what it does.'):tr('Use your phone to try the controls.')}));
+ const hero=el('section',{className:'hero'}),strip=el('div',{className:'hero-strip'},el('span',{className:'lcdbar',textContent:lcdText()}),el('span',{className:'hero-hint',textContent:gone?tr('Reconnect this phone, then try again.'):mode==='deck'?tr('Click a key to change it. Drag keys to move them.'):mode==='gamepad'?p.connected?tr('Press buttons on your phone to test them. Click one here to change what it does.'):tr('Click a button here to change what it does.'):tr('Use your phone to try the controls.')}));
  const art=el('div',{className:'hero-controller'});hero.append(strip,art);
  // The picture stays in view while the rest of the page scrolls under it.
  const picture=el('div',{className:'page-picture'},hero);
@@ -329,13 +337,15 @@ function renderStage(){
  const choices=el('div',{className:'panel-choices'}),deckPage=mode==='deck'?el('div',{className:'panel-page deck-editor inspector'}):null,home=el('div',{className:'panel-home'},inputRow,profileBox,deckPage,choices,gamesBox);
  const deckKey=mode==='deck'?el('div',{className:'deck-editor inspector'}):null,lookPick=mode==='deck'?pick({title:tr('Look'),value:lookName(p),content:[look],id:'look',className:'look-pick'}):null;
  const panel=el('aside',{className:'panel'},home,el('div',{className:'panel-control'},mode==='deck'?deckKey:editor));
- // A panel that goes on below its edge fades there, so a line cut in half never looks like the last one.
- const more=()=>panel.classList.toggle('more',panel.scrollHeight-panel.clientHeight-panel.scrollTop>4),sized=new ResizeObserver(more);panel.addEventListener('scroll',more,{passive:true});sized.observe(panel);sized.observe(home);
+ // A panel too full for its height first gives up second lines and some air (tight). If it still goes on
+ // below its edge it fades there, so a line cut in half never looks like the last one.
+ const more=()=>panel.classList.toggle('more',panel.scrollHeight-panel.clientHeight-panel.scrollTop>4),fitPanel=()=>{panel.classList.remove('tight','tighter');for(const step of ['tight','tighter'])if(panel.scrollHeight>panel.clientHeight+1)panel.classList.add(step);more();},sized=new ResizeObserver(()=>requestAnimationFrame(fitPanel));panel.addEventListener('scroll',more,{passive:true});for(const e of [panel,...panel.children])sized.observe(e);
  panel.setAttribute('aria-label',tr('Profile and buttons'));
  const bench=el('div',{className:'bench'},picture,panel);
  // A deck needs the room under its picture for its keys: its look, sound and feel are lines of the panel.
- const page=el('div',{className:'page'+(mode==='deck'?' page-deck':'')},header,notices,what,bench,chooser,...(mode==='deck'?[editor]:[look,settings]));
+ const page=el('div',{className:'page'+(mode==='deck'?' page-deck':'')},header,notices,what,bench,chooser,...(mode==='deck'?[editor]:p.remembered?[settings]:[look,settings]));
  stage.replaceChildren(page);
+ pageRest.disconnect();if(mode==='gamepad'&&!p.remembered)pageRest.observe(bench);
  keepAsking(p,profile,editor);
  renderCodes(p);
  if(!profile)return;
@@ -347,7 +357,9 @@ function renderStage(){
   let data=structuredClone(['gamepad','deck'].includes(mode)?latest:latest.config);
   if(typeof edit==='function')edit(data);else data=before?applyChanges(before,edit,data):{...data,...edit};
   if(mode==='gamepad'||mode==='deck'){delete data.mode;delete data.builtin;}
-  const result=await sendAction({action:'studio-edit',...identity(p),mode,id:savedId,...(mode==='gamepad'?{preset:data}:mode==='deck'?{deck:data}:{config:data})});savedId=result.id;return result;
+  const result=await sendAction({action:'studio-edit',...identity(p),mode,id:savedId,
+   // The first change to a built-in profile makes the owner's own copy: its name is in the language of the app.
+   ...(latest.builtin?{name:tr('My {0}',profileLabel(latest)).slice(0,mode==='deck'?24:40).trim()}:{}),...(mode==='gamepad'?{preset:data}:mode==='deck'?{deck:data}:{config:data})});savedId=result.id;return result;
  });
  const upload=async(url,file)=>{const r=await fetch(url,{method:'POST',headers:{Authorization:'Bearer '+owner,'Content-Type':file.type||'application/octet-stream','X-Filename':file.name.replace(/[^\x20-\x7e]|[\\/]/g,'_')},body:file});if(!r.ok)throw Error(tr('The file could not be added.'));return r.json();};
  // Selecting a control lights it on the picture and opens its editor under the picture.
@@ -366,8 +378,8 @@ function renderStage(){
   if(mode==='gamepad')stageMap=createControllerHero({host:art,phone:p,profile,backend,selected:chosenControl.get(p.id)??-1,onSelect:i=>selectControl(i),overrides});
   else if(mode==='deck')stageMap=createDeckStudio({host:art,inspector:inspect,pageHost:deckPage,keyHost:deckKey,onKey:on=>panel.classList.toggle('editing',on),phone:p,deck:decks.find(q=>q.id===profile.id),save,os:backend.os,openPro:p.canOpenPro?()=>action({action:'open-pro',playerId:p.id}):null,turnPage:pageId=>p.remembered?Promise.resolve():action(()=>({action:'studio-page',...identity(p),mode:'deck',id:savedId,pageId})),request,upload,offer:text=>offer(p,text),beforeEdit:()=>beforeEdit(profile,p),animation:overrides.effects??(settingOf(p,'effects')?.value!=='off'),mixLook:overrides.look||(p.settings?.some(r=>r.id==='look-body')?lookFromRows(p.settings):null),finish:overrides.finish||settingOf(p,'finish')?.value||'classic',colour:overrides.colour||settingOf(p,'controller-color')?.value,lcdColour:overrides.lcdColour||settingOf(p,'lcd-color')?.value});
   else {
-   const surfaceHost=el('div',{className:'surface-hero'});art.append(surfaceHost);
-   import('../sdk/web/surface.mjs').then(async({createSurfaceView})=>{const [m,{PAD_THEMES}]=await Promise.all([import('./deck-surface.mjs'),import('../sdk/web/gamepad-paint.mjs')]);if(!surfaceHost.isConnected)return;const skin=overrides.finish||settingOf(p,'finish')?.value||'classic',previous=PAD_THEMES[skin];PAD_THEMES[skin]=previewTheme(skin,overrides.colour||settingOf(p,'controller-color')?.value,overrides.lcdColour||settingOf(p,'lcd-color')?.value);stageView=createSurfaceView({element:surfaceHost,skin,animation:!!(overrides.look||p.settings?.some(r=>r.id==='look-body'))&&(overrides.effects??(settingOf(p,'effects')?.value!=='off')),theme:overrides.look?mixTheme(overrides.look):p.settings?.some(r=>r.id==='look-body')?mixTheme(lookFromRows(p.settings)):null,insets:()=>({left:0,right:0,bottom:0}),onEvent(){}});if(previous)PAD_THEMES[skin]=previous;else delete PAD_THEMES[skin];stageView.show(mode==='trackpad'?m.trackpadSurface({quick:true}):m.keyboardSurface({quick:true,live:true,language:profile.config.language}));});
+   const surfaceHost=el('div',{className:'surface-hero',inert:true});surfaceHost.setAttribute('aria-hidden','true');art.append(surfaceHost);
+   import('../sdk/web/surface.mjs').then(async({createSurfaceView})=>{const [m,{PAD_THEMES}]=await Promise.all([import('./deck-surface.mjs'),import('../sdk/web/gamepad-paint.mjs')]);if(!surfaceHost.isConnected)return;const skin=overrides.finish||settingOf(p,'finish')?.value||'classic',previous=PAD_THEMES[skin];PAD_THEMES[skin]=previewTheme(skin,overrides.colour||settingOf(p,'controller-color')?.value,overrides.lcdColour||settingOf(p,'lcd-color')?.value);stageView=createSurfaceView({element:surfaceHost,skin,animation:!!(overrides.look||p.settings?.some(r=>r.id==='look-body'))&&(overrides.effects??(settingOf(p,'effects')?.value!=='off')),theme:overrides.look?mixTheme(overrides.look):p.settings?.some(r=>r.id==='look-body')?mixTheme(lookFromRows(p.settings)):null,insets:()=>({left:0,right:0,bottom:0}),onEvent(){}});if(previous)PAD_THEMES[skin]=previous;else delete PAD_THEMES[skin];stageView.show(saidSurface(mode==='trackpad'?m.trackpadSurface({quick:true}):m.keyboardSurface({quick:true,live:true,language:profile.config.language})));});
   }
  };
  // A deck says by itself whether a key is open (onKey).
@@ -392,7 +404,7 @@ function renderStage(){
  // A controller built from parts fills the panel: its games line takes the place beside the last choice.
  if(gamesBox&&choices.querySelector('.parts-field')&&[...choices.children].filter(f=>!f.hidden&&f.matches('.inspector-field')).length%2)choices.append(gamesBox);
  const feel=settingsHost.querySelector('.settings-feel');
- if(mode==='deck'){choices.append(...feel?.childNodes||[]);choices.before(lookPick);}
+ if(mode==='deck'){choices.append(...feel?.querySelectorAll('.inspector-field')||[]);if(!p.remembered)choices.before(lookPick);}
  else if(!feel?.childElementCount)settings.remove();
  else feel.prepend(el('div',{className:'card-head'},el('h2',{className:'card-title',textContent:tr('Sound and feel')}),settingsHost.querySelector(':scope>.settings-note')||''));
  if(mode!=='deck')lookRow.before(el('div',{className:'card-head'},el('h2',{className:'card-title'},el('span',{textContent:tr('Look')}),helpButton('finish')),noLooks));
@@ -405,7 +417,7 @@ function renderStage(){
  const flash=gameFlash.get(p.id);
  if(flash&&flash.until>Date.now()&&p.firstPressAt!=null&&Date.now()-p.firstPressAt>2000){const lcd=strip.querySelector('.lcdbar');lcd.textContent=flash.text;lcd.classList.add('game-flash');setTimeout(()=>{if(lcd.isConnected){lcd.textContent=lcdText();lcd.classList.remove('game-flash');}},flash.until-Date.now());}
  reopen(stage,line);
- fitPicture();
+ fitPicture();splitLongWords();fitPanel();
  // The page keeps its place, except when a problem has just appeared: the page goes up to it,
  // because it says why this phone stopped working and what to do.
  const problem=notices.childElementCount?p.inputProblem?.code||'notice':'',top=pageScroll.get(p.id);
@@ -432,7 +444,33 @@ function toggleUsage(){if(!usage.available)return;usageNoticeDone=true;$('usage-
 function renderSettings(){const picker=$('default-profile'),options=profilesFor('gamepad');picker.replaceChildren(...options.map(p=>new Option(profileLabel(p),p.id)));picker.value=options.some(q=>q.id===studio.defaults.id)?studio.defaults.id:options[0]?.id;}
 const phoneLink = mountPhoneLink({request});
 let flashTimer;
-function render(){noteGameSwitches();if([...gameFlash.values()].some(f=>f.until>Date.now())){clearTimeout(flashTimer);flashTimer=setTimeout(renderPhones,3100);}const phones=allPhones();if(!phones.find(p=>p.id===selected)?.connected)clearMonitor();if(!phones.some(p=>p.id===selected))selected=phones[0]?.id||'';document.body.classList.toggle('first-open',!phones.length&&!playNow);renderPhones();status();renderStage();phoneLink.sync(!playNow && phones.find(p=>p.id===selected),backend.os);renderSettings();largeCode.update(rows);joinPrompt.update(rows);}
+// Which page is open. With a phone here, a phone's page; with nobody here, the page to connect one, and
+// its large code, is the main thing. A phone that is not here can still be opened from the list. The
+// phone that was here last keeps its page for a moment, and for as long as this window is being used,
+// so a phone whose screen went dark takes nothing out of its owner's hands.
+const STAYS=8000,IN_USE=15000,keyOf=p=>p?.pairingId||p?.id||'';
+let openedAway='',lastHere='',leftAt=0,usedAt=0,pageTimer=null;
+for(const type of ['pointerdown','keydown'])document.addEventListener(type,()=>{usedAt=Date.now();},{capture:true,passive:true});
+function openPage(phones){
+ clearTimeout(pageTimer);pageTimer=null;
+ const here=phones.filter(p=>p.connected),byKey=key=>key&&phones.find(p=>keyOf(p)===key);
+ if(here.length){
+  // The first phone to arrive opens its page, unless the owner is working on another one's just now.
+  const arrived=!lastHere||leftAt,busy=openedAway&&!here.some(p=>keyOf(p)===openedAway)&&Date.now()-usedAt<IN_USE;
+  const open=phones.find(p=>p.id===selected);
+  if(!open||arrived&&!open.connected&&!busy)selected=(byKey(openedAway)?.connected?byKey(openedAway):here[0]).id;
+  leftAt=0;const now=phones.find(p=>p.id===selected);lastHere=keyOf(now.connected?now:here[0]);if(now.connected)openedAway='';
+  return;
+ }
+ if(!leftAt)leftAt=Date.now();
+ const opened=byKey(openedAway),left=byKey(lastHere),wait=Math.max(leftAt+STAYS,usedAt+IN_USE)-Date.now();
+ if(opened)selected=opened.id;
+ else if(left&&wait>0){selected=left.id;pageTimer=setTimeout(render,wait);}
+ else {openedAway='';lastHere='';selected='';}
+}
+const pairingPage=()=>{openedAway='';lastHere='';selected='';stageKey='';render();$('qr-open').focus({preventScroll:true});};
+function render(){noteGameSwitches();if([...gameFlash.values()].some(f=>f.until>Date.now())){clearTimeout(flashTimer);flashTimer=setTimeout(renderPhones,3100);}const phones=allPhones();openPage(phones);if(!phones.find(p=>p.id===selected)?.connected)clearMonitor();
+ const page=document.body.classList;page.toggle('first-open',!selected&&!playNow);page.toggle('nobody-here',!phones.some(p=>p.connected)&&!playNow);page.toggle('knows-phones',phones.length>0);renderPhones();status();renderStage();phoneLink.sync(!playNow && phones.find(p=>p.id===selected),backend.os);renderSettings();largeCode.update(rows);joinPrompt.update(rows);}
 const joinPrompt=createJoinPrompt({request,picture:phonePicture,select:selectPhone});
 // Clicking the join code shows it large; a phone arriving closes it before its request opens.
 // showCode() records how many squares the code is across (data-squares) for its sharp size.
@@ -453,13 +491,14 @@ async function showCode(){$('room-code').textContent=joinCode?joinCode.code||tr(
  const key=JSON.stringify([away,away?awayLink:localLink,joinCode?.registered?joinCode.code:null]);if(key===qrKey)return;qrKey=key;try{const svg=await(await request('/api/qr'+(away?'?away=1':''))).text();if(qrKey!==key)return;const blob=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));$('qr').dataset.squares=svg.match(/viewBox="0 0 (\d+) /)?.[1]||'';$('qr').src=blob;if(qrBlob)URL.revokeObjectURL(qrBlob);qrBlob=blob;}catch(e){$('error').textContent=e.message;}}
 // hello@controller.plus works before the studio connects, so it is wired first.
 mountContact();
+watchLongWords();
 for(const label of ['A','B','X','Y','L','R','L2','R2','SEL','START','L3','R3','↑','↓','←','→'])$('buttons').append(el('span',{textContent:label}));
 if(!owner||!room)$('error').textContent=tr('Open this page from the Controller+ desktop app.');
 else {const stop=mountUpdates({request});window.addEventListener('pagehide',stop,{once:true});const support=mountConnectionDetails({request,count:action=>track('feature_use',{area:'support',action})});window.addEventListener('pagehide',()=>support.stop(),{once:true});const session=new Session({endpoint:location.origin.replace(/^http/,'ws')+'/ws',room,token:owner,role:'host'});
  session.on('state',f=>{if(!acceptRoom(f.room))return;playNow=f.playNow||null;render();});
  session.on('play-now',f=>{playNow=f.game;if(!gameView)renderStage();else gameView.update(playNow);});
  session.on('desktop-status',f=>{backend=f.backend;accept(f);remembered=f.phones||[];showPairingsProblem(f.pairingsProblem);if(f.usage){usage=f.usage;renderUsage();}computerCodes=f.codes||[];const ask=$('ask-new');ask.classList.toggle('on',f.askNewPhones);ask.setAttribute('aria-checked',String(f.askNewPhones));localLink=f.joinURL;joinCode=f.joinCode||null;awayLink=f.remote?.state==='ready'?f.remote.joinURL:null;$('away-wrap').hidden=!awayLink;$('phone-link').href=f.joinURL;$('reach').textContent=awayLink?tr('Phones can connect from other networks.'):tr('Phones on this Wi-Fi can connect.');showCode();render();});
- session.on('input-monitor',f=>{if(f.player!==selected)return;stageMap?.monitor(f);$('left-dot').style.transform='translate('+f.axes[0]*15+'px,'+f.axes[1]*15+'px)';$('right-dot').style.transform='translate('+f.axes[2]*15+'px,'+f.axes[3]*15+'px)';[...$('buttons').children].forEach((b,i)=>b.classList.toggle('on',f.buttons[i]>.5));});
+ session.on('input-monitor',f=>{if(f.player!==selected)return;stageMap?.monitor(f);moveSticks(f.axes);$('left-dot').style.transform='translate('+f.axes[0]*15+'px,'+f.axes[1]*15+'px)';$('right-dot').style.transform='translate('+f.axes[2]*15+'px,'+f.axes[3]*15+'px)';[...$('buttons').children].forEach((b,i)=>b.classList.toggle('on',f.buttons[i]>.5));});
  session.on('surface-monitor',f=>{if(f.player!==selected)return;stageMap?.monitor(f);if(stageView){
    const host=document.querySelector('.surface-hero'),matches={Backspace:'backspace',Enter:'enter',Tab:'tab',Escape:'esc',ArrowLeft:'arrow-left',ArrowRight:'arrow-right',ArrowUp:'arrow-up',ArrowDown:'arrow-down'},key=matches[f.key]||f.key,target=stageView.targets().find(t=>t.id===key||t.label?.toLowerCase()===key?.toLowerCase())||stageView.targets().find(t=>t.kind==='trackpad');
    if(host&&target){host.querySelector('.surface-live')?.remove();const box=host.getBoundingClientRect(),r=target.artwork||target.rect,light=el('span',{className:'surface-live'});Object.assign(light.style,{left:r[0]-box.left+'px',top:r[1]-box.top+'px',width:r[2]+'px',height:r[3]+'px'});host.append(light);clearTimeout(surfaceMonitorTimer);surfaceMonitorTimer=setTimeout(()=>light.remove(),180);}

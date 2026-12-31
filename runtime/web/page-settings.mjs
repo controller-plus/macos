@@ -5,11 +5,26 @@ import { tr } from './locale.mjs';
 import {pictureChoices,paintLetterTile,paintKeysTile,keyboardChoices} from './picture-choices.mjs';
 import {SHAPES,GAME_TYPES,TYPE_NAMES,typeOf,retype,usesPad} from './preset-model.mjs';
 import {phoneParts,partPickers,partsNote,partNote} from './parts-studio.mjs';
+import {OPTION_HELP} from './option-help.mjs';
 const el=(tag,props={},...children)=>{const n=Object.assign(document.createElement(tag),props);n.append(...children.filter(v=>v!=null));return n;};
 const field=(title,input,id)=>{const f=el('div',{className:'inspector-field'},el('span',{textContent:title}),input);f.dataset.helpOption=id;return f;};
 // The phone's own rows, in the order the page shows them. Rows a phone does not report are left out.
 const STRUCTURE=['layout','labels','triggers','remote-hand','remote-buttons','remote-stick'];
 const FEEL=['button-sound','sound-pack','button-haptics','game-rumble','game-sounds','effects','pixel-fx','controller-color','controller-colour','lcd-color','lcd-colour'];
+const svg=(tag,attrs,...children)=>{const n=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);n.append(...children);return n;};
+// One stick from above: its reach, the dead zone in the middle (--zone, 0 to .4), and where the thumb is now.
+function stickDial(side){
+ const dial=svg('svg',{viewBox:'-32 -32 64 64',class:'stick-dial','aria-hidden':'true','data-stick':side},svg('circle',{r:29,class:'dial-reach'}),svg('path',{d:'M-29 0H29M0 -29V29',class:'dial-cross'}),svg('circle',{r:27,class:'dial-zone'}),svg('circle',{r:5,class:'dial-dot'}));
+ return dial;
+}
+/** The dots follow the sticks of the phone whose page is open. `axes`: left x, left y, right x, right y. */
+export function moveSticks(axes){for(const dial of document.querySelectorAll('.stick-dial')){const at=Number(dial.dataset.stick)*2;dial.querySelector('.dial-dot').style.transform=`translate(${(axes[at]||0)*27}px,${(axes[at+1]||0)*27}px)`;}}
+// How a trigger's press becomes strength (runtime/presets.mjs uses the same powers): press to the right, strength up.
+const CURVES={linear:1,soft:.65,firm:1.6};
+function triggerCurve(id){
+ const points=Array.from({length:17},(_,i)=>[4+i/16*48,30-(i/16)**CURVES[id]*26].map(v=>v.toFixed(1)).join(' '));
+ return svg('svg',{viewBox:'0 0 56 34',class:'trigger-curve','aria-hidden':'true'},svg('path',{d:'M4 4V30H52',class:'curve-axes'}),svg('path',{d:'M'+points.join('L')+'L52 30L4 30Z',class:'curve-fill'}),svg('path',{d:'M'+points.join('L'),class:'curve-line'}));
+}
 /**
  * `look` holds the phone's own fields by id (built by the look studio); `profile` and `save`
  * are given for a controller, whose profile also carries what games see, the shape and the feel.
@@ -24,7 +39,7 @@ export function pageSettings({host,phone,look,profile=null,save=null,backend={},
   // A phone may keep letters of its own (chosen in its menu): they are what it shows, and a choice
   // here makes it follow the computer again.
   const own={standard:'xbox',classic:'nintendo',playstation:'playstation'}[phoneValue('labels')],type=typeOf(profile),types=el('div',{className:'types',role:'radiogroup',ariaLabel:tr('What games see')});types.dataset.choice='controller-type';
-  for(const id of GAME_TYPES){const on=(type!=='none'&&own||type)===id,b=el('button',{type:'button',className:'type-tile'+(on?' on':''),tabIndex:on?0:-1,onclick:()=>{if(on)return;if(own)setPhone?.('labels','auto');if(type!==id)commit(c=>{const next=retype(c,id);c.buttons=next.buttons;c.dpad=next.dpad;c.sticks=next.sticks;if(next.extras)c.extras=next.extras;else delete c.extras;if(next.type)c.type=next.type;else delete c.type;});}});b.dataset.type=id;b.dataset.focusKey='type:'+id;b.setAttribute('role','radio');b.setAttribute('aria-checked',String(on));const art=el('span',{className:'choice-art'});if(id==='none')paintKeysTile(art);else paintLetterTile(art,id==='nintendo'?'classic':id==='playstation'?'playstation':'standard');b.append(art,el('b',{textContent:TYPE_NAMES[id]}));types.append(b);}
+  for(const id of GAME_TYPES){const on=(type!=='none'&&own||type)===id,b=el('button',{type:'button',className:'type-tile'+(on?' on':''),tabIndex:on?0:-1,onclick:()=>{if(on)return;if(own)setPhone?.('labels','auto');if(type!==id)commit(c=>{const next=retype(c,id);c.buttons=next.buttons;c.dpad=next.dpad;c.sticks=next.sticks;if(next.extras)c.extras=next.extras;else delete c.extras;if(next.type)c.type=next.type;else delete c.type;});}});b.dataset.type=id;b.dataset.focusKey='type:'+id;b.setAttribute('role','radio');b.setAttribute('aria-checked',String(on));const art=el('span',{className:'choice-art'});if(id==='none')paintKeysTile(art);else paintLetterTile(art,id==='nintendo'?'classic':id==='playstation'?'playstation':'standard');b.append(art,el('b',{textContent:tr(TYPE_NAMES[id])}));types.append(b);}
   keyboardChoices(types);
   const seen=backend.os==='macOS'?tr('Games see a PlayStation controller on this Mac.'):backend.os==='Windows'?tr('Games see an Xbox controller on this PC.'):tr('Games see a standard gamepad.');
   const games=field(tr('Button letters'),types,'controller-type');types.querySelector('[data-type=none]')?.remove();games.append(el('small',{className:'inspector-note',textContent:type==='none'?tr('Games see no controller. This phone only presses the keys and uses the mouse you choose on the picture above; a button with nothing chosen does nothing.'):(usesPad(profile)?seen:tr('Nothing in this profile sends a gamepad button yet, so games see no controller for it.'))+tr(' This choice sets the letters or shapes on the buttons, to match what your game shows. No controller is for games that should only get keys and the mouse.')}));
@@ -67,13 +82,15 @@ export function pageSettings({host,phone,look,profile=null,save=null,backend={},
  if(profile){
   // One dead zone for both sticks here; each stick has its own in its editor.
   const zone=Math.max(...profile.sticks.map(s=>s.deadzone||0)),range=el('input',{type:'range',min:0,max:.4,step:.01,value:zone}),out=el('output',{textContent:Math.round(zone*100)+'%'});range.setAttribute('aria-label',tr('Stick dead zone'));range.dataset.focusKey='deadzone';
-  range.oninput=()=>out.textContent=Math.round(range.value*100)+'%';range.onchange=()=>commit(c=>{const v=Number(range.value);for(const s of c.sticks){if(v)s.deadzone=v;else delete s.deadzone;}});
-  feel.append(field(tr('Stick dead zone'),el('span',{className:'range-line'},range,out),'deadzone'));
+  const dials=el('span',{className:'stick-dials'},stickDial(0),stickDial(1)),show=v=>{for(const d of dials.children)d.style.setProperty('--zone',v);};show(zone);
+  range.oninput=()=>{out.textContent=Math.round(range.value*100)+'%';show(range.value);};range.onchange=()=>commit(c=>{const v=Number(range.value);for(const s of c.sticks){if(v)s.deadzone=v;else delete s.deadzone;}});
+  const sticks=field(tr('Stick dead zone'),el('span',{className:'range-line'},range,out),'deadzone');sticks.classList.add('feel-card','feel-sticks');sticks.append(dials,el('small',{className:'feel-says',textContent:tr(OPTION_HELP.deadzone)}));feel.append(sticks);
   const current=profile.triggerFeel||'linear',feels=el('div',{className:'feel-choices',role:'radiogroup',ariaLabel:tr('Trigger feel')});feels.dataset.choice='trigger-feel';
-  for(const [id,name]of [['linear',tr('Even response')],['soft',tr('Soft')],['firm',tr('Firm')]]){const on=current===id,b=el('button',{type:'button',className:'chip-btn feel-choice'+(on?' on':''),textContent:name,tabIndex:on?0:-1,onclick:()=>on||commit(c=>{if(id==='linear')delete c.triggerFeel;else c.triggerFeel=id;})});b.dataset.feel=id;b.dataset.focusKey='feel:'+id;b.setAttribute('role','radio');b.setAttribute('aria-checked',String(on));feels.append(b);}
-  feel.append(field(tr('Trigger feel'),feels,'trigger-feel'));
+  for(const [id,name]of [['linear',tr('Even response')],['soft',tr('Soft')],['firm',tr('Firm')]]){const on=current===id,b=el('button',{type:'button',className:'feel-choice'+(on?' on':''),tabIndex:on?0:-1,onclick:()=>on||commit(c=>{if(id==='linear')delete c.triggerFeel;else c.triggerFeel=id;})});b.dataset.feel=id;b.dataset.focusKey='feel:'+id;b.setAttribute('role','radio');b.setAttribute('aria-checked',String(on));b.append(triggerCurve(id),el('span',{textContent:name}));feels.append(b);}keyboardChoices(feels);
+  const triggers=field(tr('Trigger feel'),feels,'trigger-feel');triggers.classList.add('feel-card','feel-triggers');triggers.append(el('small',{className:'feel-says',textContent:tr(OPTION_HELP['trigger-feel'])}));feel.append(triggers);
  }
- for(const id of FEEL)if(look.has(id))feel.append(look.get(id));
+ // The phone's own: sounds, vibration and light, side by side in one card.
+ const own=FEEL.filter(id=>look.has(id)).map(id=>look.get(id));if(own.length)feel.append(el('div',{className:'feel-phone'},...own));
  host.append(structure,feel);
  // What a phone that is here still has to do is said once, beside its looks.
  if(!phone.settings?.length&&!phone.connected)host.append(el('p',{className:'settings-note',textContent:tr('Its layout, letters and sounds can be changed when this phone is here.')}));

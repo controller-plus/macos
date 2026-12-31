@@ -19,12 +19,12 @@ test('every control opens its editor beside the picture; stick directions, taps 
    assert(box.clear&&box.top>=0&&box.bottom<=height,'the editor names '+id+' in view, beside the picture or under it');
   }
   // A stick's double tap: the Esc key itself, by pressing Esc twice.
-  await page.click('[data-control="b20"]');await page.click('.tap-row[data-control="b16"]');await page.waitForFunction(()=>document.querySelector('.editor-title h3').textContent==='Left stick double tap sends');
+  await page.click('[data-control="b20"]');await page.click('.tap-row[data-control="b16"]');await page.waitForFunction(()=>document.querySelector('.editor-title h3 b').textContent==='Left stick · Double tap');
   await page.$eval('.kind-tile[data-kind=key]',e=>e.scrollIntoView({block:'center'}));await page.click('.kind-tile[data-kind=key]');await page.waitForSelector('.key-target.listening');await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.querySelector('.key-target.listening'));await page.keyboard.press('Escape');
   await page.waitForFunction(()=>document.querySelector('.now-sends kbd')?.dataset.sends==='key:Escape');
   // The right stick moves the pointer, at a speed of its own.
   await page.click('[data-control="b21"]');await page.$eval('.kind-tile[data-kind=mouse]',e=>e.scrollIntoView({block:'center'}));await page.click('.kind-tile[data-kind=mouse]');await page.$eval('.mouse-tile[data-mouse=mouse]',e=>e.scrollIntoView({block:'center'}));await page.click('.mouse-tile[data-mouse=mouse]');
-  await page.waitForSelector('[aria-label="Right stick speed"]');
+  await page.waitForSelector('[aria-label="Right stick · Speed"]');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   await page.close();void p;
  }

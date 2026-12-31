@@ -23,7 +23,7 @@ export interface Cockpit {left?:CockpitButton|CockpitButton[];right?:CockpitButt
 export interface PhoneMenuRow {label:string;value?:string;help?:string;}
 /** Your game's open menu on the phone: arrows, a green check, a red back arrow and this list with row `at` chosen. */
 export interface PhoneMenu {title?:string;rows:Array<string|PhoneMenuRow>;at?:number;}
-export interface GamepadView {kind:'gamepad';id?:string;modes?:Array<'gamepad'|'wheel'|'flight'|'remote'>;motion?:'steering'|'flight'|'remote';cockpit?:Cockpit|null;menu?:PhoneMenu|null;notice?:Notice;feedback?:GameFeedback[];volumeKeys?:VolumeKeys|null;[key:string]:unknown;}
+export interface GamepadView {kind:'gamepad';id?:string;modes?:Array<'gamepad'|'wheel'|'flight'|'remote'>;motion?:'steering'|'flight'|'remote';cockpit?:Cockpit|null;menu?:PhoneMenu|null;instruments?:GamepadInstruments|null;notice?:Notice;feedback?:GameFeedback[];volumeKeys?:VolumeKeys|null;[key:string]:unknown;}
 export interface Swing {power:number;speed:number;dir:'forehand'|'backhand'|'overhead'|'underhand';hand:'left'|'right';t:number;}
 export interface Flick {power:number;dir:'forward'|'up'|'down';t:number;}
 export type RemoteEvent = {event:'swing';payload:Swing}|{event:'flick';payload:Flick}|{event:'remote-center';payload:{t:number}};
@@ -96,7 +96,7 @@ declare global {interface Window {controllerPlusOptions?:BrowserControllerOption
 export interface ControlState { axes: number[]; buttons: number[]; motion?: Motion; centre?:RemoteCentre; custom?: Record<string,number>; }
 export interface PhysicalGamepad { index:number;id:string;connected?:boolean;axes:readonly number[];buttons:ReadonlyArray<{value:number}>; }
 export const VERSION:1;
-export const SDK_VERSION:'0.44.1';
+export const SDK_VERSION:'0.44.4';
 export type AppPlatform = 'ios' | 'android' | 'web' | 'desktop';
 export type Network = 'wifi' | 'cellular' | 'ethernet' | 'other' | 'unknown';
 export interface AppInfo {platform:AppPlatform;version:string;}

@@ -45,22 +45,22 @@ test('two parts on a side: the buttons are named after the buttons part, and bot
   // Both sticks and their clicks, the six's own names, the nine's buttons with no gamepad button as extras.
   for (const i of [STICK, STICK + 1, 10, 11]) assert.ok(table.rows.includes(i), 'row ' + i);
   assert.equal(table.extras.length, 9);
-  assert.equal(controlName(EXTRA, 'xbox', table.names), 'Left 1 button'); assert.equal(controlName(6, 'xbox', table.names), 'Right C button', 'buttons on both sides: each says its side');
+  assert.equal(controlName(EXTRA, 'xbox', table.names), 'Left side · Button 1'); assert.equal(controlName(6, 'xbox', table.names), 'Right side · Button C', 'buttons on both sides: each says its side');
   const fours = partsTable({left:'buttons-4-over-dpad', right:'stick-buttons', shoulders:'lr-triggers'});
   // The right four have the face buttons; the left four's first takes R3 (the one stick is the left stick), the rest are extras.
-  assert.deepEqual(fours.extras.map(e => controlName(e.index, 'xbox', fours.names)), ['Left four buttons, button 2', 'Left four buttons, button 3', 'Left four buttons, button 4']);
+  assert.deepEqual(fours.extras.map(e => controlName(e.index, 'xbox', fours.names)), ['Left side · Four buttons · 2', 'Left side · Four buttons · 3', 'Left side · Four buttons · 4']);
 });
 
 test('the six and the nine are called by their names; two of them say their side', () => {
   const six = partsTable({left:'dpad', right:'buttons-6', shoulders:'none'});
-  assert.deepEqual([0, 1, 4, 2, 3, 5].map(i => controlName(i, 'xbox', six.names)), ['A button', 'B button', 'C button', 'X button', 'Y button', 'Z button']);
+  assert.deepEqual([0, 1, 4, 2, 3, 5].map(i => controlName(i, 'xbox', six.names)), ['Button A', 'Button B', 'Button C', 'Button X', 'Button Y', 'Button Z']);
   assert.equal(controlName(12, 'xbox', six.names), 'D-pad up');
   const nines = partsTable({left:'buttons-9', right:'buttons-9', shoulders:'none'});
-  assert.equal(controlName(EXTRA, 'xbox', nines.names), 'Left 2 button');
-  assert.equal(controlName(0, 'xbox', nines.names), 'Right 1 button');
+  assert.equal(controlName(EXTRA, 'xbox', nines.names), 'Left side · Button 2');
+  assert.equal(controlName(0, 'xbox', nines.names), 'Right side · Button 1');
   const fours = partsTable({left:'buttons-4', right:'buttons-4', shoulders:'lr-triggers'});
-  assert.deepEqual(fours.extras.map(e => controlName(e.index, 'xbox', fours.names)), ['Left four buttons, button 3', 'Left four buttons, button 4']);
-  assert.equal(controlName(0, 'playstation', fours.names), 'Cross button', 'a four keeps the name of what it sends');
+  assert.deepEqual(fours.extras.map(e => controlName(e.index, 'xbox', fours.names)), ['Left side · Four buttons · 3', 'Left side · Four buttons · 4']);
+  assert.equal(controlName(0, 'playstation', fours.names), 'Cross', 'a four keeps the name of what it sends');
 });
 
 test('what the phone shows and where the tiles start', () => {

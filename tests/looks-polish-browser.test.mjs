@@ -86,31 +86,31 @@ test('the Look row keeps every finish and the whole mixer in reach at three wind
  await record('look-rail',cases);
 });
 
-test('mix strips: visible effects and distinct tiles on all seven free bodies',{timeout:120000},async t=>{
+test('mix strips: visible effects, and tiles told apart by picture or name, on all seven free bodies',{timeout:120000},async t=>{
  const {page,p}=await fixture(t);p.frame({type:'settings',settings:mixSettings()});p.frame({type:'status',pro:true,settingsKeys:mixSettings().map(r=>r.id)});await page.waitForSelector('.mix-panel');if(await page.$('.shelf-chip'))await clickWhenReady(page,'.shelf-chip[data-shelf=mix-match]');
  const result=await page.evaluate(async()=>{
   const {createLookStudio}=await import('/web/look-studio.mjs'),{matchedLook,mixRows,finishOf}=await import('/sdk/web/look-mix.mjs'),{FINISHES,finishName}=await import('/sdk/web/finish-catalogue.mjs');
-  const errors=[],minimum={},effectArtMinimum={},bodyImages={};let pairs=0;const root=document.createElement('div');root.className='hero';root.style.cssText='position:fixed;top:0;left:0;width:260px;height:700px;background:#0a0912';document.body.append(root);
+  const errors=[],effectArtMinimum={},bodyImages={};const same={};let pairs=0;const root=document.createElement('div');root.className='hero';root.style.cssText='position:fixed;top:0;left:0;width:260px;height:700px;background:#0a0912';document.body.append(root);
   for(const body of ['classic','brick','graphite','snow','sand','slate','olive']){
    const look={...matchedLook(body),buttons:'tangerine',effect:'none'},side=document.createElement('aside'),inspector=document.createElement('div');side.className='look-side';inspector.className='inspector';root.replaceChildren(side,inspector);
    const {stop}=createLookStudio({phone:{id:'chip-'+body,settings:[{id:'finish',title:'Finish',value:finishOf(look),options:FINISHES.map(id=>[id,finishName(id)])},...mixRows(look)],pro:true},side,inspector,preview(){},set(){},offer(){}});
-   for(const group of side.querySelectorAll('[data-part]')){const part=group.dataset.part,tiles=[...group.querySelectorAll('.mix-tile')];const images=tiles.map(tile=>{const source=tile.querySelector('canvas'),c=document.createElement('canvas');c.width=68;c.height=42;const ctx=c.getContext('2d');ctx.fillStyle=getComputedStyle(source).backgroundColor==='rgba(0, 0, 0, 0)'?'#211c2e':getComputedStyle(source).backgroundColor;ctx.fillRect(0,0,68,42);ctx.drawImage(source,0,0,68,42);return {id:tile.dataset.value,area:tile.offsetWidth*tile.offsetHeight,data:ctx.getImageData(0,0,68,42).data};});
+   for(const group of side.querySelectorAll('[data-part]')){const part=group.dataset.part,tiles=[...group.querySelectorAll('.mix-tile')];const images=tiles.map(tile=>{const source=tile.querySelector('canvas'),c=document.createElement('canvas');c.width=68;c.height=42;const ctx=c.getContext('2d');ctx.fillStyle=getComputedStyle(source).backgroundColor==='rgba(0, 0, 0, 0)'?'#211c2e':getComputedStyle(source).backgroundColor;ctx.fillRect(0,0,68,42);ctx.drawImage(source,0,0,68,42);return {id:tile.dataset.value,name:tile.querySelector('span')?.textContent.trim(),data:ctx.getImageData(0,0,68,42).data};});
     if(part==='effect'){
      bodyImages[body]=Array.from(images.find(i=>i.id==='none').data);
      for(const [aId,bId]of [['none','sheen'],['none','neon'],['sheen','neon']]){
       const a=images.find(i=>i.id===aId),b=images.find(i=>i.id===bId);let changed=0;
-      // The caption is below row 28. These three effects must differ in their picture too.
-      for(let n=0;n<68*28*4;n+=4)if(Math.max(...[0,1,2].map(k=>Math.abs(a.data[n+k]-b.data[n+k])))>=12)changed++;
-      const ratio=changed/(68*28),key=aId+'/'+bId;effectArtMinimum[key]=Math.min(effectArtMinimum[key]??1,ratio);if(ratio<.04)errors.push({body,part,a:aId,b:bId,ratio,reason:'effect picture'});
+      // The name is text under the picture. These three effects must differ in the picture too.
+      for(let n=0;n<68*42*4;n+=4)if(Math.max(...[0,1,2].map(k=>Math.abs(a.data[n+k]-b.data[n+k])))>=12)changed++;
+      const ratio=changed/(68*42),key=aId+'/'+bId;effectArtMinimum[key]=Math.min(effectArtMinimum[key]??1,ratio);if(ratio<.04)errors.push({body,part,a:aId,b:bId,ratio,reason:'effect picture'});
      }
     }
-    for(let i=0;i<images.length;i++)for(let j=i+1;j<images.length;j++){const a=images[i],b=images[j];let changed=0;for(let n=0;n<a.data.length;n+=4)if(Math.max(...[0,1,2].map(k=>Math.abs(a.data[n+k]-b.data[n+k])))>=12)changed++;const ratio=changed/Math.max(a.area,b.area);pairs++;minimum[part]=Math.min(minimum[part]??1,ratio);if(ratio<.03)errors.push({body,part,a:a.id,b:b.id,ratio});} // 3%: Windows' renderer gives Ice/Fire buttons 3.84%, where only small buttons differ
+    for(let i=0;i<images.length;i++)for(let j=i+1;j<images.length;j++){const a=images[i],b=images[j];let changed=0;for(let n=0;n<a.data.length;n+=4)if(Math.max(...[0,1,2].map(k=>Math.abs(a.data[n+k]-b.data[n+k])))>=12)changed++;const ratio=changed/(68*42);pairs++;if(ratio<.03){same[part]=(same[part]||0)+1;if(!a.name||a.name===b.name)errors.push({body,part,a:a.id,b:b.id,name:a.name,ratio});}} // Some parts have exactly the same paint: their names tell them apart.
    }stop();
   }
   const custom='#ffffff,#000000,#000000,#000000',look={...matchedLook('slate'),buttons:custom},side=document.createElement('aside'),inspector=document.createElement('div');side.className='look-side';inspector.className='inspector';root.replaceChildren(side,inspector);
   const {stop}=createLookStudio({phone:{id:'custom-contrast',settings:[{id:'finish',title:'Finish',value:'mix',options:FINISHES.map(id=>[id,finishName(id)])},...mixRows(look)],pro:true},side,inspector,preview(){},set(){},offer(){}});
   const own=[...side.querySelectorAll('[data-part=buttons] .mix-tile')].find(e=>e.dataset.value===custom).querySelector('canvas'),well=Array.from(own.getContext('2d').getImageData(44,44,1,1).data);stop();
   if((well[0]+well[1]+well[2])/3<120)errors.push({reason:'dark custom buttons need a light backing',well});
-  root.remove();const distinctBodies=new Set(Object.values(bodyImages).map(a=>JSON.stringify(a))).size;if(distinctBodies!==7)errors.push({reason:'effect tiles did not follow the chosen body',distinctBodies});return {pairs,minimum,effectArtMinimum,distinctBodies,customBackingPixel:well,errorCount:errors.length,errors};
+  root.remove();const distinctBodies=new Set(Object.values(bodyImages).map(a=>JSON.stringify(a))).size;if(distinctBodies!==7)errors.push({reason:'effect tiles did not follow the chosen body',distinctBodies});return {pairs,same,effectArtMinimum,distinctBodies,customBackingPixel:well,errorCount:errors.length,errors};
  });await record('mix-tiles',result);assert.equal(result.errorCount,0);
 });

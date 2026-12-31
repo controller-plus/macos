@@ -65,7 +65,7 @@ test('one page per phone: a line for every choice that says what is chosen, all 
     assert.deepEqual(facts.order.filter(x => x !== 'play-offer'), ['stage-head', 'page-what', 'bench', 'page-look', 'page-settings'], 'the four modes, the picture with its panel, looks, sound and feel');
     assert.equal(facts.tabs, 0, 'no Controls / Look switch and no tabs'); assert.equal(facts.menus, 0);
     assert.deepEqual(facts.kinds, ['Controller', 'Trackpad', 'Keyboard', 'Button deck']);
-    assert.deepEqual(facts.lines.map(([title]) => title), ['Profile', 'Button letters', 'Layout', 'Shape', 'Trigger position', 'Use it for these games', 'Trigger feel']);
+    assert.deepEqual(facts.lines.map(([title]) => title), ['Profile', 'Button letters', 'Layout', 'Shape', 'Trigger position', 'Use it for these games']);
     assert(facts.lines.every(([, now]) => now), 'each line says what is chosen: ' + JSON.stringify(facts.lines));
     assert.deepEqual(facts.finishes.slice(0, 7), ['classic', 'brick', 'graphite', 'snow', 'sand', 'slate', 'olive'], 'the free seven, in one click from the picture');
     assert.deepEqual(facts.chips, ['free', 'mix-match']); assert.equal(facts.tags, 16, 'a tag on every control');
@@ -168,7 +168,7 @@ test('the control editor by pointer: gamepad button, key with modifiers, mouse, 
   const becomes = (control, value) => page.waitForFunction((c, v) => document.querySelector('.control-hit[data-control=' + c + '] kbd')?.dataset.sends === v, {}, control, value);
   // A button: the heading names it, the four tiles show the current one, and the picture highlights it.
   await choose('b0');
-  assert.equal(await page.$eval('.editor-title h3', e => e.textContent), 'A button sends');
+  assert.equal(await page.$eval('.editor-title h3 b', e => e.textContent), 'Button A');
   assert.deepEqual(await page.$$eval('.kind-tile', tiles => tiles.map(b => [b.querySelector('b').textContent, b.getAttribute('aria-checked')])), [['Gamepad button', 'true'], ['Key', 'false'], ['Mouse', 'false'], ['Nothing', 'false']]);
   assert.equal(await page.$eval('.control-hit[data-control=b0]', b => b.classList.contains('selected')), true);
   // Key: it listens at once; Space is shown as a keycap on the picture's tag.
@@ -198,12 +198,12 @@ test('the control editor by pointer: gamepad button, key with modifiers, mouse, 
   await choose('b9', 'pad'); await page.waitForFunction(() => document.querySelectorAll('.pad-picker .pad-target').length === 16); assert.equal(await page.$$eval('.pad-picker select, .pad-picker option', n => n.length), 0, 'a drawn gamepad, not a list of names');
   await s.tap('.pad-picker .pad-target[data-pad="6"]'); await becomes('b9', 'pad:6');
   // A stick: four keys in one click, or the pointer, or a gamepad stick; its tap and double tap as before.
-  await choose('b20'); assert.equal(await page.$eval('.editor-title h3', e => e.textContent), 'Left stick sends');
+  await choose('b20'); assert.equal(await page.$eval('.editor-title h3 b', e => e.textContent), 'Left stick');
   await s.tap('.kind-tile[data-kind=key]'); await s.tap('.key-set[data-keys=wasd]'); await becomes('b20', 'keys'); assert.equal(await page.$eval('.control-hit[data-control=b20] kbd', k => k.textContent), 'WASD');
   await s.tap('.key-target[data-key-target="30"]'); await page.waitForSelector('.key-target[data-key-target="30"].listening'); await page.keyboard.press('KeyI');
   await page.waitForFunction(() => document.querySelector('.control-hit[data-control=b20] kbd').textContent.startsWith('I '));
   await choose('b21', 'mouse'); await s.tap('.mouse-tile[data-mouse=mouse]'); await becomes('b21', 'pointer');
-  await s.tap('.tap-row[data-control=b17]'); await page.waitForFunction(() => document.querySelector('.editor-title h3').textContent === 'Right stick double tap sends'); await s.tap('.kind-tile[data-kind=key]'); await page.keyboard.press('Enter');
+  await s.tap('.tap-row[data-control=b17]'); await page.waitForFunction(() => document.querySelector('.editor-title h3 b').textContent === 'Right stick · Double tap'); await s.tap('.kind-tile[data-kind=key]'); await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.querySelector('.now-sends kbd')?.dataset.sends === 'key:Enter');
   await s.scrollTo(0); await s.shot('mixed-profile-tags');
   // What the picture says is what the computer receives.
@@ -241,7 +241,7 @@ test('the control editor by keyboard alone', {timeout:180000}, async t => {
   await focus('.kind-tile[aria-checked=true]'); await page.keyboard.press('ArrowRight'); await becomes('b0', 'nothing');
   await page.keyboard.press('Escape'); await page.waitForSelector('.editor-hint');
   // The picture is the door for a keyboard as well: Enter on the stick opens it.
-  await focus('.control-hit[data-control=b20]'); await page.keyboard.press('Enter'); await page.waitForFunction(() => document.querySelector('.editor-title h3')?.textContent === 'Left stick sends');
+  await focus('.control-hit[data-control=b20]'); await page.keyboard.press('Enter'); await page.waitForFunction(() => document.querySelector('.editor-title h3 b')?.textContent === 'Left stick');
   await page.close();
 });
 
@@ -281,12 +281,12 @@ test('PlayStation shapes on the picture, letters for a phone that cannot draw th
     assert.equal(await page.$$eval('.control-hit kbd .shape-icon', n => n.length), 4); assert.equal(await page.$$eval('.control-hit kbd', n => n.filter(k => /[×○□△]/.test(k.textContent)).length), 0, 'shapes are drawn, not typed');
     assert.equal(differ(await faces(page), letters), shapes ? 4 : 0, shapes ? 'all four buttons changed' : 'the picture keeps the phone’s letters');
     assert.equal(await page.$eval('.editor-hint', e => !!e), true);
-    await s.tap('.control-hit[data-control=b0]'); await page.waitForSelector('.editor-title'); assert.equal(await page.$eval('.editor-title h3', e => e.textContent), 'Cross button sends');
+    await s.tap('.control-hit[data-control=b0]'); await page.waitForSelector('.editor-title'); assert.equal(await page.$eval('.editor-title h3 b', e => e.textContent), 'Cross');
     if (shapes) await s.shot('playstation-editor');
     // The panel the owner flagged on 11 November ("Y button, Now sends △" over a small Sends
     // dropdown in an almost empty box) is gone: the Triangle button's editor names it in words,
     // shows the shape drawn, and offers four large tiles and a drawn gamepad. Nothing is a dropdown.
-    await s.tap('.control-hit[data-control=b3]'); await page.waitForFunction(() => document.querySelector('.editor-title h3')?.textContent === 'Triangle button sends' && document.querySelectorAll('.pad-picker .pad-target').length === 16);
+    await s.tap('.control-hit[data-control=b3]'); await page.waitForFunction(() => document.querySelector('.editor-title h3 b')?.textContent === 'Triangle' && document.querySelectorAll('.pad-picker .pad-target').length === 16);
     const editor = await page.evaluate(() => { const e = document.querySelector('.page-editor'); return {selects:e.querySelectorAll('select,option').length, typed:/[×○□△✕◯]/u.test(e.textContent), drawn:!!e.querySelector('.now-sends kbd .shape-icon'), targets:e.querySelectorAll('.pad-picker .pad-target').length, tiles:[...e.querySelectorAll('.kind-tile')].map(b => Math.round(b.getBoundingClientRect().height))}; });
     assert.deepEqual({selects:editor.selects, typed:editor.typed, drawn:editor.drawn, targets:editor.targets}, {selects:0, typed:false, drawn:true, targets:16});
     assert(editor.tiles.length === 4 && editor.tiles.every(h => h >= 44), 'four large tiles: ' + editor.tiles);
@@ -355,10 +355,10 @@ test('a stick’s Keys: four keys pressed in a row, and the stick presses them',
   // The left stick: Keys, and Up listens at once.
   await s.tap('.control-hit[data-control=b20]'); await s.tap('.kind-tile[data-kind=key]');
   await page.waitForSelector('.key-target[data-key-target="30"].listening');
-  assert.equal(await hint(), 'Press the key for Up. Then Down, Left and Right. Esc stops listening.');
+  assert.equal(await hint(), 'Press the key for Up. Esc stops listening.');
   // The arrows go to the stick, not to the tiles.
   await page.keyboard.press('ArrowUp'); await page.waitForSelector('.key-target[data-key-target="31"].listening');
-  assert.equal(await hint(), 'Press the key for Down. Then Left and Right. Esc stops listening.');
+  assert.equal(await hint(), 'Press the key for Down. Esc stops listening.');
   await page.keyboard.press('ArrowDown'); await page.waitForSelector('.key-target[data-key-target="32"].listening');
   await page.keyboard.press('ArrowLeft'); await page.waitForSelector('.key-target[data-key-target="33"].listening');
   await page.keyboard.press('ArrowRight'); await page.waitForFunction(() => !document.querySelector('.key-target.listening'));

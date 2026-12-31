@@ -70,18 +70,19 @@ function blades(ctx, lit, color) {
   }
 }
 const BLUE = "#1f8dff", CYAN = "#7deaff";
-/** The charge ring: 24 lights in a dark track, and a mark where the button starts to work. */
-function chargeRing(ctx, charge, needs) {
+/** The charge ring: 24 lights in a dark track, and a mark where the button starts to work. Up to that mark
+ *  the lights only show how far it is, in grey; from there on they shine. */
+function chargeRing(ctx, charge, needs, ready) {
   const track = ring(83, 97); fill(ctx, track, "#0b0c10"); inner(ctx, track, 4, 0, 2, "#000000d9", "evenodd");
   const lit = Math.round(charge * CHARGE_LIGHTS);
   for (let i = 0; i < CHARGE_LIGHTS; i++) {
-    const a = lightAngle(i), p = arc(90, a - 5.4, a + 5.4), on = i < lit, c = mix(BLUE, CYAN, i / (CHARGE_LIGHTS - 1));
-    ctx.save(); if (on) shadow(ctx, 6, 0, 0, c); stroke(ctx, p, on ? c : "#ffffff17", 7.5); ctx.restore();
+    const a = lightAngle(i), p = arc(90, a - 5.4, a + 5.4), on = i < lit, c = ready ? mix(BLUE, CYAN, i / (CHARGE_LIGHTS - 1)) : "#8792a1";
+    ctx.save(); if (on && ready) shadow(ctx, 6, 0, 0, c); stroke(ctx, p, on ? c : "#ffffff17", 7.5); ctx.restore();
   }
   if (needs > 0 && needs < 1) { const a = 90 + needs * 360, p = new Path2D(); p.moveTo(...at(82, a)); p.lineTo(...at(98, a)); stroke(ctx, p, "#ffffffd9", 2.6); }
 }
 function boostStatic(ctx, charge, needs, ready) {
-  chargeRing(ctx, charge, needs);
+  chargeRing(ctx, charge, needs, ready);
   // The metal ring that holds the turbine, then the dark duct with the light behind the blades.
   const rim = ring(71, 82), g = ctx.createLinearGradient(0, -82, 0, 82);
   for (const [i, c] of ["#f1f2f5", "#a4a7b0", "#5d6069", "#b4b7bf"].entries()) g.addColorStop([0, .38, .68, 1][i], c);
@@ -97,11 +98,19 @@ function cone(ctx) { const p = circle(0, 0, 17); radial(ctx, p, ["#e8eaee", "#8b
 /** The light from above on the whole upper half: no edge of its own across what is under it. */
 function gloss(ctx, r) { linear(ctx, circle(0, 0, r), ["#ffffff47", "#ffffff12", "#ffffff00", "#00000038"], 0, -r, 0, r, [0, .3, .52, 1]); }
 
-/** One big button. `state`: down, charge (0 to 1, or null without one), angle (how far its wheel has
- *  turned, in degrees), now. `cache(id, key, rect, paint)` keeps a part as a picture between frames;
+const isReady = (key, full) => full > 0 && full >= (key.needs || 0) - 1e-6;
+/** Whether a turbine burns, as in the game: from the press on once it is ready, and then until it is let go or
+ *  empty. `was` is the answer of the frame before. */
+export function burns(key, was, { down, charge = null }) {
+  const full = charge ?? 1;
+  return key.look === "boost" && !!down && full > 0 && (!!was || isReady(key, full));
+}
+
+/** One big button. `state`: down, charge (0 to 1, or null without one), burning (see burns()), angle (how far
+ *  its wheel has turned, in degrees), now. `cache(id, key, rect, paint)` keeps a part as a picture between frames;
  *  `plain` paints a button in the player's own finish. */
 export function paintBigKey(ctx, key, state, { cache, plain }) {
-  const { x, y, r, look, label, needs = 0 } = key, { down = false, charge = null, angle = 0, now = 0 } = state;
+  const { x, y, r, look, label, needs = 0 } = key, { down = false, charge = null, angle = 0, now = 0, burning = burns(key, false, state) } = state;
   if (look === "plain" || look === "fire") return plain(key, down);
   const s = r / 100 * (down ? .975 : 1), box = 104, whole = { x: -box, y: -box, w: box * 2, h: box * 2 };
   // A picture is kept at the button's own size, so it stays as sharp as everything around it.
@@ -114,11 +123,10 @@ export function paintBigKey(ctx, key, state, { cache, plain }) {
     part("over", String(down), off => { gloss(off, 90); sticker(off, label, 168, { glow: down ? "#ff4238" : null }); });
     if (down) smoke(ctx, now);
   } else {
-    const full = charge ?? 1, ready = full > 0 && full >= needs - 1e-6, burning = down && (charge === null || full > 0);
-    const lit = Math.round(full * CHARGE_LIGHTS);
+    const full = charge ?? 1, ready = isReady(key, full), lit = Math.round(full * CHARGE_LIGHTS), from = charge === null ? 0 : needs;
     ctx.save(); shadow(ctx, down ? 5 : 11, 0, down ? 2 : 7, "#000000a6"); fill(ctx, circle(0, 0, 97), "#0b0c10"); ctx.restore();
     if (burning) { ctx.save(); shadow(ctx, 26, 0, 0, "#38b6ff"); stroke(ctx, circle(0, 0, 90), "#38b6ff80", 10); ctx.restore(); }
-    part("base", `${lit}/${ready}`, off => boostStatic(off, lit / CHARGE_LIGHTS, charge === null ? 0 : needs, ready));
+    part("base", `${lit}/${ready}/${from}`, off => boostStatic(off, lit / CHARGE_LIGHTS, from, ready));
     ctx.save(); ctx.rotate(rad(angle)); part("blades", String(ready), off => blades(off, ready, "#2f95ff")); ctx.restore();
     if (burning) flame(ctx, now);
     part("over", `${ready}/${burning}`, off => {
@@ -128,9 +136,10 @@ export function paintBigKey(ctx, key, state, { cache, plain }) {
   }
   ctx.restore();
 }
-/** How fast a button's wheel turns now, in degrees a second: at once while held, then it runs out. */
-export function spinSpeed(key, speed, { down, charge = null }, dt) {
-  const { look } = key, turning = look === "tire" ? down : look === "boost" && down && (charge === null || charge > 0);
+/** How fast a button's wheel turns now, in degrees a second: at once while held, then it runs out. A turbine
+ *  turns while it burns. */
+export function spinSpeed(key, speed, state, dt) {
+  const { look } = key, { down, burning = burns(key, false, state) } = state, turning = look === "tire" ? down : burning;
   if (!["tire", "boost"].includes(look)) return 0;
   const top = look === "tire" ? 900 : 1080;
   return turning ? Math.min(top, speed + top * 6 * dt) : speed < 8 ? 0 : speed * Math.exp(-3.2 * dt);
@@ -153,6 +162,12 @@ export function paintEngineKey(ctx, L, { down = false, missing = false } = {}) {
   ctx.restore();
 }
 
+/** The game's lines for the wide display, without a meter that a ring beside it shows already: older phones have no
+ *  ring, so games send the boost as a line too, "BOOST [####------]". */
+export function dashLines(lines, big, charge) {
+  const ringed = big.filter(key => key.look === "boost" && charge?.[key.button] != null).map(key => key.label.toUpperCase());
+  return lines.filter(line => !ringed.includes(/^(.+?) \[[#-]+\]$/.exec(line.trim())?.[1].toUpperCase()));
+}
 /** The wide display of a game's own dash: one, two or three lines, the first the largest. */
 export function paintDashReadout(ctx, { x, y, w, h }, ink, lines) {
   const rows = lines.slice(0, 3).map(line => line.slice(0, 20).trim()), pad = w * .035;

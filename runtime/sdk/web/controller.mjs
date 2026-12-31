@@ -161,6 +161,7 @@ function controllerStatus() {
     ...(hostPresent === false ? { route: "WAITING FOR GAME", connected: false, link: "lost", quality: 0 } : {}) };
 }
 let gamePlays = false, gameMenu = null; // gameMenu: a game's own open menu, on the menu console
+const menuInput = NEUTRAL();
 function updatePadStatus(values = {}) {
   Object.assign(padStatus, values);
   const status = controllerStatus();
@@ -220,6 +221,7 @@ function neutralize() {
   if (latestView?.kind === "desktop")
     sendControllerEvent("system", { action: "release" });
   gamepad?.neutral();
+  gameMenu?.neutral();
   surface?.neutral(); surfaceReleased = true;
   remote?.neutral();
   input.axes.fill(0);
@@ -259,6 +261,8 @@ function setConnection(text, offline = false) {
 }
 function sendInput(force = false, timing) {
   if (hostPresent === false || waitingForController || $("options").open || $("connection-sheet").open || $("name-prompt").open || !$("entry").hidden || document.hidden) return;
+  // While a game's menu is open the game hears the menu's keys and nothing else.
+  if (gameMenu) { session?.input(menuInput, force, timing); return; }
   gamepad?.update(input);
   session?.input(input, force, timing);
 }
@@ -504,17 +508,20 @@ $("pad").after(gameMenuBox);
 function showGameMenu(menu) {
   $("pad").hidden = true; $("private-view").hidden = true; hideSurface();
   if (gameMenu) { gameMenu.set(menu); return; }
-  gameMenuBox.hidden = false;
-  gameMenu = createGameMenu({ element: gameMenuBox, menu, theme: () => mixTheme(looks.look), animation: () => animation, onDraw: viewDrawn,
+  // Nothing held on the controller that leaves carries over into the list.
+  neutralize(); menuInput.buttons.fill(0); gameMenuBox.hidden = false;
+  gameMenu = createGameMenu({ element: gameMenuBox, menu, paired: pairedInput(), theme: () => mixTheme(looks.look), animation: () => animation, onDraw: viewDrawn,
     onPress: kind => pressFeedback.press(kind), onMenu: () => $("settings-button").click(), onRow: row => sendControllerEvent("menu", { row }),
-    onChange: (buttons, timing) => { input.axes.fill(0); input.buttons = buttons; sendInput(false, timing); } });
+    onChange: (buttons, timing) => { menuInput.buttons = buttons; sendInput(false, timing); } });
   gameMenu.setTurn(turn);
 }
 function hideGameMenu() {
   if (!gameMenu) return;
   gameMenu.destroy(); gameMenu = null; gameMenuBox.hidden = true; gameMenuBox.replaceChildren();
-  // A key held as the menu closes belongs to the menu.
-  input.buttons.fill(0); sendInput(true);
+  // A key held as the menu closes belongs to the menu. On a paired gamepad it counts again once it was let go;
+  // its sticks and triggers are positions and count at once.
+  menuButtons = new Set((pairedInput()?.buttons || []).flatMap((v, i) => v && i !== 6 && i !== 7 ? [i] : []));
+  neutralize();
 }
 function hideSurface() {
   if ($("surface").hidden) return;
@@ -1823,6 +1830,9 @@ window.addEventListener("keydown", (event) => {
     return;
   if (keys[event.code] !== undefined) {
     event.preventDefault();
+    // A key still down from before a menu came or went repeats: that is no press.
+    if (event.repeat) return;
+    if (gameMenu) return gameMenu.key(keys[event.code], true, inputTime(event));
     if (controlMode === "gamepad" && gamepad) return gamepad.key(BUTTONS[keys[event.code]], true, event.code, inputTime(event));
     input.buttons[keys[event.code]] = 1;
     sendInput();
@@ -1830,6 +1840,7 @@ window.addEventListener("keydown", (event) => {
 });
 window.addEventListener("keyup", (event) => {
   if (keys[event.code] !== undefined) {
+    if (gameMenu) return gameMenu.key(keys[event.code], false, inputTime(event));
     if (controlMode === "gamepad" && gamepad) return gamepad.key(BUTTONS[keys[event.code]], false, event.code, inputTime(event));
     input.buttons[keys[event.code]] = 0;
     sendInput();
@@ -1846,7 +1857,11 @@ document.addEventListener("visibilitychange", () => {
     stopCamera();
   }
 });
-let physicalActive = false;
+let physicalActive = false, menuButtons = new Set(); // menuButtons: still down on a paired gamepad since a menu closed
+function pairedInput() {
+  const pad = [...browserGamepads()].find(pad => pad && pad.connected !== false);
+  return pad ? fromGamepad(pad) : null;
+}
 setInterval(() => {
   if (
     !session ||
@@ -1857,11 +1872,12 @@ setInterval(() => {
     || $("connection-sheet").open
   )
     return;
+  if (gameMenu) gameMenu.paired(pairedInput());
   // Physical input is mirrored by the drawn controls; active touch/keyboard input wins.
-  if (!gamepad?.active && controlMode === "gamepad" && latestView?.kind === "gamepad") {
-    const pad = [...browserGamepads()].find(pad => pad && pad.connected !== false);
-    if (pad) {
-      const p = fromGamepad(pad);
+  else if (!gamepad?.active && controlMode === "gamepad" && latestView?.kind === "gamepad") {
+    const p = pairedInput();
+    if (p) {
+      for (const i of menuButtons) if (p.buttons[i]) p.buttons[i] = 0; else menuButtons.delete(i);
       input.axes = p.axes;
       input.buttons = p.buttons;
       physicalActive = true;

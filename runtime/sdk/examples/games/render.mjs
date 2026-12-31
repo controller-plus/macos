@@ -741,21 +741,33 @@ function balancedLines(ctx, text, max) {
   }
   return lines;
 }
-/** A game's description in at most three lines: slightly smaller type if that is enough, otherwise without
- *  its last sentences. It never stops inside a sentence. */
-let fitted = { key: "" };
-function describe(ctx, text, max) {
-  const font = (size) => { ctx.font = `600 ${size}px ${FONTS.ui}`; };
-  font(21);
-  const key = `${max} ${ctx.measureText(text).width} ${text}`; // the width changes once the page's font is there
-  if (fitted.key === key) return fitted;
-  const sentences = segments(text, "sentence")?.map((s) => s.segment) || text.match(/[^.!?]+[.!?]*\s*/g) || [text];
-  for (let n = sentences.length; n > 0; n--) for (const size of [21, 20, 19]) {
+/** The first of `ways` ({ text, rows, sizes }) that stays inside `max` pixels. If none does, the last one is
+ *  cut at its smallest type, with three dots. What fits is kept until the words, the room or the font change. */
+const fitted = new Map();
+function fitLines(ctx, name, max, weight, family, ways) {
+  const font = (size) => { ctx.font = `${weight} ${size}px ${family}`; };
+  font(20);
+  const key = JSON.stringify([max, ctx.measureText(ways[0].text).width, ways.map((way) => way.text)]), known = fitted.get(name);
+  if (known?.key === key) return known;
+  let found;
+  for (const { text, rows, sizes } of ways) for (const size of sizes) {
     font(size);
-    const lines = balancedLines(ctx, sentences.slice(0, n).join(""), max);
-    if (lines.length <= 3 || (n === 1 && size === 19)) return (fitted = { key, size, lines });
+    const lines = balancedLines(ctx, text, max);
+    found = { key, size, lines: lines.slice(0, rows) };
+    if (lines.length > rows) found.lines.push(found.lines.pop() + (UNSPACED.test(lines[rows]) ? "" : " ") + lines[rows]);
+    if (lines.length <= rows && lines.every((line) => ctx.measureText(line).width <= max)) { fitted.set(name, found); return found; }
   }
-  return { key, size: 21, lines: [] };
+  found.lines = found.lines.map((line) => fitText(ctx, line, max));
+  fitted.set(name, found);
+  return found;
+}
+/** A game's description in at most three lines: slightly smaller type if that is enough, otherwise without its
+ *  last sentences. Only a first sentence that is too long on its own gets small type, and three dots at the end. */
+function describe(ctx, text, max) {
+  if (!text) return { lines: [], size: 21 };
+  const sentences = segments(text, "sentence")?.map((s) => s.segment) || text.match(/[^.!?]+[.!?]*\s*/g) || [text];
+  const ways = sentences.map((_, i) => ({ text: sentences.slice(0, sentences.length - i).join("").trimEnd(), rows: 3, sizes: [21, 20, 19] }));
+  return fitLines(ctx, "about", max, 600, FONTS.ui, [...ways, { ...ways.at(-1), sizes: [18, 17, 16, 15] }]);
 }
 /** The largest type up to `size` that keeps a line inside `max`, and not below two thirds of it. */
 function sizeFor(ctx, text, size, max, weight, family) {
@@ -764,8 +776,9 @@ function sizeFor(ctx, text, size, max, weight, family) {
 }
 
 // The title sits in the lower third, so the game above it is seen whole: its name and one sentence on the
-// left, what to do next on the right. `info.qr` (a canvas or picture) puts the code itself on the screen,
-// and `info.words` has the few words of the card in another language, `info.language` its tag: it decides the
+// left, what to do next on the right. `info.qr` (a canvas or picture) and `info.room` put the code itself on
+// the screen: large while players are missing, in the corner as long as `info.maxPlayers` leaves a seat.
+// `info.words` has the few words of the card in another language, `info.language` its tag: it decides the
 // capitals, and Arabic, Hebrew, Persian and Urdu get the card mirrored. Below `floor` (a part of the height)
 // there is no picture, so the shade is complete there.
 const LOBBY_PLAIN = { accent: "#ffc861", backdrop: null };
@@ -784,20 +797,33 @@ function lobbyCard(f, info, floor = 1) {
   ctx.fillStyle = g;
   ctx.fillRect(-2000, 330, 5280, 4000);
   // What to do next.
-  const players = (info.players || []).slice(0, 8), min = info.minPlayers || 1, ready = players.length >= min;
+  const joined = info.players || [], players = joined.slice(0, 8), min = info.minPlayers || 1, ready = joined.length >= min;
   const panelW = 404, panelX = rtl ? x : right - panelW, inPanel = (d, w = 0) => rtl ? panelX + panelW - d - w : panelX + d; // d from the edge where reading starts
+  const scan = (left, y) => {
+    ctx.fillStyle = "#ffffff";
+    roundRect(ctx, left, y, 148, 148, 12);
+    ctx.fill();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(info.qr, left + 8, y + 8, 132, 132);
+    ctx.imageSmoothingEnabled = true;
+  };
+  if (ready && (info.qr || info.room) && joined.length < (info.maxPlayers || Infinity)) {
+    // The round can start, and whoever is missing still finds the way in.
+    const code = info.qr ? String(info.room || "") : say("code", info.room), size = info.qr ? 22 : 18;
+    const w = info.qr ? 176 : textWidth(ctx, code, size, 900) + 44, h = info.qr ? (code ? 208 : 176) : 48, left = rtl ? x : right - w;
+    glassPanel(ctx, left, 40, w, h, { fill: "rgba(14,17,26,0.9)", accent: theme.accent, r: info.qr ? 20 : 24 });
+    if (info.qr) scan(left + 14, 54);
+    if (code) drawText(ctx, code, left + w / 2, info.qr ? 226 : 65, { size: sizeFor(ctx, code, size, w - 24, 900, FONTS.ui), weight: 900, color: info.qr ? "#ffffff" : theme.accent, align: "center", maxWidth: w - 16 });
+  }
+  let pills = 454;
   if (ready && info.startHint) drawStartBadge(f, theme.accent, info.startHint, panelX + panelW / 2, 592);
   else {
-    const qr = info.qr && !players.length ? info.qr : null, h = qr ? 176 : 104, y = 656 - h, pulse = 0.5 + 0.5 * Math.sin(time * 3);
+    const qr = ready ? null : info.qr, code = !ready && info.room ? say("code", info.room) : "", h = qr ? 176 : code ? 128 : 104, y = 656 - h, pulse = 0.5 + 0.5 * Math.sin(time * 3);
+    pills = Math.min(472, y - 62);
     glassPanel(ctx, panelX, y, panelW, h, { fill: "rgba(14,17,26,0.9)", accent: theme.accent, r: 20 });
     let from = 92;
     if (qr) {
-      ctx.fillStyle = "#ffffff";
-      roundRect(ctx, inPanel(14, 148), y + 14, 148, 148, 12);
-      ctx.fill();
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(qr, inPanel(22, 132), y + 22, 132, 132);
-      ctx.imageSmoothingEnabled = true;
+      scan(inPanel(14, 148), y + 14);
       from = 182;
     } else {
       ctx.save();
@@ -811,23 +837,29 @@ function lobbyCard(f, info, floor = 1) {
       ctx.fill();
       ctx.restore();
     }
-    const more = players.length ? min - players.length : 0, mid = y + h / 2;
+    const more = players.length ? min - players.length : 0, mid = y + h / 2 - (code ? 14 : 0);
     const head = upper(more > 0 ? (more === 1 ? say("one") : say("more", more)) : players.length ? say("ready") : say("scan")), room = panelW - from - 18, tx = inPanel(from);
     const how = players.length && more <= 0 ? "" : say("how"); // how to join, for a player who is still missing
     drawText(ctx, head, tx, how ? mid - 15 : mid + 1, { size: sizeFor(ctx, head, 28, room, 900, FONTS.ui), weight: 900, color: "#ffffff", maxWidth: room, align });
     if (how) drawText(ctx, how, tx, mid + 18, { size: sizeFor(ctx, how, 18, room, 600, FONTS.ui), weight: 600, color: "#c9c3d2", maxWidth: room, align });
-    if (qr && info.room) drawText(ctx, say("code", info.room), tx, mid + 48, { size: 17, weight: 800, color: theme.accent, maxWidth: room, align });
+    if (code) drawText(ctx, code, tx, mid + 48, { size: sizeFor(ctx, code, 18, room, 800, FONTS.ui), weight: 800, color: theme.accent, maxWidth: room, align });
   }
   // The game: its kind, its name and one sentence.
   const width = right - x - panelW - 56, start = rtl ? right : x;
   const { lines, size } = describe(ctx, String(info.description || ""), width), top = 652 - Math.max(0, lines.length - 1) * 29;
   lines.forEach((line, i) => drawText(ctx, line, start, top + i * 29, { size, weight: 600, color: "#e6e0d3", align }));
-  const title = info.title || "Game room";
-  bigText(ctx, title, start, top - 58, sizeFor(ctx, title, 68, width, 900, FONTS.display), "#fff6e3", { align });
-  if (info.genre) drawText(ctx, upper(info.genre), start + (rtl ? -2 : 2), top - 114, { size: 17, weight: 800, color: theme.accent, spacing: rtl ? 0 : 2, align });
-  // Who is in.
+  // A long name gets smaller letters, then a second line.
+  const text = String(info.title || "Game room"), name = fitLines(ctx, "title", width, 900, FONTS.display, [
+    { text, rows: 1, sizes: [68, 64, 60, 56, 52, 48, 45] }, { text, rows: 2, sizes: [44, 40, 36, 32, 28] }]);
+  const step = name.size * 1.12, first = top - 58 - (name.lines.length - 1) * step;
+  name.lines.forEach((line, i) => bigText(ctx, line, start, first + i * step, name.size, "#fff6e3", { align }));
+  if (info.genre) {
+    const genre = upper(info.genre);
+    drawText(ctx, genre, start + (rtl ? -2 : 2), first - 22 - name.size / 2, { size: sizeFor(ctx, genre, 17, width * 0.84, 800, FONTS.ui), weight: 800, color: theme.accent, spacing: rtl ? 0 : 2, align, maxWidth: width });
+  }
+  // Who is in, above the panel.
   players.forEach((p, i) => {
-    const row = Math.floor(i / 4), n = Math.min(4, players.length - row * 4), w = 150, cx = rtl ? x + (i % 4) * (w + 10) : right - (n - (i % 4)) * (w + 10) + 10, cy = 420 - (ready && info.startHint ? 0 : -52) - row * 54 + (ready && info.startHint ? 34 : 0);
+    const row = Math.floor(i / 4), n = Math.min(4, players.length - row * 4), w = 150, cx = rtl ? x + (i % 4) * (w + 10) : right - (n - (i % 4)) * (w + 10) + 10, cy = pills - row * 54;
     ctx.fillStyle = "rgba(14,17,26,0.9)";
     roundRect(ctx, cx, cy, w, 44, 22);
     ctx.fill();
@@ -1819,7 +1851,9 @@ function racerHint(s) {
  *  board's footer was too narrow for it). It sits in the infield above the board when there is room
  *  under the top straight, else below the board and its best lap line. */
 function drawRacerHint(f, s, order) {
-  if (s.phase !== "play") return;
+  // An open menu on this screen lies there too, and it is what matters then. (A phone shows its own: menuOnPhone.)
+  const here = (c) => c.menu && (c.mode === "keyboard" || (c.mode === "gamepad" && s.players?.find((p) => p.id === c.id)?.source !== "phone"));
+  if (s.phase !== "play" || s.paused || s.cars.some(here)) return;
   const hint = racerHint(s), t = s.time ?? 0;
   const a = clamp(Math.min(t < 7 ? 7 - t : 15 - t, t < 7 ? 1 : t - 7), 0, 1);
   if (!hint || !(a > 0)) return;

@@ -79,7 +79,7 @@ test('build your own controller from the page', {timeout:300000}, async t => {
     await until(() => p.frames.some(f => f.type === 'view' && f.view.parts?.right === 'buttons-6-over-stick'), 'the phone is asked for the parts');
     // Both sticks are on the picture, each with its click, and the six's own names.
     let names = await page.$$eval('.control-hit', list => list.map(b => b.getAttribute('aria-label').split(' · ')[0]));
-    for (const name of ['C button', 'Z button', 'Left stick', 'Right stick']) assert(names.some(n => n.startsWith(name)), name + ' has a tag: ' + names.join(', '));
+    for (const name of ['Button C', 'Button Z', 'Left stick', 'Right stick']) assert(names.some(n => n.startsWith(name)), name + ' has a tag: ' + names.join(', '));
     await shot('six-over-stick');
     // Nothing under the six: six buttons alone.
     await tap('[data-choice=part-right-2] [data-value=none]');
@@ -88,7 +88,7 @@ test('build your own controller from the page', {timeout:300000}, async t => {
     // The six's A B X Y are the four face buttons; C takes R3 (the last free gamepad button, the body has
     // L, R, L2, R2 and the left stick clicks) and Z has none: Z is an extra, Off until given a target.
     names = await page.$$eval('.control-hit', list => list.map(b => b.getAttribute('aria-label').split(' · ')[0]));
-    for (const name of ['C button', 'Z button']) assert(names.includes(name), name + ' has a tag: ' + names.join(', '));
+    for (const name of ['Button C', 'Button Z']) assert(names.includes(name), name + ' has a tag: ' + names.join(', '));
     assert.notEqual(await page.$$eval('.control-hit', list => list.length), tagsBefore);
     // The built-in Layout tiles show none chosen: the parts are this phone's own layout now.
     assert.deepEqual(await chosen('layout'), []);
@@ -108,7 +108,7 @@ test('build your own controller from the page', {timeout:300000}, async t => {
     const extras = legend.filter(([id]) => Number(id.slice(1)) >= 40);
     assert.equal(extras.length, 12, 'left 1 to 9 and right 7 to 9: ' + JSON.stringify(extras));
     assert(extras.every(([, , sends]) => sends === 'nothing'), 'each is Off until it is given a target');
-    assert.deepEqual(extras[0].slice(0, 2), ['b40', 'Left 1 button']);
+    assert.deepEqual(extras[0].slice(0, 2), ['b40', 'Left side · Button 1']);
     await shot('nines');
     // Give the left nine's 1 the Q key, by pointer: picture, Key tile, press Q.
     await tap('.control-hit[data-control=b40]');

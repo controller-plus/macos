@@ -1,3 +1,4 @@
+import {tr} from './locale.mjs';
 import {mountLookPreview} from './look-preview.mjs';
 import {paintControls,paintShell,padTheme,roundRect,fill,text} from '../sdk/web/gamepad-paint.mjs';
 import {padLayout,screenFit} from '../sdk/web/gamepad-layout.mjs';
@@ -66,7 +67,7 @@ export function structurePreview(id,value,preview={},accent='#ff5a5f'){
 export function pictureChoices({id,title,options,value,change,preview={}}){
  const stops=[],group=document.createElement('div');group.dispose=()=>stops.forEach(stop=>stop());group.className='picture-choices';group.dataset.choice=id;group.setAttribute('role','radiogroup');group.setAttribute('aria-label',title);
  for(const [v,n]of options){const b=document.createElement('button');b.type='button';b.className='picture-choice'+(v===value?' on':'');b.dataset.value=v;b.dataset.focusKey=id+':'+v;b.setAttribute('role','radio');b.setAttribute('aria-checked',String(v===value));b.tabIndex=v===value?0:-1;
-  const art=document.createElement('span');art.className='choice-art';if((id==='shape'||id==='mode')&&v==='remote'||id.startsWith('remote-'))art.classList.add('remote-choice-art');const name=document.createElement('span');name.textContent=OPTION_NAMES[id]?.[v]||n;b.append(art,name);
+  const art=document.createElement('span');art.className='choice-art';if((id==='shape'||id==='mode')&&v==='remote'||id.startsWith('remote-'))art.classList.add('remote-choice-art');const name=document.createElement('span');name.textContent=tr(OPTION_NAMES[id]?.[v]||n);b.append(art,name);
   b.onclick=()=>{for(const x of group.children){const on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-checked',String(on));x.tabIndex=on?0:-1;}change(v);};group.append(b);
   if(id==='labels')paintLetterTile(art,v);else {
    // The group is mounted by the caller before the lazy tile is painted.

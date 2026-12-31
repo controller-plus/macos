@@ -1,16 +1,16 @@
 import type { Session, ControlState, FeedbackRequest, ControllerRequirements, PeerConnectionConstructor } from "./index.js";
-import type { GamepadInstruments, InstrumentPatch, VolumeKeys } from "./index.js";
+import type { Cockpit, GamepadInstruments, InstrumentPatch, PhoneMenu, VolumeKeys } from "./index.js";
 import type { Feature, ClockEstimate, MotionState, ViewResult } from "./index.js";
 import type { PlayerConnection, PlayerConnectionEvent, PlayerDisconnect } from "./index.js";
 export type { PlayerConnection, PlayerConnectionEvent, PlayerDisconnect } from "./index.js";
 import type { SurfacePatch } from "./surface.js";
-export type { GamepadInstruments, InstrumentPatch, VolumeKeys, VolumeButton } from "./index.js";
+export type { Cockpit, CockpitButton, GamepadInstruments, InstrumentPatch, PhoneMenu, PhoneMenuRow, VolumeKeys, VolumeButton } from "./index.js";
 export { movement, BUTTONS, NEUTRAL } from "./controls.js";
 export { trackPlayers, hasVolumeKeys } from "./players.js";
 export type { TrackedPlayer, TrackedPlayers, TrackPlayersOptions, TrackableRoom } from "./players.js";
 export declare const DEFAULT_RELAY: string;
 export type ControllerInput = ControlState;
-export interface PlayerView { id?: string; kind: "remote" | "gamepad" | "choices" | "secret-role" | "waiting" | "surface" | string; notice?:import('./index.js').Notice; title?: string; text?: string; choices?: Array<{ id: string; label: string; event?: string }>; submitted?: boolean; instruments?: GamepadInstruments|null; /** Gamepad, Remote and surface views: the buttons (on a surface, the ids of its keys) that an Android phone's volume buttons press too. */ volumeKeys?: VolumeKeys<string>|null; /** Gamepad and Remote views: the game's name for this player ("P1 RED"), up to 16 printable ASCII characters, shown in place of the name the player typed. */ playerLabel?: string; /** Every kind of view: the game's color for this player as "#rrggbb". The light around the controller takes it. */ playerColor?: string; [key: string]: unknown }
+export interface PlayerView { id?: string; kind: "remote" | "gamepad" | "choices" | "secret-role" | "waiting" | "surface" | string; notice?:import('./index.js').Notice; title?: string; text?: string; choices?: Array<{ id: string; label: string; event?: string }>; submitted?: boolean; instruments?: GamepadInstruments|null; /** Gamepad views: your one or two big buttons beside each pedal in Wheel and Flight. */ cockpit?: Cockpit|null; /** Gamepad views: your game's open menu, shown on this phone. */ menu?: PhoneMenu|null; /** Gamepad, Remote and surface views: the buttons (on a surface, the ids of its keys) that an Android phone's volume buttons press too. */ volumeKeys?: VolumeKeys<string>|null; /** Gamepad and Remote views: the game's name for this player ("P1 RED"), up to 16 printable ASCII characters, shown in place of the name the player typed. */ playerLabel?: string; /** Every kind of view: the game's color for this player as "#rrggbb". The light around the controller takes it. */ playerColor?: string; [key: string]: unknown }
 export {remotePointer,remoteAngles,remoteSwing,createRemotePlayer} from './index.js';
 export type {RemoteView,Notice,Swing,Flick,RemoteEvent} from './index.js';
 /** The oldest Controller+ app this game works with, e.g. { controller: "0.2.0" }, or one per platform: { controller: { ios: "1.4.0", android: "1.5.0" } }. */

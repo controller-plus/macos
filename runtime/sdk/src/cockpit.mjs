@@ -1,14 +1,13 @@
-import { BUTTONS } from "./controls.mjs";
-
 /** The looks a big button beside a pedal can have. `plain` is the player's own finish. */
 export const COCKPIT_LOOKS = Object.freeze(["plain", "boost", "tire", "fire"]);
-// The triggers are the pedals, START has its own key and the arrows belong to menus.
-const COCKPIT_BUTTONS = new Set(BUTTONS.filter(id => !["trigger.left", "trigger.right", "menu.start"].includes(id) && !id.startsWith("dpad.")));
+/** The buttons a game may put there. The triggers are the pedals, START has its own key, the arrows belong to
+ *  menus, and a stick's click has no key on the Wheel or in Flight. */
+export const COCKPIT_BUTTONS = Object.freeze(["face.south", "face.east", "face.west", "face.north", "shoulder.left", "shoulder.right", "menu.select"]);
 const words = (value, most) => typeof value === "string" && !/[\p{Cc}\p{Cf}]/u.test(value) && value.trim() && [...value.trim()].length <= most ? value.trim() : null;
 const level = value => typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1;
 
 function cockpitButton(value) {
-  if (!value || typeof value !== "object" || Array.isArray(value) || !COCKPIT_BUTTONS.has(value.button)) return null;
+  if (!value || typeof value !== "object" || Array.isArray(value) || !COCKPIT_BUTTONS.includes(value.button)) return null;
   const label = words(value.label, 10);
   if (!label) return null;
   const button = { button: value.button, label, look: COCKPIT_LOOKS.includes(value.look) ? value.look : "plain" };
@@ -54,5 +53,5 @@ export function usableMenu(menu) {
 export function validCharge(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const entries = Object.entries(value);
-  return entries.length <= 4 && entries.every(([id, v]) => COCKPIT_BUTTONS.has(id) && level(v));
+  return entries.length <= 4 && entries.every(([id, v]) => COCKPIT_BUTTONS.includes(id) && level(v));
 }

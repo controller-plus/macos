@@ -39,7 +39,9 @@ html[data-loading-language] .studio { animation:desk-wait 0s 2s both }
 .keyboard-language { display:grid; gap:9px;min-width:0;margin-block:10px }
 .keyboard-language select option { color:#f3f0ff; background:#17141f; padding:6px }
 .keyboard-language .btn { white-space:normal; overflow-wrap:anywhere; line-height:1.3; height:auto }
-html:not([lang=en]) .studio :is(.btn,.settings-key,.inspector-field,.add-copy h2,.add-copy p,.page-section h2,.settings-key,.profile-name,.usage-notice p) { overflow-wrap:anywhere; text-wrap:pretty }
+html:not([lang=en]) .studio :is(.btn,.settings-key,.inspector-field,.add-copy h2,.add-copy p,.page-section h2,.settings-key,.profile-name,.usage-notice p) { overflow-wrap:anywhere; text-wrap:balance }
+/* Evened lines would break a Japanese or Chinese word in two. */
+html:is([lang=ja],[lang^=zh]) .studio .kind-tile b { text-wrap:wrap }
 html:not([lang=en]) .studio :is(.btn,.settings-key,.mode-tile,.chip-btn,.choice-label) { white-space:normal; line-height:1.25; height:auto }
 html:not([lang=en]) :is(.settings-dialog,.details-dialog,.report-dialog,.join-dialog) :is(button,p,h2,label) { white-space:normal;overflow-wrap:anywhere;line-height:1.3 }
 html:not([lang=en]) .studio :is(.add-copy h2,.phones-card h2) { line-height:1.18; text-wrap:balance }
@@ -58,7 +60,7 @@ html[dir=rtl] :is(button,h2,h3,h4,p,small,select) {letter-spacing:normal}
 .rail-tools .settings-key { padding:4px; border:0; flex:1; min-width:0; font-size:14px }
 .rail-tools .language-key { flex:none }
 .rail .rail-brand, .seat-count, #seat-count, .phone-delay, .loaded-tag, .player-tag, .avatar, .phone-route {direction:ltr;unicode-bidi:isolate}
-.rail .status-card:has(#lamp.ready) strong { overflow-wrap:anywhere; max-width:82px; white-space:normal; line-height:1.12 }
+.rail .status-card:has(#lamp.ready) strong { -webkit-hyphens:auto; hyphens:auto; overflow-wrap:break-word; max-width:82px; white-space:normal; line-height:1.12 }
 html[dir=rtl] .status-card:has(#lamp.ready) {direction:ltr}
 html[dir=rtl] :is(.pc-text,.input-mode-note,.input-summary,.help-popup,.page-label,.connection-details,.stage-title) {text-align:start; direction:rtl; letter-spacing:normal}
 html[dir=rtl] :is(.pc-text strong,.stage-title h1,.cartridge-load b) { unicode-bidi:plaintext }

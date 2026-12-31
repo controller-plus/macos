@@ -55,11 +55,14 @@ function drop(ctx, p, blur, y, color = "#0009", on = null) {
   if (on) ctx.clip(on);
   shadow(ctx, blur, 0, y, color); fill(ctx, p, "#000"); ctx.restore();
 }
-function text(ctx, word, x, y, size, color, { pixel = false, deboss = false, maxWidth, weight = 800, spacing = 0 } = {}) {
+/** `maxWidth` makes a wide word's letters narrower, `fit` makes the whole word smaller. */
+function text(ctx, word, x, y, size, color, { pixel = false, deboss = false, maxWidth, fit, weight = 800, spacing = 0 } = {}) {
   ctx.save();
   ctx.letterSpacing = `${spacing}px`;
-  ctx.font = `${weight} ${size}px ${pixel ? "Pixel, monospace" : '"Arial Rounded MT Bold", ui-rounded, system-ui, sans-serif'}`;
-  const m = ctx.measureText(word);
+  const font = px => `${weight} ${px}px ${pixel ? "Pixel, monospace" : '"Arial Rounded MT Bold", ui-rounded, system-ui, sans-serif'}`;
+  ctx.font = font(size);
+  let m = ctx.measureText(word);
+  if (fit && m.width > fit) { size *= fit / m.width; ctx.font = font(size); m = ctx.measureText(word); }
   // Center on visible ink, as the native glyph-path renderer does, rather than the font box.
   const dx = ((m.actualBoundingBoxLeft || 0) - (m.actualBoundingBoxRight || m.width)) / 2;
   const dy = ((m.actualBoundingBoxAscent || size * .75) - (m.actualBoundingBoxDescent || 0)) / 2;

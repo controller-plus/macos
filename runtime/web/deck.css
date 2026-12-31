@@ -127,7 +127,7 @@
 .deck-tile.listening{border-color:#ff8a8d;background:#ff5a5f26;animation:deck-listen 1.1s ease-in-out infinite}
 @keyframes deck-listen{50%{box-shadow:0 0 0 5px #ff5a5f40}}
 @media (prefers-reduced-motion:reduce){.deck-tile.listening{animation:none}.deck-tile canvas{transition:none}}
-.tile-name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:100%}
+.tile-name{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;max-width:100%}
 .deck-editor .shelf-empty{grid-column:1/-1;margin:6px;font-size:12px}
 .deck-pro-note{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:12px;border:1px solid #ffc83d70;background:linear-gradient(90deg,#ffc83d24,#ffc83d08);color:var(--text);font-size:12px}
 .deck-pro-note .pro-tag{position:static}

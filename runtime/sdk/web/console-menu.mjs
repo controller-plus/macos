@@ -216,21 +216,52 @@ export function createConsoleMenu({element,rows,page=()=>({title:"Menu",version:
   return {refresh,show(row){cursor=row;refresh();},get layout(){return pad.layout;},setTurn(value){turn=value;pad.setTurn(value);},destroy(){dead=true;events.abort();pad.destroy();spoken.remove();}};
 }
 
+/** The buttons a game's open menu gets: check, back, START and the four arrows. */
+export const MENU_BUTTONS = Object.freeze([0, 1, 9, 12, 13, 14, 15]);
+/** Every hand that can work a game's open menu: a thumb on the drawn keys, a keyboard and a paired gamepad, whose
+ *  left stick is the arrows. The menu gets nothing else from them, and what the paired gamepad held as the menu
+ *  opened (`paired`) counts once it was let go. */
+export function menuHands(paired = null) {
+  const thumb = new Set(), keyboard = new Set(), pad = new Set(), stale = new Set();
+  let arrow = 0, centred = true;
+  const reach = (input, id) => input.axes[id < 14 ? 1 : 0] * (id % 2 ? 1 : -1);
+  const strongest = input => [12, 13, 14, 15].reduce((a, b) => reach(input, b) > reach(input, a) ? b : a);
+  if (paired) { for (const i of MENU_BUTTONS) if (paired.buttons[i] > .5) stale.add(i); centred = reach(paired, strongest(paired)) < .4; }
+  return {
+    thumb(buttons) { thumb.clear(); for (const i of MENU_BUTTONS) if (buttons[i]) thumb.add(i); },
+    key(button, down) { if (down && MENU_BUTTONS.includes(button)) keyboard.add(button); else keyboard.delete(button); },
+    paired(input) {
+      pad.clear();
+      if (!input) { stale.clear(); arrow = 0; centred = true; return; }
+      for (const i of MENU_BUTTONS) if (!(input.buttons[i] > .5)) stale.delete(i); else if (!stale.has(i)) pad.add(i);
+      const way = strongest(input), far = reach(input, way);
+      if (!centred) { centred = far < .4; return; }
+      if (far >= .6) arrow = way; else if (arrow && reach(input, arrow) < .4) arrow = 0;
+      if (arrow) pad.add(arrow);
+    },
+    neutral() { thumb.clear(); keyboard.clear(); for (const i of pad) stale.add(i); pad.clear(); if (arrow) { arrow = 0; centred = false; } },
+    get buttons() { const out = Array(16).fill(0); for (const i of [...thumb, ...keyboard, ...pad]) out[i] = 1; return out; },
+  };
+}
+
 /** The foot of a game's own menu: its rows are chosen, there is nothing to change sideways. */
 export const GAME_MENU_HINT = Object.freeze(MENU_HINT.filter(group => group.words !== "◀▶ CHANGE"));
 /** A game's own menu (a view's `menu`) on the same console as the phone's MENU, so the arrows, the check
  *  key and the back key are where the player knows them. The game owns the list and the chosen row: the
  *  keys go to it as ordinary buttons (check 0, back 1, arrows 12 to 15, START 9), and a tap on a row
  *  names that row. */
-export function createGameMenu({element,menu,onChange,onRow,onMenu=()=>{},onPress=()=>{},onDraw=()=>{},insets,theme=()=>null,animation=()=>false}) {
-  let shown=menu,turn=0,touch=null;const events=new AbortController(),spoken=document.createElement("div");spoken.className="menu-spoken";
+export function createGameMenu({element,menu,paired=null,onChange,onRow,onMenu=()=>{},onPress=()=>{},onDraw=()=>{},insets,theme=()=>null,animation=()=>false}) {
+  let shown=menu,turn=0,last="";const hands=menuHands(paired),taps=new Map(),events=new AbortController(),spoken=document.createElement("div");spoken.className="menu-spoken";
+  const send=timing=>{const {buttons}=hands,now=buttons.join("");if(now!==last){last=now;onChange(buttons,timing);}};
   const rows=()=>shown.rows.map(row=>({title:row.label,value:row.value||"",help:row.help||""}));
   const pad=createGamepad({element,console:"game",skin:"classic",theme:theme(),animation:animation(),labels:()=>MENU_LABELS,insets,paintScreen:paintConsoleScreen,onMenu,onPress,onDraw,
-    onChange:({buttons},timing)=>{const out=Array(16).fill(0);for(const i of [9,12,13,14,15])out[i]=buttons[i];out[0]=buttons[1];out[1]=buttons[0];onChange(out,timing);}});
+    onChange:({buttons},timing)=>{const out=[...buttons];out[0]=buttons[1];out[1]=buttons[0];hands.thumb(out);send(timing);}});
   function refresh() {
     const all=rows();pad.setStatus({rows:all,cursor:shown.at,title:shown.title,foot:GAME_MENU_HINT,fill:true});
     const heading=document.createElement("h2"),reading=spoken.contains(document.activeElement);heading.textContent=shown.title;spoken.replaceChildren(heading);
-    all.forEach((row,index)=>{const b=document.createElement("button");b.type="button";b.textContent=[index+1+". "+row.title,row.value].filter(Boolean).join(", ");b.setAttribute("aria-pressed",String(index===shown.at));b.onclick=()=>choose(index);spoken.append(b);if(reading&&index===shown.at)b.focus();});
+    all.forEach((row,index)=>{const b=document.createElement("button");b.type="button";b.textContent=[index+1+". "+row.title,row.value].filter(Boolean).join(", ");b.setAttribute("aria-pressed",String(index===shown.at));b.onclick=()=>choose(index);spoken.append(b);
+      if(row.help){const help=document.createElement("span");help.id="game-menu-help-"+index;help.hidden=true;help.textContent=row.help;b.setAttribute("aria-describedby",help.id);spoken.append(help);}
+      if(reading&&index===shown.at)b.focus();});
   }
   function choose(index){shown={...shown,at:index};refresh();onPress("small");onRow(index);}
   element.append(spoken);
@@ -238,12 +269,18 @@ export function createGameMenu({element,menu,onChange,onRow,onMenu=()=>{},onPres
     const b=element.getBoundingClientRect(),l=pad.layout;let x=e.clientX-b.left,y=e.clientY-b.top;if(turn===90)[x,y]=[y,b.width-x];else if(turn===-90)[x,y]=[b.height-y,x];x/=l.screen.scale;y/=l.screen.scale;
     const {g,items}=consoleRows(l,rows(),shown.at,true),item=x>=g.x&&x<=g.x+g.w?items.find(i=>i.row&&y>=i.y&&y<i.y+i.h):null;return item?item.index:-1;
   };
-  element.addEventListener("pointerdown",e=>{if(e.target.closest(".pad-control,.menu-spoken"))return;touch=rowAt(e);if(touch>=0)e.preventDefault();},{signal:events.signal});
-  element.addEventListener("pointerup",e=>{const index=touch;touch=null;if(index!==null&&index>=0&&rowAt(e)===index)choose(index);},{signal:events.signal});
-  element.addEventListener("pointercancel",()=>{touch=null;},{signal:events.signal});
+  // A tap counts when the finger lifts on the row it went down on, and that row is still the same one.
+  element.addEventListener("pointerdown",e=>{if(e.target.closest(".pad-control,.menu-spoken"))return;const index=rowAt(e);if(index<0)return;taps.set(e.pointerId,{index,label:shown.rows[index].label});e.preventDefault();},{signal:events.signal});
+  element.addEventListener("pointerup",e=>{const tap=taps.get(e.pointerId);taps.delete(e.pointerId);if(tap&&rowAt(e)===tap.index&&shown.rows[tap.index].label===tap.label)choose(tap.index);},{signal:events.signal});
+  element.addEventListener("pointercancel",e=>{taps.delete(e.pointerId);},{signal:events.signal});
   refresh();
   return {set(next){if(JSON.stringify(next)===JSON.stringify(shown))return;shown=next;refresh();},setTheme(value,effects){pad.setTheme(value,effects);},setPaused(value){pad.setPaused(value);},
+    /** A key of the keyboard, by the standard button it stands for. */
+    key(button,down,timing){hands.key(button,down);send(timing);},
+    /** What the paired gamepad shows now (axes and buttons), or null without one. */
+    paired(input){hands.paired(input);send();},
+    neutral(){taps.clear();hands.neutral();pad.neutral();send();},
     // The ids name what each key sends, not where it stands.
     targets:()=>pad.targets().map(t=>({...t,id:{"face.east":"face.south","face.south":"face.east"}[t.id]||t.id})),
-    get layout(){return pad.layout;},setTurn(value){turn=value;pad.setTurn(value);},destroy(){events.abort();pad.destroy();spoken.remove();}};
+    get layout(){return pad.layout;},setTurn(value){turn=value;pad.setTurn(value);},destroy(){events.abort();taps.clear();pad.destroy();spoken.remove();}};
 }

@@ -41,7 +41,7 @@ export function phoneParts(phone,profile){
 export function partsTable(parts){
  const rows=new Set([8,9]),names=new Map(),partOf=new Map(),extras=[];
  // A six's or nine's names can repeat the other side's (two nines both have a 1; a six's A beside a
- // two's A): with buttons on the other side too, each says its side ("Left 1 button").
+ // two's A): with buttons on the other side too, each says its side ("Left side · 1 button").
  // The buttons part of a side ("buttons-9" for nine buttons over a stick), if it has one.
  const buttonsOf=side=>sideParts(parts,side).find(id=>id.startsWith('buttons-'));
  if(parts.shoulders!=='none'){rows.add(4);rows.add(5);}
@@ -50,11 +50,11 @@ export function partsTable(parts){
   if(c.kind==='stick'){rows.add(c.sends==='stick.left'?STICK:STICK+1);if(c.press)rows.add(c.sends==='stick.left'?10:11);}
   else if(c.kind==='dpad'){if(c.sends==='dpad')for(const i of [12,13,14,15])rows.add(i);else rows.add(STICK+1);}
   else{
-   const i=c.sends?BUTTONS.indexOf(c.sends):EXTRA+extras.length,side=c.side==='left'?'Left':'Right';
+   const i=c.sends?BUTTONS.indexOf(c.sends):EXTRA+extras.length,side=c.side==='left'?tr('Left side'):tr('Right side');
    if(!c.sends)extras.push({index:i,id:c.id,control:c});
    rows.add(i);partOf.set(i,c);
-   if(c.name!=null)names.set(i,(buttonsOf(c.side==='left'?'right':'left')?side+' ':'')+c.name+' button');
-   else if(!c.sends)names.set(i,side+' '+PART_NAMES[buttonsOf(c.side)].toLowerCase()+', button '+c.slot);
+   if(c.name!=null)names.set(i,(buttonsOf(c.side==='left'?'right':'left')?side+' · ':'')+tr('Button {0}',c.name));
+   else if(!c.sends)names.set(i,side+' · '+tr(PART_NAMES[buttonsOf(c.side)])+' · '+c.slot);
   }
  }
  return {rows:[...rows].sort((a,b)=>a-b),names,partOf,extras};
